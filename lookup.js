@@ -21,6 +21,14 @@
     document.head.appendChild(s);
   }
 
+  // costos, balance real, clientes, señas y fallas
+  if (!window.anandaTaller) {
+    const t = document.createElement("script");
+    t.src = "taller.js?v=1";
+    t.onerror = () => console.warn("No se pudo cargar taller.js");
+    document.head.appendChild(t);
+  }
+
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sinAcentos = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
