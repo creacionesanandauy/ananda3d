@@ -138,6 +138,7 @@
     setVal("filNozzleTemp", p.nozzle); setVal("filBedTemp", p.bed); setVal("filFlow", p.flow);
     setVal("filVolumetric", p.vol); setVal("filSpeed", p.speed); setVal("filRetraction", p.ret);
     if (C.f) fotoBase = C.f;
+    try { refrescarListas(); } catch (e) {}
     return { L, C, p, fmt: f };
   }
 
@@ -259,6 +260,88 @@
     mostrarFicha(it, info, elegido.origen);
     aviso("Datos completados. Tocá “+ Ingresar Bobina”.", "✅");
   };
+
+
+  /* ============ desplegables de marca, material, línea y color ============ */
+
+  const unicos = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, "es"));
+
+  function materialesDe(marca) {
+    const m = INDICE.filter(x => !marca || marca === "Otra" || igual(x.marca, marca));
+    return unicos(m.map(x => x.mat));
+  }
+  function lineasDe(marca, mat) {
+    const m = INDICE.filter(x => (!marca || marca === "Otra" || igual(x.marca, marca)) &&
+                                 (!mat || igual(x.mat, mat)));
+    return unicos(m.map(x => x.linea));
+  }
+  function coloresDe(marca, mat, linea) {
+    const m = INDICE.filter(x => (!marca || marca === "Otra" || igual(x.marca, marca)) &&
+                                 (!mat || igual(x.mat, mat)) &&
+                                 (!linea || igual(x.linea, linea)));
+    return unicos(m.map(x => x.color));
+  }
+
+  const OTRO = "__otro__";
+
+  function llenarSelect(id, valores, conservar) {
+    const sel = el(id);
+    if (!sel) return;
+    const antes = conservar != null ? conservar : sel.value;
+    sel.innerHTML = valores.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") +
+                    `<option value="${OTRO}">Otro… (escribir)</option>`;
+    if (antes && antes !== OTRO) {
+      if (!valores.some(v => v === antes)) sel.add(new Option(antes, antes), sel.options.length - 1);
+      sel.value = antes;
+    }
+  }
+
+  function listaColores(marca, mat, linea) {
+    let dl = el("anandaColores");
+    if (!dl) {
+      dl = document.createElement("datalist");
+      dl.id = "anandaColores";
+      document.body.appendChild(dl);
+      const c = el("filColor");
+      if (c) c.setAttribute("list", "anandaColores");
+    }
+    dl.innerHTML = coloresDe(marca, mat, linea).map(c => `<option value="${esc(c)}"></option>`).join("");
+  }
+
+  // refresca material -> línea -> colores según lo elegido, sin pisar lo que ya había
+  function refrescarListas(desde) {
+    if (!INDICE.length) armarIndice();
+    const marca = (el("filBrand") || {}).value || "";
+    if (desde === "marca" || desde === "todo") {
+      const mats = materialesDe(marca);
+      const actual = (el("filType") || {}).value;
+      llenarSelect("filType", mats, mats.includes(actual) ? actual : (mats[0] || actual));
+    }
+    const mat = (el("filType") || {}).value || "";
+    if (desde === "marca" || desde === "material" || desde === "todo") {
+      const lins = lineasDe(marca, mat);
+      const actual = (el("filVariant") || {}).value;
+      llenarSelect("filVariant", lins, lins.includes(actual) ? actual : (lins[0] || actual));
+    }
+    listaColores(marca, mat, (el("filVariant") || {}).value || "");
+  }
+  window.anandaRefrescarListas = refrescarListas;
+
+  function engancharListas() {
+    const manual = sel => {
+      if (sel.value !== OTRO) return false;
+      const txt = (prompt("Escribí el nombre:") || "").trim();
+      if (!txt) { sel.selectedIndex = 0; return true; }
+      sel.add(new Option(txt, txt), sel.options.length - 1);
+      sel.value = txt;
+      return true;
+    };
+    const b = el("filBrand"), t = el("filType"), vv = el("filVariant");
+    if (b) b.addEventListener("change", () => { manual(b); refrescarListas("marca"); });
+    if (t) t.addEventListener("change", () => { manual(t); refrescarListas("material"); });
+    if (vv) vv.addEventListener("change", () => { manual(vv); refrescarListas("linea"); });
+    refrescarListas("todo");
+  }
 
   /* ---------- escaneo ---------- */
 
@@ -432,6 +515,211 @@
     renderStockTab();
   };
 
+
+  /* ================= editar y borrar: bobinas, insumos y códigos ================= */
+
+  const CAMPOS_FIL = [
+    ["code", "Código interno", "text"], ["sku", "Código de barras", "text"],
+    ["date", "Fecha de compra", "date"], ["brand", "Marca", "text"],
+    ["type", "Material", "text"], ["variant", "Línea / variante", "text"],
+    ["color", "Color", "text"], ["hex", "Color RGB", "color"],
+    ["initialGrams", "Gramos de la bobina", "number"], ["remainingGrams", "Gramos que quedan", "number"],
+    ["price", "Precio pagado ($)", "number"], ["nozzleTemp", "Boquilla", "text"],
+    ["bedTemp", "Cama", "text"], ["flow", "Flujo", "text"],
+    ["volumetric", "Caudal", "text"], ["speed", "Velocidad", "text"],
+    ["retraction", "Retracción", "text"], ["photo", "Foto (link)", "text"],
+  ];
+
+  function modal() {
+    let m = el("anandaModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "anandaModal";
+      m.className = "hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-3 overflow-y-auto";
+      m.addEventListener("click", ev => { if (ev.target === m) cerrarModal(); });
+      document.body.appendChild(m);
+    }
+    return m;
+  }
+  function cerrarModal() { const m = el("anandaModal"); if (m) { m.classList.add("hidden"); m.innerHTML = ""; } }
+  window.anandaCerrarModal = cerrarModal;
+
+  function abrirModal(titulo, cuerpo, pie) {
+    const m = modal();
+    m.innerHTML = `
+      <div class="card-dark rounded-2xl w-full max-w-lg my-6 p-4 space-y-3 text-xs border border-zinc-700">
+        <div class="flex items-start gap-2">
+          <h3 class="font-bold text-white text-sm flex-1">${esc(titulo)}</h3>
+          <button type="button" onclick="anandaCerrarModal()" class="text-zinc-400 hover:text-white px-1 text-base leading-none">✕</button>
+        </div>
+        ${cuerpo}
+        <div class="flex flex-wrap gap-2 pt-1">${pie}</div>
+      </div>`;
+    m.classList.remove("hidden");
+  }
+
+  /* ---------- bobinas ---------- */
+
+  window.anandaEditarBobina = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const campos = CAMPOS_FIL.map(([k, et, tipo]) => `
+      <label class="block">
+        <span class="text-zinc-400">${esc(et)}</span>
+        <input id="ed_${k}" type="${tipo}" value="${esc(f[k] == null ? "" : f[k])}"
+               class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 ${tipo === "color" ? "h-10" : ""}" />
+      </label>`).join("");
+    abrirModal(`Editar bobina ${f.code}`, `
+      <p class="text-zinc-400">Cambiá lo que quieras y tocá Guardar. Los cambios se guardan en el taller igual que el resto.</p>
+      <div class="grid grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto pr-1">${campos}</div>`, `
+      <button type="button" onclick="anandaGuardarBobina('${esc(id)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar cambios</button>
+      <button type="button" onclick="anandaRellenarBobina('${esc(id)}')" class="px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold">Traer de la base</button>
+      <button type="button" onclick="anandaBorrarBobina('${esc(id)}')" class="px-3 py-2.5 rounded-xl bg-rose-900/60 hover:bg-rose-900 text-rose-200 font-bold">Borrar</button>`);
+  };
+
+  window.anandaGuardarBobina = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    CAMPOS_FIL.forEach(([k, , tipo]) => {
+      const e = el("ed_" + k);
+      if (!e) return;
+      f[k] = tipo === "number" ? (parseFloat(e.value) || 0) : e.value.trim();
+    });
+    if (!f.initialGrams) f.initialGrams = 1000;
+    f.remainingGrams = Math.max(0, Math.min(f.remainingGrams, f.initialGrams));
+    if (f.hex) f.rgb = hexARgb(f.hex);
+    persistState();
+    cerrarModal();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    aviso("Bobina actualizada.", "✅");
+  };
+
+  window.anandaRellenarBobina = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    if (!INDICE.length) armarIndice();
+    const marca = (el("ed_brand") || {}).value || f.brand;
+    const linea = (el("ed_variant") || {}).value || f.variant;
+    const color = (el("ed_color") || {}).value || f.color;
+    const it = INDICE.find(x => igual(x.marca, marca) && igual(x.linea, linea) && igual(x.color, color))
+            || INDICE.find(x => igual(x.marca, marca) && igual(x.color, color))
+            || INDICE.find(x => igual(x.marca, marca) && igual(x.linea, linea));
+    if (!it) return aviso("No encontré esa bobina en la base. Revisá marca, línea y color.", "ℹ️");
+    const L = DB().lineas[it.li], C = L.c[it.ci], p = parametrosDe(L);
+    const poner = (k, v) => { const e = el("ed_" + k); if (e && v != null && v !== "") e.value = v; };
+    poner("brand", L.m); poner("type", L.mat); poner("variant", L.l); poner("color", C.n);
+    if (C.h) poner("hex", C.h);
+    if (C.f) poner("photo", C.f);
+    poner("nozzleTemp", p.nozzle); poner("bedTemp", p.bed); poner("flow", p.flow);
+    poner("volumetric", p.vol); poner("speed", p.speed); poner("retraction", p.ret);
+    aviso(`Traído de ${L.m} · ${L.l} · ${C.n}. Revisá y tocá Guardar.`, "✅");
+  };
+
+  window.anandaBorrarBobina = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    if (!confirm(`¿Borrar la bobina ${f.code} (${f.brand} ${f.color})? No se puede deshacer.`)) return;
+    state.filaments = state.filaments.filter(x => x.id !== id);
+    persistState();
+    cerrarModal();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    aviso("Bobina borrada.", "🗑️");
+  };
+
+  /* ---------- insumos ---------- */
+
+  window.anandaEditarInsumo = function (id) {
+    const s = state.supplies.find(x => x.id === id);
+    if (!s) return;
+    abrirModal(`Editar insumo`, `
+      <div class="grid grid-cols-2 gap-2">
+        <label class="col-span-2 block"><span class="text-zinc-400">Nombre</span>
+          <input id="ei_name" type="text" value="${esc(s.name)}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block"><span class="text-zinc-400">Cantidad</span>
+          <input id="ei_qty" type="number" min="0" value="${esc(s.qty)}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block"><span class="text-zinc-400">Precio total ($)</span>
+          <input id="ei_total" type="number" min="0" step="0.01" value="${esc(s.totalPrice != null ? s.totalPrice : (s.unitCost || 0) * (s.qty || 1))}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="col-span-2 block"><span class="text-zinc-400">Fecha</span>
+          <input id="ei_date" type="date" value="${esc(s.date || "")}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      </div>`, `
+      <button type="button" onclick="anandaGuardarInsumo('${esc(id)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar cambios</button>
+      <button type="button" onclick="anandaBorrarInsumo('${esc(id)}')" class="px-3 py-2.5 rounded-xl bg-rose-900/60 hover:bg-rose-900 text-rose-200 font-bold">Borrar</button>`);
+  };
+
+  window.anandaGuardarInsumo = function (id) {
+    const s = state.supplies.find(x => x.id === id);
+    if (!s) return;
+    s.name = (el("ei_name").value || "").trim() || s.name;
+    s.qty = Math.max(0, parseFloat(el("ei_qty").value) || 0);
+    s.totalPrice = Math.max(0, parseFloat(el("ei_total").value) || 0);
+    s.unitCost = s.qty ? s.totalPrice / s.qty : s.totalPrice;
+    s.date = el("ei_date").value || s.date;
+    persistState();
+    cerrarModal();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    aviso("Insumo actualizado.", "✅");
+  };
+
+  window.anandaBorrarInsumo = function (id) {
+    const s = state.supplies.find(x => x.id === id);
+    if (!s) return;
+    if (!confirm(`¿Borrar el insumo "${s.name}"? No se puede deshacer.`)) return;
+    state.supplies = state.supplies.filter(x => x.id !== id);
+    persistState();
+    cerrarModal();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    aviso("Insumo borrado.", "🗑️");
+  };
+
+  /* ---------- códigos de barras guardados ---------- */
+
+  function textoCodigo(g) {
+    if (g && g.li != null && DB().lineas[g.li]) {
+      const L = DB().lineas[g.li], C = L.c[g.ci];
+      return `${L.m} · ${L.l} · ${C ? C.n : "?"}`;
+    }
+    if (g && g.marca) return `${g.marca} · ${g.variante || g.tipo || ""} · ${g.color || ""}`;
+    return "sin datos";
+  }
+
+  window.anandaMisCodigos = function () {
+    const cat = state.settings.barcodeCatalog || {};
+    const codigos = Object.keys(cat);
+    const filas = !codigos.length
+      ? `<p class="text-zinc-500">Todavía no guardaste ningún código. Se guardan solos cuando escaneás una bobina y la cargás.</p>`
+      : codigos.map(c => `
+        <div class="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 border border-zinc-800">
+          <span class="min-w-0 flex-1">
+            <span class="block text-white font-mono">${esc(c)}</span>
+            <span class="text-zinc-400">${esc(textoCodigo(cat[c]))}</span>
+          </span>
+          <button type="button" onclick="anandaRecodificar('${esc(c)}')" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white">Cambiar</button>
+          <button type="button" onclick="anandaBorrarCodigo('${esc(c)}')" class="px-2 py-1 rounded-lg bg-rose-900/60 hover:bg-rose-900 text-rose-200">Borrar</button>
+        </div>`).join("");
+    abrirModal(`Mis códigos guardados (${codigos.length})`, `
+      <p class="text-zinc-400">Son los códigos de barras que la app aprendió de tus compras. Podés corregir a qué bobina apunta cada uno o borrarlo.</p>
+      <div class="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">${filas}</div>`, "");
+  };
+
+  window.anandaBorrarCodigo = function (c) {
+    const cat = state.settings.barcodeCatalog || {};
+    if (!confirm(`¿Borrar el código ${c}? La próxima vez que lo escanees te va a preguntar de nuevo.`)) return;
+    delete cat[c];
+    persistState();
+    window.anandaMisCodigos();
+    aviso("Código borrado.", "🗑️");
+  };
+
+  window.anandaRecodificar = function (c) {
+    cerrarModal();
+    try { setAdminTab("stock"); } catch (e) {}
+    el("filBarcodeScan").value = c;
+    delete (state.settings.barcodeCatalog || {})[c];
+    persistState();
+    abrirBuscador(c, `Código ${c} — elegí la bobina correcta`);
+    aviso("Elegí la bobina correcta y cargala: el código queda corregido.", "ℹ️");
+  };
+
   /* ---------- foto en las tarjetas de bobinas ---------- */
 
   const renderOriginal = window.renderStockTab;
@@ -440,18 +728,43 @@
     const cards = document.querySelectorAll("#filamentsGrid > .card-dark");
     state.filaments.forEach((f, i) => {
       const card = cards[i];
+      if (!card) return;
       const src = f.photo ? safeUrl(f.photo) : "";
-      if (card && src && !card.querySelector(".fil-foto")) {
+      if (src && !card.querySelector(".fil-foto")) {
         card.insertAdjacentHTML("afterbegin", `<img src="${src}" referrerpolicy="no-referrer" class="fil-foto w-full h-28 object-cover rounded-xl bg-zinc-900" />`);
       }
+      if (!card.querySelector(".fil-editar")) {
+        const barra = card.querySelector(".flex.items-center.justify-between");
+        if (barra) barra.insertAdjacentHTML("beforeend",
+          `<button type="button" class="fil-editar p-1 rounded bg-zinc-800 text-purple-300 ml-1" title="Editar bobina" onclick="anandaEditarBobina('${f.id}')">✎</button>`);
+      }
     });
+    document.querySelectorAll("#suppliesGrid > div").forEach((caja, i) => {
+      const s = state.supplies[i];
+      if (!s || caja.querySelector(".sup-editar")) return;
+      caja.insertAdjacentHTML("beforeend",
+        `<button type="button" class="sup-editar text-purple-300 ml-2" title="Editar insumo" onclick="anandaEditarInsumo('${s.id}')">✎</button>`);
+    });
+    botonCodigos();
   };
+
+  // botón "Mis códigos guardados" junto al buscador de códigos
+  function botonCodigos() {
+    if (el("anandaBtnCodigos")) return;
+    const fila = el("filBarcodeScan") && el("filBarcodeScan").closest(".grid");
+    if (!fila) return;
+    fila.insertAdjacentHTML("afterend",
+      `<div class="flex flex-wrap gap-2 text-xs">
+         <button type="button" id="anandaBtnCodigos" onclick="anandaMisCodigos()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold">Mis códigos guardados</button>
+         <button type="button" onclick="anandaBuscador()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold">Buscar bobina en la base</button>
+       </div>`);
+  }
 
   /* ---------- arranque ---------- */
 
   function arrancar() {
     armarIndice();
-    try { controlesBobinaAbierta(); engancharAutocompletar(); } catch (e) { console.warn("controles:", e); }
+    try { controlesBobinaAbierta(); engancharAutocompletar(); botonCodigos(); engancharListas(); } catch (e) { console.warn("controles:", e); }
     try { if (typeof currentUser !== "undefined" && currentUser) renderStockTab(); } catch (e) {}
   }
   if (window.ANANDA_DB) arrancar();
