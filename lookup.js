@@ -7,6 +7,13 @@
 (function () {
   "use strict";
 
+  // Carga el catálogo de códigos (archivo aparte, se guarda en el celular para usar sin señal)
+  try {
+    const s = document.createElement("script");
+    s.src = "catalogo.js";
+    document.head.appendChild(s);
+  } catch (e) {}
+
   /* ---------- tablas ---------- */
 
   // Colores (más largos primero). RGB aproximado: siempre se puede corregir a mano.
@@ -21,9 +28,9 @@
     ["rojo", "#C12E1F"], ["red", "#C12E1F"], ["bordo", "#8A1C2B"], ["bordó", "#8A1C2B"], ["maroon", "#8A1C2B"],
     ["naranja", "#FF6A13"], ["orange", "#FF6A13"], ["amarillo", "#F4D02A"], ["yellow", "#F4D02A"],
     ["verde", "#00AE42"], ["green", "#00AE42"], ["azul", "#0A2989"], ["blue", "#0A2989"],
-    ["celeste", "#6EC1E4"], ["cyan", "#00A3E0"], ["turquesa", "#00B1B7"], ["turquoise", "#00B1B7"],
+    ["celeste", "#6EC1E4"], ["cyan", "#00A3E0"], ["cian", "#00A3E0"], ["menta", "#98E2C6"], ["oliva", "#708238"], ["lavanda", "#B57EDC"], ["salmon", "#FA8072"], ["salmón", "#FA8072"], ["coral", "#FF7F50"], ["ceniza", "#B2BEB5"], ["grafito", "#3B3B3B"], ["carbon", "#2B2B2B"], ["carbón", "#2B2B2B"], ["nogal", "#5C4033"], ["ebano", "#3B2F2A"], ["ébano", "#3B2F2A"], ["cerezo", "#7B3F36"], ["galaxy", "#2E2A4F"], ["arcoiris", "#C77DFF"], ["vino", "#722F37"], ["turquesa", "#00B1B7"], ["turquoise", "#00B1B7"],
     ["violeta", "#5E43B7"], ["purple", "#5E43B7"], ["morado", "#5E43B7"], ["lila", "#B39DDB"], ["uva", "#6A2C70"],
-    ["rosado", "#F55A74"], ["rosa", "#F55A74"], ["pink", "#F55A74"], ["fucsia", "#EC008C"], ["magenta", "#EC008C"],
+    ["rosado", "#F55A74"], ["rosa", "#F55A74"], ["pink", "#F55A74"], ["fucsia", "#EC008C"], ["fuschia", "#EC008C"], ["magenta", "#EC008C"],
     ["chocolate", "#5A3A22"], ["marron", "#6F4E37"], ["marrón", "#6F4E37"], ["brown", "#6F4E37"], ["habano", "#8B5A2B"],
     ["beige", "#E8D6B5"], ["arena", "#D8C3A5"], ["crema", "#F3E5C8"], ["piel", "#E8B89A"], ["terracota", "#C1583B"], ["arcilla", "#B66A50"],
     ["dorado", "#E4BD68"], ["gold", "#E4BD68"], ["bronce", "#847D48"], ["bronze", "#847D48"], ["cobre", "#B87333"], ["copper", "#B87333"],
@@ -170,6 +177,59 @@
     el.classList.remove("hidden");
   }
 
+  /* ---------- código desconocido: elegir de la lista de productos ---------- */
+
+  function listaProductos() {
+    // MVDmakers (sin códigos) + modelos únicos del catálogo con código, para buscar por nombre
+    const vistos = new Set(), out = [];
+    (window.ANANDA_PRODUCTOS || []).forEach(p => out.push(p));
+    Object.values(window.ANANDA_CATALOGO || {}).forEach(p => {
+      const k = p.t + "|" + p.c;
+      if (!vistos.has(k)) { vistos.add(k); out.push(p); }
+    });
+    return out;
+  }
+
+  function mostrarSelector(code) {
+    const el = tarjeta();
+    el.innerHTML = `
+      <div class="w-full space-y-2">
+        <p class="font-bold text-white">Código ${esc(code)} — no está en el catálogo</p>
+        <p class="text-zinc-400">Buscá tu bobina por marca, material o color y tocála. La app guardará este código para la próxima.</p>
+        <input id="anandaBuscarProd" type="text" placeholder="Ej: sunlu petg negro" class="input-dark w-full px-3 py-2 rounded-xl" oninput="anandaFiltrarProductos()" />
+        <div id="anandaListaProd" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
+      </div>`;
+    el.classList.remove("hidden");
+    window.anandaFiltrarProductos();
+  }
+
+  window.anandaFiltrarProductos = function () {
+    const q = sinAcentos((document.getElementById("anandaBuscarProd") || {}).value || "").split(/\s+/).filter(Boolean);
+    const lista = listaProductos().filter(p => { const t = sinAcentos(`${p.m} ${p.t} ${p.c} ${p.s}`); return q.every(w => t.includes(w)); }).slice(0, 12);
+    window.__anandaLista = lista;
+    document.getElementById("anandaListaProd").innerHTML = lista.length === 0
+      ? `<p class="text-zinc-500">Sin coincidencias. Completá los datos a mano.</p>`
+      : lista.map((p, i) => `
+        <button type="button" onclick="anandaElegirProducto(${i})" class="w-full text-left flex items-center gap-2 p-2 rounded-lg bg-zinc-800/70 hover:bg-zinc-800 border border-zinc-700">
+          ${p.f ? `<img src="${esc(p.f)}" referrerpolicy="no-referrer" class="w-10 h-10 rounded object-cover bg-zinc-900 shrink-0" />` : `<span class="w-10 h-10 rounded shrink-0" style="background:${hexDe(p.c || "")}"></span>`}
+          <span class="min-w-0"><span class="block text-white truncate">${esc(p.t)}</span><span class="text-zinc-400">${esc(p.c || "")} · ${esc(p.s)}${typeof p.pr === "number" ? " · $" + p.pr : (p.pr ? " · " + esc(p.pr) : "")}</span></span>
+        </button>`).join("");
+  };
+
+  window.anandaElegirProducto = function (i) {
+    const p = (window.__anandaLista || [])[i];
+    if (!p) return;
+    const code = document.getElementById("filBarcodeScan").value.trim();
+    const r = { titulo: p.t, marca: p.m, linea: p.l || "", peso: p.p || "", colores: p.c ? [p.c] : [], foto: p.f || "", precioTexto: typeof p.pr === "string" ? p.pr : "", url: p.u || "", descripcion: "" };
+    const d = interpretar(r);
+    if (p.c) { d.color = p.c.replace(/^(refill|silk)\s+/i, "").replace(/\s+(matte|1kg|500g)$/i, ""); d.hex = hexDe(p.c); }
+    if (typeof p.pr === "number") d.precioUyu = p.pr;
+    completar(d);
+    ultimo = { codigo: code, foto: r.foto, titulo: r.titulo, fuente: p.s, url: r.url };
+    mostrar(r, d, `Elegido de ${p.s} · se guardará con el código ${code}`);
+    showToast("Datos completados. Tocá \"+ Ingresar Bobina\" para guardar.", "✅");
+  };
+
   window.anandaElegirColor = function (c) {
     aplicarColor(c, hexDe(c));
     showToast(`Color elegido: ${c}`, "🎨");
@@ -197,6 +257,18 @@
       return showToast("Bobina reconocida (cargada antes).", "✅");
     }
 
+    // 2b) catálogo de códigos incluido en la app (Macrotec + CDR Medios)
+    const cl = (window.ANANDA_CATALOGO || {})[code];
+    if (cl) {
+      const r = { titulo: cl.t, marca: cl.m || "", linea: cl.l || "", peso: cl.p || "", colores: cl.c ? [cl.c] : [], foto: cl.f || "", precioTexto: cl.pr || "", url: cl.u || "", descripcion: "" };
+      const d = interpretar(r);
+      if (cl.c) { d.color = cl.c; d.hex = hexDe(cl.c); }
+      completar(d);
+      ultimo = { codigo: code, foto: r.foto, titulo: r.titulo, fuente: "Catálogo " + cl.s, url: r.url };
+      mostrar(r, d, `Catálogo de la app (${cl.s})`);
+      return showToast(`Reconocido: ${cl.t}${cl.c ? " · " + cl.c : ""}`, "✅");
+    }
+
     // 3) buscar en internet desde Apps Script
     if (!hasGas()) return showToast(`Código "${code}". Sin conexión para buscar: completá a mano.`, "ℹ️");
     showToast("Buscando el código en CDR Medios, Macrotec y la base mundial…", "🔎");
@@ -205,8 +277,8 @@
     catch (e) { return showToast("No se pudo buscar: " + errMsg(e), "❌"); }
     if (!r || !r.ok) {
       ultimo = { codigo: code, foto: "", titulo: "", fuente: "" };
-      tarjeta().classList.add("hidden");
-      return showToast(`No encontré "${code}" en internet. Completalo a mano: la app lo recordará para la próxima.`, "ℹ️");
+      mostrarSelector(code);
+      return showToast(`Código nuevo. Elegí el producto de la lista o completalo a mano: la app lo recordará.`, "ℹ️");
     }
     const d = interpretar(r);
     completar(d);
