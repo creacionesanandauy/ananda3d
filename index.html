@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Creaciones Ananda.uy | Sistema Integral 3D</title>
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.460.0"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8" type="text/javascript"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    .hidden { display: none !important; } /* respaldo si Tailwind no carga */
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #09090b; color: #f4f4f5; }
+    .ananda-gradient { background: linear-gradient(135deg, #7c3aed 0%, #db2777 55%, #f97316 100%); }
+    .ananda-text-gradient { background: linear-gradient(135deg, #c084fc 0%, #f472b6 50%, #fb923c 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .card-dark { background-color: #121216; border: 1px solid #27272a; }
+    .input-dark { background-color: #18181b; border: 1px solid #3f3f46; color: #f4f4f5; }
+    .input-dark:focus { outline: none; border-color: #a855f7; box-shadow: 0 0 0 2px rgba(168,85,247,0.2); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- NOTIFICACIÓN FLOTANTE (REEMPLAZA ALERT BLOQUEADOS EN APPS SCRIPT) -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-zinc-900 border border-purple-500/70 text-white text-xs font-semibold shadow-2xl flex items-center gap-2.5">
+    <span id="toastIcon">ℹ️</span>
+    <span id="toastMsg">Mensaje</span>
+  </div>
+
+  <!-- HEADER GLOBAL -->
+  <header class="sticky top-0 z-40 bg-[#0d0d12]/95 backdrop-blur border-b border-zinc-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchToPublicCatalog()">
+        <div class="w-11 h-11 rounded-full p-0.5 ananda-gradient shadow-lg shadow-purple-950/50 flex items-center justify-center bg-black shrink-0">
+          <svg viewBox="0 0 100 100" class="w-full h-full rounded-full bg-black p-1">
+            <defs>
+              <linearGradient id="gGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="50%" stop-color="#ec4899"/>
+                <stop offset="100%" stop-color="#8b5cf6"/>
+              </linearGradient>
+            </defs>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="url(#gGrad)" stroke-width="3" stroke-dasharray="190 40"/>
+            <path d="M50 22 C42 22, 37 30, 42 38 C34 40, 32 50, 40 55 C45 58, 52 55, 50 66 C49 72, 43 74, 40 70" fill="none" stroke="url(#gGrad)" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M56 32 C65 32, 68 42, 60 47 C68 50, 68 62, 58 62" fill="none" stroke="url(#gGrad)" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="63" cy="26" r="2.5" fill="#ec4899"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight ananda-text-gradient">Creaciones Ananda.uy</h1>
+            <button type="button" onclick="event.stopPropagation(); syncWithDriveNow();" id="cloudStatusBadge" title="Clic para sincronizar con Drive" class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700 hover:border-purple-500 transition">Conectando...</button>
+          </div>
+          <p class="text-[11px] text-zinc-400">Impresión 3D &amp; Diseños Personalizados • Montevideo</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a id="headerWhatsappLink" href="https://wa.me/59898047404" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-xs font-bold text-emerald-300 transition">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span id="headerWhatsappText">+598 98 047 404</span>
+        </a>
+
+        <button id="btnOpenCart" onclick="openCartModal()" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sm font-semibold text-white transition">
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-pink-400"></i>
+          <span>Mi Pedido</span>
+          <span id="cartCountBadge" class="px-1.5 py-0.5 text-xs rounded-full ananda-gradient text-white font-bold">0</span>
+        </button>
+
+        <button id="btnToggleMode" onclick="toggleAdminView()" class="hidden flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/60 hover:bg-purple-900/60 border border-purple-700/60 text-xs font-semibold text-purple-200 transition">
+          <i data-lucide="eye" class="w-4 h-4"></i>
+          <span id="lblToggleMode">Ver Tienda Cliente</span>
+        </button>
+
+        <button id="btnAuthAction" onclick="handleAuthButton()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 transition">
+          <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="lblAuthAction">Acceso Taller</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE NAVEGACIÓN INTERNA -->
+    <nav id="adminNavBar" class="hidden border-t border-zinc-800/80 bg-[#0b0b0f] overflow-x-auto">
+      <div class="max-w-7xl mx-auto px-4 flex items-center gap-1 py-1.5 text-xs font-semibold whitespace-nowrap">
+        <button onclick="setAdminTab('calc')" id="tab-calc" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 bg-purple-600 text-white">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Calculadora 3D
+        </button>
+        <button onclick="setAdminTab('catalog')" id="tab-catalog" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+          <i data-lucide="package" class="w-3.5 h-3.5"></i> Catálogo &amp; Stock (.3MF)
+        </button>
+        <button onclick="setAdminTab('orders')" id="tab-orders" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+          <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Pedidos &amp; Ventas
+          <span id="badgePendingOrders" class="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">0</span>
+        </button>
+        <button onclick="setAdminTab('stock')" id="tab-stock" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i> Filamentos &amp; Insumos
+          <span id="badgeLowStock" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 text-[10px] animate-pulse">Alerta</span>
+        </button>
+        <button onclick="setAdminTab('balance')" id="tab-balance" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Balance Mensual
+        </button>
+        <button onclick="setAdminTab('workshop')" id="tab-workshop" class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i> Taller, Cuotas &amp; Usuarios
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- VISTA 1: TIENDA PÚBLICA -->
+    <section id="publicStoreView" class="space-y-6">
+      <div class="card-dark rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-white">Catálogo &amp; Trabajos Personalizados</h2>
+          <p class="text-xs text-zinc-400 mt-1">Elegí tu color preferido entre nuestros filamentos en stock y hacé tu pedido directo.</p>
+        </div>
+        <div class="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800 w-full md:w-auto">
+          <button onclick="setPublicSection('stock')" id="pubSec-stock" class="flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold ananda-gradient text-white transition">
+            Tienda en Stock
+          </button>
+          <button onclick="setPublicSection('gallery')" id="pubSec-gallery" class="flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">
+            Galería Trabajos
+          </button>
+        </div>
+      </div>
+
+      <div id="directLinkBanner" class="hidden p-3 rounded-xl bg-purple-950/50 border border-purple-700/60 flex items-center justify-between text-xs">
+        <span id="directLinkText" class="text-purple-200 font-semibold">Mostrando artículo compartido</span>
+        <button onclick="clearDirectLinkFilter()" class="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold">Ver todo el catálogo</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div id="publicCategoryPills" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+        <div class="relative min-w-[240px]">
+          <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3 top-2.5"></i>
+          <input type="text" id="publicSearchInput" oninput="renderPublicStore()" placeholder="Buscar producto..." class="input-dark w-full pl-9 pr-3 py-2 rounded-xl text-xs" />
+        </div>
+      </div>
+
+      <div id="publicGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- VISTA 2: PANEL PRIVADO DEL TALLER -->
+    <section id="adminPanelView" class="hidden space-y-6">
+
+      <!-- TAB 1: CALCULADORA 3D -->
+      <div id="panel-calc" class="admin-panel grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="card-dark rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4 text-purple-400"></i> Cálculo de Costos de Impresión 3D
+              </h2>
+              <span class="text-[11px] text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">Tarifa Eléctrica Interna</span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-semibold text-zinc-300">1. Filamento del Inventario Activo</label>
+                <span id="calcFilamentMatchCount" class="text-[11px] text-zinc-400"></span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div class="sm:col-span-5">
+                  <select id="calcFilterBrand" onchange="filterCalcFilaments()" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs">
+                    <option value="Todas">Todas las Marcas</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-7 relative flex items-center">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none"></i>
+                  <input type="text" id="calcFilterColor" oninput="filterCalcFilaments()" placeholder="Filtrar color, material..." class="input-dark w-full pl-8 pr-7 py-2 rounded-xl text-xs" />
+                  <button type="button" id="btnClearCalcFilter" onclick="clearCalcFilamentFilter()" class="hidden absolute right-2 text-zinc-400 hover:text-white text-xs font-bold">✕</button>
+                </div>
+              </div>
+
+              <select id="calcFilament" onchange="recalculate()" class="input-dark w-full px-3 py-2.5 rounded-xl text-sm"></select>
+              <div id="calcFilamentTechPreview" class="mt-2 p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800 text-[11px] text-zinc-300 flex flex-wrap gap-3"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Gramos Laminador (g)</label>
+                <input type="number" id="calcGrams" value="25" min="0.1" step="0.1" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Horas de Impresión</label>
+                <input type="number" id="calcHours" value="1" min="0" step="1" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Minutos Extra</label>
+                <input type="number" id="calcMinutes" value="30" min="0" max="59" step="1" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Costo Diseño Total ($ UYU)</label>
+                <input type="number" id="calcDesignCost" value="0" min="0" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1">Prorratear Diseño en (unid.)</label>
+                <input type="number" id="calcDesignUnits" value="1" min="1" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="border-t border-zinc-800 pt-3">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-zinc-300">2. Insumos Extra (Argollas, Imanes, Cajas)</label>
+                <button type="button" onclick="addCalcSupplyRow()" class="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Agregar Insumo
+                </button>
+              </div>
+              <div id="calcSuppliesList" class="space-y-2"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 border-t border-zinc-800 pt-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Ganancia Mayorista (%)</label>
+                <input type="number" id="calcMarginWholesale" value="60" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Ganancia Contado (%)</label>
+                <input type="number" id="calcMarginRetail" value="130" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Recargo Tarjeta (%)</label>
+                <input type="number" id="calcCardFee" value="15" oninput="recalculate()" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- GUARDAR EN CATÁLOGO -->
+          <div class="card-dark rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="save" class="w-4 h-4 text-pink-400"></i> Guardar Artículo en Catálogo &amp; Drive
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Categoría</label>
+                <input type="text" id="artCategory" list="categorySuggestions" placeholder="Ej: Llaveros" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+                <datalist id="categorySuggestions"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Nombre del Artículo</label>
+                <input type="text" id="artName" placeholder="Ej: Llavero Ganesha" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Medidas / Cualidades</label>
+                <input type="text" id="artDimensions" placeholder="Ej: 5 x 5 x 0.4 cm" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Stock Inicial Fabricado (unid.)</label>
+                <input type="number" id="artInitialStock" value="0" min="0" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-zinc-900/80 p-3 rounded-xl border border-zinc-800">
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">¿Subir a Tienda en Stock?</label>
+                <select id="artInStockCatalog" class="input-dark w-full px-2.5 py-1.5 rounded-lg text-xs">
+                  <option value="true">SÍ (Compra Directa)</option>
+                  <option value="false">NO (Solo Galería)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">¿Subir a Galería Trabajos?</label>
+                <select id="artInGallery" class="input-dark w-full px-2.5 py-1.5 rounded-lg text-xs">
+                  <option value="true">SÍ (Portafolio)</option>
+                  <option value="false">NO</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Modalidad Precio Cliente</label>
+                <select id="artPriceMode" class="input-dark w-full px-2.5 py-1.5 rounded-lg text-xs">
+                  <option value="price">Mostrar Precio Lista</option>
+                  <option value="quote">Pedir Cotización (WhatsApp)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Foto del Producto (optimización automática)</label>
+                <input type="file" id="artMediaFile" accept="image/*" class="input-dark w-full px-2.5 py-1.5 rounded-xl text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Archivo .3MF / STL (autocompleta y sube a Drive)</label>
+                <input type="file" id="art3mfFile" accept=".3mf,.stl,.obj,.gcode" onchange="inspect3mfFile(this)" class="input-dark w-full px-2.5 py-1.5 rounded-xl text-xs" />
+                <p id="art3mfStatus" class="text-[11px] text-purple-300 mt-1 hidden"></p>
+              </div>
+            </div>
+
+            <button id="btnSaveArticle" onclick="saveArticleFromCalc()" class="w-full py-3 rounded-xl ananda-gradient text-white font-bold text-sm shadow-lg hover:opacity-95 transition">
+              Guardar Artículo en Catálogo &amp; Carpeta Drive
+            </button>
+          </div>
+        </div>
+
+        <!-- RESUMEN EN TIEMPO REAL -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="card-dark rounded-2xl p-5 sticky top-24 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-zinc-300 uppercase tracking-wider">Desglose de Costos &amp; Precios</h3>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">Tiempo: <strong id="resTotalHours" class="text-white">1.50</strong> hs</span>
+            </div>
+            <div class="space-y-2 text-sm border-b border-zinc-800 pb-4">
+              <div class="flex justify-between text-zinc-400">
+                <span>Material (+ desperdicio):</span>
+                <span id="resMatCost" class="font-semibold text-white">$0</span>
+              </div>
+              <div class="flex justify-between text-zinc-400">
+                <span>Electricidad:</span>
+                <span id="resElecCost" class="font-semibold text-white">$0</span>
+              </div>
+              <div class="flex justify-between text-zinc-400">
+                <span>Amortización Impresoras:</span>
+                <span id="resMachineCost" class="font-semibold text-white">$0</span>
+              </div>
+              <div class="flex justify-between text-zinc-400">
+                <span>Diseño + Insumos:</span>
+                <span id="resExtrasCost" class="font-semibold text-white">$0</span>
+              </div>
+              <div class="flex justify-between text-base font-bold text-amber-400 pt-2 border-t border-zinc-800">
+                <span>COSTO TOTAL PRODUCCIÓN:</span>
+                <span id="resTotalCost">$0</span>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-800/50 flex justify-between items-center">
+                <div>
+                  <span class="text-xs font-bold text-emerald-400 block">1. Precio Mayorista</span>
+                  <span class="text-[11px] text-zinc-400">Ganancia: <span id="profWholesale">$0</span></span>
+                </div>
+                <span id="priceWholesale" class="text-xl font-extrabold text-emerald-300">$0</span>
+              </div>
+
+              <div class="p-3 rounded-xl bg-purple-950/40 border border-purple-700/60 flex justify-between items-center">
+                <div>
+                  <span class="text-xs font-bold text-purple-300 block">2. Precio Contado</span>
+                  <span class="text-[11px] text-zinc-400">Ganancia: <span id="profRetail">$0</span></span>
+                </div>
+                <span id="priceRetail" class="text-xl font-extrabold text-white">$0</span>
+              </div>
+
+              <div class="p-3 rounded-xl bg-pink-950/30 border border-pink-800/50 flex justify-between items-center">
+                <div>
+                  <span class="text-xs font-bold text-pink-400 block">3. Precio Tarjeta</span>
+                  <span class="text-[11px] text-zinc-400">Incluye pasarela</span>
+                </div>
+                <span id="priceCard" class="text-xl font-extrabold text-pink-300">$0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CATÁLOGO INTERNO -->
+      <div id="panel-catalog" class="admin-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white">Catálogo Interno, Placas .3MF y Mercadería</h2>
+            <p class="text-xs text-zinc-400">Editá precios, stock, placas .3MF o eliminá artículos en cualquier momento.</p>
+          </div>
+          <div id="adminCategoryFilters" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="adminCatalogGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+      </div>
+
+      <!-- TAB 3: PEDIDOS Y VENTAS -->
+      <div id="panel-orders" class="admin-panel hidden space-y-5">
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-amber-400"></i> Registrar Nuevo Pedido o Venta
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Fecha</label>
+              <input type="date" id="ordDate" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Cliente / Comercio</label>
+              <input type="text" id="ordClient" placeholder="Ej: Carnicería El Barrio" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Artículo</label>
+              <select id="ordArticle" onchange="updateOrderPricePreview()" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Cantidad</label>
+              <input type="number" id="ordQty" value="1" min="1" oninput="updateOrderPricePreview()" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Total Cobrado ($ UYU)</label>
+              <input type="number" id="ordTotal" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs font-bold text-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Estado Inicial</label>
+              <select id="ordStatus" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs">
+                <option value="En Producción">En Producción</option>
+                <option value="Listo">Listo para Entregar</option>
+                <option value="Vendido">Vendido / Cobrado</option>
+              </select>
+            </div>
+          </div>
+          <button onclick="createOrder()" class="px-5 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">
+            + Cargar Pedido / Venta
+          </button>
+        </div>
+
+        <div id="ordersListContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- TAB 4: FILAMENTOS E INSUMOS -->
+      <div id="panel-stock" class="admin-panel hidden space-y-6">
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Cargar Compra de Filamento (Escaneo / Cámara / Foto o Manual)</h2>
+              <p class="text-xs text-zinc-400">Escaneá en vivo, sacá foto a la etiqueta o ingresá el SKU para autocompletar RGB y parámetros.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs bg-zinc-900 px-3 py-1.5 rounded-xl border border-zinc-800">
+              <span class="text-zinc-400">USD/UYU:</span>
+              <strong class="text-emerald-400" id="supplierUsdBadge">$42.5 UYU</strong>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs bg-zinc-900/60 p-3 rounded-xl border border-zinc-800">
+            <div class="sm:col-span-3">
+              <label class="text-zinc-400">Código de Barras / SKU de Fábrica</label>
+              <div class="flex flex-wrap gap-2 mt-1">
+                <input type="text" id="filBarcodeScan" placeholder="Ej: FIL116, MAC-BAM-PLAB-BLK..." class="input-dark flex-1 min-w-[160px] px-3 py-2 rounded-xl font-bold text-purple-300" onkeydown="if(event.key==='Enter') lookupBarcode(this.value);" />
+                <button type="button" onclick="lookupBarcode(document.getElementById('filBarcodeScan').value)" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold">Buscar</button>
+                <button type="button" onclick="openBarcodeScannerModal()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="camera" class="w-4 h-4"></i> Cámara en Vivo
+                </button>
+                <label class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold flex items-center gap-1.5 shrink-0 cursor-pointer">
+                  <i data-lucide="image" class="w-4 h-4"></i> Foto Etiqueta
+                  <input type="file" id="barcodeImageFile" accept="image/*" capture="environment" class="hidden" onchange="scanBarcodeFromImage(this)" />
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="text-zinc-400">Fecha Compra</label>
+              <input type="date" id="filDate" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+            <div>
+              <label class="text-zinc-400">Marca</label>
+              <select id="filBrand" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
+                <option value="Bambu Lab">Bambu Lab</option>
+                <option value="Creality">Creality</option>
+                <option value="Sunlu">Sunlu</option>
+                <option value="Dowell">Dowell</option>
+                <option value="Grilon3">Grilon3</option>
+                <option value="3N3">3N3</option>
+                <option value="3NMax">3NMax</option>
+                <option value="Soleyin">Soleyin</option>
+                <option value="Flashforge">Flashforge</option>
+                <option value="Otra">Otra</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-zinc-400">Material</label>
+              <select id="filType" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
+                <option value="PLA">PLA</option>
+                <option value="PLA+">PLA+</option>
+                <option value="PETG">PETG</option>
+                <option value="TPU">TPU</option>
+                <option value="ABS">ABS</option>
+                <option value="ASA">ASA</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-zinc-400">Variante</label>
+              <select id="filVariant" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
+                <option value="Basic">Basic</option>
+                <option value="Matte">Matte</option>
+                <option value="Silk">Silk / Seda</option>
+                <option value="Lite">Lite</option>
+                <option value="Refill">Refill</option>
+                <option value="Translucido">Translúcido</option>
+                <option value="Marble">Marble</option>
+                <option value="CF">CF</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-zinc-400">Color</label>
+              <input type="text" id="filColor" placeholder="Ej: Negro Mate" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+            </div>
+            <div>
+              <label class="text-zinc-400">Código RGB</label>
+              <input type="text" id="filRgbText" value="24, 24, 27" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" oninput="syncRgbColorInput(this.value)" />
+            </div>
+            <div>
+              <label class="text-zinc-400">Color Visual</label>
+              <input type="color" id="filHex" value="#18181b" class="input-dark w-full h-9 p-1 rounded-xl mt-1" oninput="syncHexRgbInput(this.value)" />
+            </div>
+            <div>
+              <label class="text-zinc-400">Peso (g)</label>
+              <input type="number" id="filGrams" value="1000" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+            </div>
+            <div>
+              <label class="text-zinc-400">Costo ($ UYU)</label>
+              <input type="number" id="filPrice" value="950" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs bg-zinc-900/80 p-3 rounded-xl border border-zinc-800">
+            <div>
+              <label class="text-[11px] text-zinc-400">Temp. Boquilla</label>
+              <input type="text" id="filNozzleTemp" value="215 °C" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+            <div>
+              <label class="text-[11px] text-zinc-400">Temp. Cama</label>
+              <input type="text" id="filBedTemp" value="60 °C" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+            <div>
+              <label class="text-[11px] text-zinc-400">Flujo</label>
+              <input type="text" id="filFlow" value="0.98" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+            <div>
+              <label class="text-[11px] text-zinc-400">Vel. Volumétrica</label>
+              <input type="text" id="filVolumetric" value="20 mm³/s" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+            <div>
+              <label class="text-[11px] text-zinc-400">Vel. Impresión</label>
+              <input type="text" id="filSpeed" value="250 mm/s" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+            <div>
+              <label class="text-[11px] text-zinc-400">Retracción</label>
+              <input type="text" id="filRetraction" value="0.8 mm" class="input-dark w-full px-2 py-1.5 rounded-lg mt-0.5" />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3">
+            <div class="flex-1">
+              <label class="block text-xs text-zinc-400 mb-1">Foto de Bobina (Opcional)</label>
+              <input type="file" id="filPhoto" accept="image/*" class="input-dark w-full px-2.5 py-1.5 rounded-xl text-xs" />
+            </div>
+            <button onclick="addFilament()" class="px-6 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">
+              + Ingresar Bobina al Stock Activo
+            </button>
+          </div>
+        </div>
+
+        <div id="filamentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <!-- Insumos -->
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-white">Cargar Compra de Insumos</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+            <div><label class="text-zinc-400">Fecha</label><input type="date" id="supDate" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Nombre</label><input type="text" id="supName" placeholder="Ej: Argollas" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Cantidad</label><input type="number" id="supQty" value="100" min="1" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Costo ($)</label><input type="number" id="supPrice" value="350" min="0" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Foto</label><input type="file" id="supPhoto" accept="image/*" class="input-dark w-full px-2.5 py-1.5 rounded-xl mt-1" /></div>
+          </div>
+          <button onclick="addSupply()" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold">+ Insumo</button>
+          <div id="suppliesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: BALANCE -->
+      <div id="panel-balance" class="admin-panel hidden space-y-6">
+        <div class="card-dark rounded-2xl p-5 flex flex-col sm:flex-row justify-between gap-4">
+          <div><h2 class="text-lg font-bold text-white">Balance Mensual</h2></div>
+          <div class="flex items-center gap-2"><label class="text-xs text-zinc-400 font-semibold">Mes:</label><input type="month" id="balanceMonthPicker" onchange="renderBalance()" class="input-dark px-3 py-2 rounded-xl text-xs font-bold" /></div>
+        </div>
+        <div id="balanceCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-bold text-white">Registrar Gasto / Cuota</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div><label class="text-zinc-400">Fecha</label><input type="date" id="expDate" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div class="sm:col-span-2"><label class="text-zinc-400">Concepto</label><input type="text" id="expConcept" placeholder="Cuota Impresoras" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Monto ($)</label><input type="number" id="expAmount" placeholder="2500" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></div>
+          </div>
+          <button onclick="addExpense()" class="px-5 py-2 rounded-xl bg-rose-950/60 border border-rose-700 text-rose-200 text-xs font-bold">+ Gasto</button>
+          <div id="balanceMovementsTable" class="pt-3 space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- TAB 6: TALLER -->
+      <div id="panel-workshop" class="admin-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-white">Parámetros Globales</h2>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><label class="text-zinc-400">WhatsApp (ej: 59898047404)</label><input type="text" id="cfgWhatsapp" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Dólar ($ UYU)</label><input type="number" id="cfgUsdRate" step="0.1" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Cuota Mensual Impresoras</label><input type="number" id="cfgPrintersCost" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Horas Mensuales</label><input type="number" id="cfgMonthlyHours" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Desperdicio (%)</label><input type="number" id="cfgWastePct" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Fallo (%)</label><input type="number" id="cfgFailPct" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+            <div><label class="text-zinc-400">Recargo Tarjeta (%)</label><input type="number" id="cfgCardFee" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+          </div>
+          <button onclick="saveWorkshopSettings()" class="px-5 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>
+        </div>
+        <div class="card-dark rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-white">Sesión &amp; Seguridad</h2>
+          <div id="usersListContainer" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- FOOTER CON CONTACTO WHATSAPP -->
+  <footer class="border-t border-zinc-800/80 bg-[#0b0b0f] py-4 px-4 mt-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
+      <span>© 2026 Creaciones Ananda.uy • Impresión 3D en Montevideo, Uruguay</span>
+      <a id="footerWhatsappLink" href="https://wa.me/59898047404" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-semibold">
+        <i data-lucide="message-circle" class="w-4 h-4"></i>
+        <span>Contacto directo WhatsApp: <strong id="footerWhatsappText">+598 98 047 404</strong></span>
+      </a>
+    </div>
+  </footer>
+
+  <!-- MODAL ESCANEO DE CÁMARA CÓDIGO DE BARRAS -->
+  <div id="barcodeScannerModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-md w-full p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="camera" class="w-4 h-4 text-purple-400"></i> Escanear Código de Barras
+        </h3>
+        <button onclick="closeBarcodeScannerModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="reader" class="w-full min-h-[220px] rounded-xl overflow-hidden bg-black border border-zinc-800"></div>
+      <p class="text-center text-[11px] text-zinc-400">Apuntá al código de barras con buena luz. Si no lo lee, usá el botón rosa <strong>"Foto Etiqueta"</strong>.</p>
+      <button onclick="closeBarcodeScannerModal()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold">Cancelar / Cerrar</button>
+    </div>
+  </div>
+
+  <!-- MODAL GESTIÓN DE PLACAS .3MF -->
+  <div id="platesModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto text-xs">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 id="platesModalTitle" class="text-base font-bold text-white">Placas .3MF</h3>
+          <p class="text-[11px] text-zinc-400">Configurá las tandas de impresión por cama para descontar filamento automáticamente.</p>
+        </div>
+        <button onclick="closeModal('platesModal')" class="text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="bg-zinc-900/80 p-3.5 rounded-xl border border-zinc-800 space-y-3">
+        <p class="font-bold text-purple-300 flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Añadir Nueva Placa .3MF
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Nombre / Etiqueta de Placa</label>
+            <input type="text" id="newPlateLabel" placeholder="Ej: Placa Completa x6" class="input-dark w-full px-2.5 py-2 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Unidades por Cama</label>
+            <input type="number" id="newPlateUnits" value="1" min="1" step="1" class="input-dark w-full px-2.5 py-2 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Gramos Totales Placa (g)</label>
+            <input type="number" id="newPlateGrams" placeholder="Ej: 120" min="0.1" step="0.1" class="input-dark w-full px-2.5 py-2 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Horas Totales Placa (hs)</label>
+            <input type="number" id="newPlateHours" placeholder="Ej: 4.5" min="0.1" step="0.1" class="input-dark w-full px-2.5 py-2 rounded-lg" />
+          </div>
+        </div>
+        <button type="button" onclick="addPlateToArticle()" class="w-full py-2 rounded-xl ananda-gradient text-white font-bold text-xs hover:opacity-95 transition">
+          + Agregar Placa al Artículo
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <p class="font-bold text-zinc-300">Placas Guardadas:</p>
+        <div id="platesList" class="space-y-2"></div>
+      </div>
+
+      <div class="pt-2 border-t border-zinc-800 flex justify-end">
+        <button onclick="closeModal('platesModal')" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR ARTÍCULO -->
+  <div id="editArticleModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto text-xs">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 class="text-base font-bold text-white">Editar Artículo</h3>
+        <button onclick="closeModal('editArticleModal')" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <input type="hidden" id="editArtId" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-zinc-400 mb-1">Categoría</label>
+          <input type="text" id="editArtCategory" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Nombre</label>
+          <input type="text" id="editArtName" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Medidas / Cualidades</label>
+          <input type="text" id="editArtDimensions" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Stock Disponible (unid.)</label>
+          <input type="number" id="editArtStock" min="0" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Precio Mayorista ($)</label>
+          <input type="number" id="editArtWholesale" min="0" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Precio Contado / Lista ($)</label>
+          <input type="number" id="editArtRetail" min="0" class="input-dark w-full px-3 py-2 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Publicar en Tienda Stock</label>
+          <select id="editArtInStock" class="input-dark w-full px-3 py-2 rounded-xl">
+            <option value="true">SÍ</option>
+            <option value="false">NO</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-zinc-400 mb-1">Publicar en Galería</label>
+          <select id="editArtInGallery" class="input-dark w-full px-3 py-2 rounded-xl">
+            <option value="true">SÍ</option>
+            <option value="false">NO</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+        <button onclick="closeModal('editArticleModal')" class="px-4 py-2 rounded-xl bg-zinc-800 text-white font-bold">Cancelar</button>
+        <button onclick="saveEditedArticle()" class="px-5 py-2 rounded-xl ananda-gradient text-white font-bold">Guardar Cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALES ADICIONALES -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">Acceso Administrador</h3><button onclick="closeModal('loginModal')" class="text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <form onsubmit="event.preventDefault(); submitLogin();" class="space-y-3 text-xs">
+        <div><label class="text-zinc-400">Correo</label><input type="email" id="loginEmail" required class="input-dark w-full px-3 py-2.5 rounded-xl mt-1" /></div>
+        <div><label class="text-zinc-400">Contraseña</label><input type="password" id="loginPass" required class="input-dark w-full px-3 py-2.5 rounded-xl mt-1" /></div>
+        <button type="submit" class="w-full py-2.5 rounded-xl ananda-gradient text-white font-bold text-sm mt-2">Ingresar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3"><h3 class="text-base font-bold text-white">Tu Pedido</h3><button onclick="closeModal('cartModal')" class="text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <div id="cartItemsList" class="flex-1 overflow-y-auto space-y-3 text-xs"></div>
+      <div class="border-t border-zinc-800 pt-3 space-y-3">
+        <div class="flex justify-between items-center text-base font-extrabold text-white"><span>Total:</span><span id="cartTotalAmount" class="text-emerald-400">$0 UYU</span></div>
+        <input type="text" id="cartCustomerName" placeholder="Tu Nombre" class="input-dark w-full px-3 py-2 rounded-xl text-xs" />
+        <button onclick="sendCartToWhatsApp()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Enviar por WhatsApp (<span id="cartWaNumber">+598 98 047 404</span>)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quoteModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">Cotización a Medida</h3><button onclick="closeModal('quoteModal')" class="text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <p id="quoteArtTitle" class="text-xs font-bold text-purple-300"></p>
+      <div class="space-y-3 text-xs">
+        <div><label class="text-zinc-400">Tu Nombre</label><input type="text" id="quoteClientName" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+        <div><label class="text-zinc-400">Cantidad</label><input type="number" id="quoteQty" value="20" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+        <div><label class="text-zinc-400">Detalles</label><textarea id="quoteDetails" rows="3" class="input-dark w-full px-3 py-2 rounded-xl mt-1"></textarea></div>
+      </div>
+      <button onclick="sendQuoteWhatsApp()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Enviar WhatsApp</button>
+    </div>
+  </div>
+
+  <div id="fabricateModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-dark rounded-2xl max-w-md w-full p-6 space-y-4 text-xs">
+      <div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">Fabricar &amp; Descontar Filamento</h3><button onclick="closeModal('fabricateModal')" class="text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+      <p id="fabArtTitle" class="font-bold text-purple-300"></p>
+      <input type="hidden" id="fabArtId" />
+      <div class="space-y-3">
+        <div><label class="text-zinc-400">Placa Impresa</label><select id="fabPlateSelect" class="input-dark w-full px-3 py-2 rounded-xl mt-1"></select></div>
+        <div><label class="text-zinc-400">Bobina a Descontar</label><select id="fabFilamentSelect" class="input-dark w-full px-3 py-2 rounded-xl mt-1"></select></div>
+        <div><label class="text-zinc-400">Tandas</label><input type="number" id="fabTandasInput" value="1" min="1" class="input-dark w-full px-3 py-2 rounded-xl mt-1" /></div>
+      </div>
+      <button onclick="confirmFabricateFromPlate()" class="w-full py-2.5 rounded-xl ananda-gradient text-white font-bold">Confirmar Producción</button>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       Creaciones Ananda.uy — Sistema Integral 3D (v8)
+       - Arranque a prueba de errores (no se cuelga en "Conectando...")
+       - Login verificado en el servidor (la contraseña ya no está acá)
+       - La tienda pública solo recibe artículos publicados y colores
+       ===================================================================== */
+    const INTERNAL_ELECTRIC_RATE_PER_HOUR = 20;
+    const LOW_STOCK_GRAMS = 150;
+    const PUBLIC_CACHE_KEY = "ananda_3d_public_v8";
+    const SESSION_KEY = "ananda_3d_session_v8";
+
+    // Fecha LOCAL (Montevideo). toISOString() usaba UTC y después de las 21 h cambiaba de día.
+    function localDateStr(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    const TODAY_STR = localDateStr();
+    const CURRENT_MONTH = TODAY_STR.slice(0, 7);
+
+    const SUPPLIER_DATABASE = [
+      { provider: "Macrotec", brand: "Bambu Lab", type: "PLA", variant: "Basic", sku: "MAC-BAM-PLAB-BLK", color: "Black (Negro)", hex: "#18181b", rgb: "24, 24, 27", weight: 1000, priceUsd: 24, nozzle: "220 °C", bed: "55 °C", flow: "0.98", vol: "21 mm³/s", speed: "250 mm/s", ret: "0.8 mm" },
+      { provider: "Macrotec", brand: "Bambu Lab", type: "PLA", variant: "Basic", sku: "MAC-BAM-PLAB-WHT", color: "Jade White (Blanco)", hex: "#f4f4f5", rgb: "244, 244, 245", weight: 1000, priceUsd: 24, nozzle: "220 °C", bed: "55 °C", flow: "0.98", vol: "21 mm³/s", speed: "250 mm/s", ret: "0.8 mm" },
+      { provider: "Macrotec", brand: "Grilon3", type: "PLA", variant: "Basic", sku: "MAC-GRI-PLA-NEG", color: "Negro", hex: "#141414", rgb: "20, 20, 20", weight: 1000, priceUsd: 23, nozzle: "205 °C", bed: "55 °C", flow: "0.98", vol: "18 mm³/s", speed: "200 mm/s", ret: "0.8 mm" },
+      { provider: "CDR Medios", brand: "Bambu Lab", type: "PLA", variant: "Lite", sku: "FIL116", color: "Naranja", hex: "#F97316", rgb: "249, 115, 22", weight: 1000, priceUsd: 21, nozzle: "215 °C", bed: "55 °C", flow: "0.98", vol: "20 mm³/s", speed: "250 mm/s", ret: "0.8 mm" },
+      { provider: "CDR Medios", brand: "Sunlu", type: "PLA+", variant: "Basic", sku: "FIL168", color: "Gris Oscuro", hex: "#374151", rgb: "55, 65, 81", weight: 1000, priceUsd: 19, nozzle: "215 °C", bed: "60 °C", flow: "0.98", vol: "22 mm³/s", speed: "260 mm/s", ret: "0.8 mm" }
+    ];
+
+    // Ojo: Apps Script borra todo lo que sigue a dos barras seguidas, incluso dentro de textos.
+    // Por eso el link se arma con "\/\/" (es lo mismo, pero Apps Script no lo corta).
+    const WA_BASE = "https:\/\/wa.me/";
+
+    const DEFAULT_SETTINGS = { whatsapp: "59898047404", usdRate: 42.5, monthlyHours: 160, wastePct: 8, failPct: 5, printersMonthlyCost: 4200, cardFeePct: 15 };
+
+    let state = { settings: { ...DEFAULT_SETTINGS }, filaments: [], supplies: [], articles: [], orders: [], expenses: [] };
+
+    let currentUser = null;        // { name, email }
+    let adminToken = "";
+    let lastUpdatedAt = "";        // versión del estado en Drive que tiene este dispositivo
+    let isAdminView = false;
+    let publicSection = "stock";
+    let selectedPublicCategory = "Todas";
+    let selectedAdminCategory = "Todos";
+    let directArtCodeFilter = "";
+    let cart = [];
+    let html5QrCode = null;
+    let selectedArticleColors = {};
+    let currentPlatesArticleId = null;
+    let toastTimer = null;
+    let saveInFlight = false, savePending = false;
+
+    /* ---------------------- utilidades seguras ---------------------- */
+
+    // localStorage puede estar BLOQUEADO dentro del iframe de Apps Script: nunca debe romper la app.
+    const safeStore = {
+      get(key, session = false) { try { return (session ? sessionStorage : localStorage).getItem(key); } catch (e) { return null; } },
+      set(key, val, session = false) { try { (session ? sessionStorage : localStorage).setItem(key, val); } catch (e) {} },
+      del(key, session = false) { try { (session ? sessionStorage : localStorage).removeItem(key); } catch (e) {} }
+    };
+
+    // Dirección de tu Apps Script (la que termina en /exec). Las barras van como "\/\/" a propósito.
+    const API_URL = "https:\/\/script.google.com/macros/s/AKfycbzNHfejdjP_68f_oQlzkl-ck4AELJGBCo03BuCLqyuDkFJYoTTvrWoG_ootk3n9SLvJXg/exec";
+
+    function inAppsScript() { return typeof google !== "undefined" && google.script && google.script.run; }
+    function hasGas() { return inAppsScript() || !!API_URL; }
+
+    // Llama a una función de Code.gs y devuelve una Promise.
+    // Dentro de Apps Script usa google.script.run; en la app instalada usa la puerta doPost.
+    async function gas(fn, ...args) {
+      if (inAppsScript()) {
+        return new Promise((resolve, reject) => {
+          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+        });
+      }
+      if (!API_URL) throw new Error("Falta configurar API_URL");
+      let resp;
+      try {
+        resp = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ fn, args }) });
+      } catch (e) { throw new Error("Sin internet o Google no responde"); }
+      const text = await resp.text();
+      try { return JSON.parse(text); }
+      catch (e) { throw new Error("Respuesta inesperada de Apps Script. ¿Agregaste doPost y publicaste una nueva versión?"); }
+    }
+
+    // Escapa texto antes de meterlo en HTML (nombres con comillas o apóstrofes ya no rompen botones).
+    function esc(v) {
+      return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+    function safeUrl(u) { const s = String(u || ""); return /^(https:|data:image\/)/i.test(s) ? esc(s) : ""; }
+    function errMsg(err) { return (err && err.message) ? err.message : String(err); }
+
+    function showToast(msg, icon = "ℹ️") {
+      const banner = document.getElementById("toastBanner");
+      const msgEl = document.getElementById("toastMsg");
+      const iconEl = document.getElementById("toastIcon");
+      if (!banner || !msgEl) return;
+      msgEl.textContent = msg;
+      if (iconEl) iconEl.textContent = icon;
+      banner.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => banner.classList.add("hidden"), 5000);
+    }
+
+    // Cualquier error inesperado se muestra en pantalla en vez de dejar la app muda.
+    window.addEventListener("error", (e) => { try { showToast("Error: " + (e.message || "desconocido"), "❌"); } catch (x) {} });
+    window.addEventListener("unhandledrejection", (e) => { try { showToast("Error: " + errMsg(e.reason), "❌"); } catch (x) {} });
+
+    function safeIcons() { try { if (typeof lucide !== "undefined") lucide.createIcons(); } catch (e) {} }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+    function sanitizeWhatsAppNumber(raw) { return String(raw || "59898047404").replace(/\D/g, "") || "59898047404"; }
+    function formatWhatsAppDisplay(raw) {
+      const clean = sanitizeWhatsAppNumber(raw);
+      if (clean.startsWith("598") && clean.length === 11) return `+598 ${clean.slice(3, 5)} ${clean.slice(5, 8)} ${clean.slice(8)}`;
+      return `+${clean}`;
+    }
+
+    // Borrar pide un segundo toque (alert/confirm suelen estar bloqueados en Apps Script).
+    const pendingConfirm = {};
+    function confirmTwice(key, label) {
+      if (pendingConfirm[key] && Date.now() - pendingConfirm[key] < 4000) { delete pendingConfirm[key]; return true; }
+      pendingConfirm[key] = Date.now();
+      showToast(`Tocá de nuevo para confirmar: ${label}`, "⚠️");
+      return false;
+    }
+
+    // Próximo código libre (ART-007, etc.) sin repetir aunque se hayan borrado artículos.
+    function nextCode(prefix, list, field = "code") {
+      let max = 0;
+      (list || []).forEach(x => { const m = String(x[field] || "").match(/(\d+)\s*$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+      return `${prefix}${String(max + 1).padStart(3, "0")}`;
+    }
+    function uid(prefix) { return `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`; }
+
+    /* ---------------------- normalización de datos ---------------------- */
+
+    // Completa campos faltantes para que un dato viejo o incompleto no rompa la pantalla.
+    function normalizeState(raw) {
+      const s = (raw && typeof raw === "object") ? raw : {};
+      const arr = (v) => Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [];
+      const out = {
+        settings: { ...DEFAULT_SETTINGS, ...(s.settings || {}) },
+        filaments: arr(s.filaments).map(f => ({
+          brand: "Otra", type: "PLA", variant: "Basic", color: "Genérico", hex: "#888888", rgb: "",
+          initialGrams: 1000, price: 0, code: "", sku: "", photo: "", ...f,
+          remainingGrams: Number(f.remainingGrams) || 0
+        })),
+        supplies: arr(s.supplies).map(x => ({ name: "Insumo", qty: 0, totalPrice: 0, ...x, unitCost: Number(x.unitCost) || 0 })),
+        articles: arr(s.articles).map(a => ({
+          code: a.id || "", category: "General", name: "Sin nombre", dimensions: "Estándar", stock: 0,
+          inStockCatalog: false, inGallery: false, priceMode: "price", retailPrice: 0, wholesalePrice: 0, cardPrice: 0,
+          mediaUrl: "", file3mfUrl: "", file3mfName: "", ...a,
+          tiers: Array.isArray(a.tiers) ? a.tiers : [{ minQty: 1, discountPct: 0 }],
+          plates: Array.isArray(a.plates) ? a.plates : []
+        })),
+        orders: arr(s.orders).map(o => ({ status: "En Producción", qty: 1, total: 0, client: "Cliente", articleName: "", ...o })),
+        expenses: arr(s.expenses).map(e => ({ concept: "", amount: 0, ...e }))
+      };
+      if (s._updatedAt) out._updatedAt = s._updatedAt;
+      return out;
+    }
+
+    /* ---------------------- estado de conexión ---------------------- */
+
+    function setCloudBadge(status, detail = "") {
+      const badge = document.getElementById("cloudStatusBadge");
+      if (!badge) return;
+      const styles = {
+        ok: ["Drive Sync", "Conectado con Google Drive", "bg-emerald-950 text-emerald-400 border-emerald-800"],
+        syncing: ["Sincronizando...", "Hablando con Drive", "bg-purple-950 text-purple-300 border-purple-700"],
+        error: ["Error Drive", detail || "No se pudo conectar", "bg-rose-950 text-rose-300 border-rose-700"],
+        local: ["Local", "Modo local (fuera de Apps Script)", "bg-zinc-800 text-zinc-400 border-zinc-700"]
+      }[status] || ["Local", "", "bg-zinc-800 text-zinc-400 border-zinc-700"];
+      badge.textContent = styles[0];
+      badge.title = styles[1];
+      badge.className = `text-[10px] px-2 py-0.5 rounded-full border transition hover:border-purple-500 ${styles[2]}`;
+    }
+
+    async function syncWithDriveNow() {
+      if (!hasGas()) { setCloudBadge("local"); showToast("Modo local: no hay conexión configurada con Drive.", "ℹ️"); return; }
+      setCloudBadge("syncing");
+      try {
+        if (adminToken) {
+          const res = await gas("cargarEstadoAdmin", adminToken);
+          if (res && res.expired) { forceLogout("Tu sesión venció. Volvé a ingresar."); return syncWithDriveNow(); }
+          if (!res || !res.ok) throw new Error((res && res.error) || "Respuesta vacía");
+          if (res.state) { state = normalizeState(res.state); lastUpdatedAt = res.updatedAt || ""; }
+        } else {
+          const res = await gas("obtenerDatosPublicos");
+          if (!res || !res.ok) throw new Error((res && res.error) || "Respuesta vacía");
+          if (res.state) {
+            state = normalizeState(res.state);
+            safeStore.set(PUBLIC_CACHE_KEY, JSON.stringify(res.state));
+          }
+        }
+        refreshAllUI();
+        setCloudBadge("ok");
+      } catch (err) {
+        setCloudBadge("error", errMsg(err));
+        showToast("No se pudo conectar a Drive: " + errMsg(err), "❌");
+      }
+    }
+
+    /* ---------------------- arranque ---------------------- */
+
+    function step(name, fn) { try { fn(); } catch (e) { console.error(`[${name}]`, e); } }
+
+    function initApp() {
+      step("fechas", () => {
+        ["ordDate", "filDate", "supDate", "expDate"].forEach(id => { const el = document.getElementById(id); if (el) el.value = TODAY_STR; });
+        document.getElementById("balanceMonthPicker").value = CURRENT_MONTH;
+      });
+      step("link directo", () => {
+        const sharedArt = new URLSearchParams(window.location.search).get("art");
+        if (sharedArt) directArtCodeFilter = sharedArt.trim().toUpperCase();
+      });
+      step("caché", () => {
+        const cached = safeStore.get(PUBLIC_CACHE_KEY);
+        if (cached) state = normalizeState(JSON.parse(cached));
+      });
+      step("sesión", () => {
+        const sess = JSON.parse(safeStore.get(SESSION_KEY) || "null");
+        if (sess && sess.token) { adminToken = sess.token; currentUser = { name: sess.name, email: sess.email }; isAdminView = true; updateModeVisibility(); }
+      });
+      step("pantalla", refreshAllUI);
+      syncWithDriveNow(); // siempre se llega acá, aunque algo de arriba falle
+    }
+
+    /* ---------------------- guardado ---------------------- */
+
+    // Guarda en Drive de a uno por vez; si hubo cambios mientras guardaba, vuelve a guardar al terminar.
+    async function persistState() {
+      if (!adminToken) return;
+      if (!hasGas()) { setCloudBadge("local"); return; }
+      if (saveInFlight) { savePending = true; return; }
+      saveInFlight = true;
+      setCloudBadge("syncing");
+      try {
+        const res = await gas("guardarEstadoEnDrive", adminToken, JSON.parse(JSON.stringify(state)), lastUpdatedAt);
+        if (res && res.ok) {
+          lastUpdatedAt = res.updatedAt || lastUpdatedAt;
+          setCloudBadge("ok");
+        } else if (res && res.expired) {
+          forceLogout("Tu sesión venció: el último cambio NO se guardó. Ingresá de nuevo.");
+        } else if (res && res.conflict) {
+          showToast("Se guardó algo desde otro dispositivo. Recargué los datos: repetí tu último cambio.", "⚠️");
+          savePending = false;
+          await syncWithDriveNow();
+        } else {
+          setCloudBadge("error", res && res.error);
+          showToast("Error guardando en Drive: " + ((res && res.error) || "desconocido"), "❌");
+        }
+      } catch (err) {
+        setCloudBadge("error", errMsg(err));
+        showToast("Sin conexión a Drive al guardar: " + errMsg(err), "❌");
+      } finally {
+        saveInFlight = false;
+        if (savePending) { savePending = false; persistState(); }
+      }
+    }
+
+    /* ---------------------- UI general ---------------------- */
+
+    function updateWhatsAppUI() {
+      const cleanWa = sanitizeWhatsAppNumber(state.settings.whatsapp);
+      const formattedWa = formatWhatsAppDisplay(cleanWa);
+      const waUrl = WA_BASE + cleanWa;
+      [["headerWhatsappLink", "href", waUrl], ["footerWhatsappLink", "href", waUrl]].forEach(([id, attr, v]) => { const el = document.getElementById(id); if (el) el[attr] = v; });
+      ["headerWhatsappText", "footerWhatsappText", "cartWaNumber"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = formattedWa; });
+    }
+
+    function refreshAllUI() {
+      step("whatsapp", updateWhatsAppUI);
+      step("tienda", renderPublicStore);
+      step("carrito", updateCartBadge);
+      if (currentUser) {
+        step("dólar", () => { document.getElementById("supplierUsdBadge").textContent = `$${state.settings.usdRate} UYU`; });
+        step("calculadora", populateCalcSelects);
+        step("cálculo", recalculate);
+        step("catálogo", renderAdminCatalog);
+        step("pedidos", renderOrders);
+        step("stock", renderStockTab);
+        step("balance", renderBalance);
+        step("taller", renderWorkshopTab);
+        step("alertas", checkLowStockAlerts);
+      }
+      safeIcons();
+    }
+
+    function checkLowStockAlerts() {
+      const lowCount = state.filaments.filter(f => f.remainingGrams < LOW_STOCK_GRAMS).length;
+      const badge = document.getElementById("badgeLowStock");
+      if (lowCount > 0) { badge.textContent = `${lowCount} Stock Bajo`; badge.classList.remove("hidden"); }
+      else badge.classList.add("hidden");
+    }
+
+    /* ---------------------- sesión ---------------------- */
+
+    function handleAuthButton() {
+      if (currentUser) {
+        if (hasGas() && adminToken) gas("cerrarSesion", adminToken).catch(() => {});
+        forceLogout("Sesión cerrada.");
+        syncWithDriveNow();
+      } else {
+        document.getElementById("loginEmail").value = "";
+        document.getElementById("loginPass").value = "";
+        document.getElementById("loginModal").classList.remove("hidden");
+      }
+    }
+
+    function forceLogout(msg) {
+      currentUser = null; adminToken = ""; lastUpdatedAt = ""; isAdminView = false;
+      safeStore.del(SESSION_KEY);
+      // Se descartan los datos privados de la memoria y se vuelve a la tienda.
+      state = normalizeState(JSON.parse(safeStore.get(PUBLIC_CACHE_KEY) || "null"));
+      document.getElementById("adminNavBar").classList.add("hidden");
+      document.getElementById("adminPanelView").classList.add("hidden");
+      document.getElementById("publicStoreView").classList.remove("hidden");
+      document.getElementById("btnToggleMode").classList.add("hidden");
+      document.getElementById("btnOpenCart").classList.remove("hidden");
+      document.getElementById("lblAuthAction").textContent = "Acceso Taller";
+      refreshAllUI();
+      if (msg) showToast(msg, "🔒");
+    }
+
+    async function submitLogin() {
+      const email = document.getElementById("loginEmail").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      if (!hasGas()) return showToast("No hay conexión configurada con Drive.", "⚠️");
+      const btn = document.querySelector("#loginModal button[type=submit]");
+      btn.disabled = true; btn.textContent = "Verificando...";
+      try {
+        const res = await gas("iniciarSesion", email, pass);
+        if (!res || !res.ok) return showToast((res && res.error) || "No se pudo ingresar.", "❌");
+        adminToken = res.token;
+        currentUser = { name: res.name, email: res.email };
+        lastUpdatedAt = res.updatedAt || "";
+        if (res.state) state = normalizeState(res.state);
+        safeStore.set(SESSION_KEY, JSON.stringify({ token: adminToken, name: res.name, email: res.email }));
+        closeModal("loginModal");
+        isAdminView = true;
+        updateModeVisibility();
+        refreshAllUI();
+        setCloudBadge("ok");
+        showToast(`Bienvenido, ${currentUser.name}`, "✅");
+      } catch (err) {
+        showToast("No se pudo conectar: " + errMsg(err), "❌");
+      } finally {
+        btn.disabled = false; btn.textContent = "Ingresar";
+      }
+    }
+
+    function toggleAdminView() { if (!currentUser) return; isAdminView = !isAdminView; updateModeVisibility(); }
+    function switchToPublicCatalog() { if (isAdminView) { isAdminView = false; updateModeVisibility(); } }
+
+    function updateModeVisibility() {
+      if (!currentUser) return;
+      document.getElementById("btnToggleMode").classList.remove("hidden");
+      document.getElementById("lblAuthAction").textContent = `Salir (${currentUser.name})`;
+      const admin = isAdminView;
+      document.getElementById("adminNavBar").classList.toggle("hidden", !admin);
+      document.getElementById("adminPanelView").classList.toggle("hidden", !admin);
+      document.getElementById("publicStoreView").classList.toggle("hidden", admin);
+      document.getElementById("btnOpenCart").classList.toggle("hidden", admin);
+      document.getElementById("lblToggleMode").textContent = admin ? "Ver Tienda Cliente" : "Volver a Panel Taller";
+      if (!admin) renderPublicStore();
+      safeIcons();
+    }
+
+    function setAdminTab(tabId) {
+      document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(`panel-${tabId}`).classList.remove("hidden");
+      document.querySelectorAll(".admin-tab").forEach(b => { b.className = "admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60"; });
+      document.getElementById(`tab-${tabId}`).className = "admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 bg-purple-600 text-white";
+      safeIcons();
+    }
+
+    /* ---------------------- tienda pública ---------------------- */
+
+    function setPublicSection(sec) {
+      publicSection = sec;
+      const on = "flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold ananda-gradient text-white transition";
+      const off = "flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition";
+      document.getElementById("pubSec-stock").className = sec === "stock" ? on : off;
+      document.getElementById("pubSec-gallery").className = sec === "stock" ? off : on;
+      renderPublicStore();
+    }
+
+    function clearDirectLinkFilter() {
+      directArtCodeFilter = "";
+      try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      renderPublicStore();
+    }
+
+    function getUnitTierPrice(article, qty) {
+      let bestDiscount = 0;
+      (article.tiers || []).forEach(t => { if (qty >= t.minQty && t.discountPct > bestDiscount) bestDiscount = t.discountPct; });
+      const floor = article.minPrice != null ? article.minPrice : (article.wholesalePrice || 0);
+      return Math.max(Math.round(article.retailPrice * (1 - bestDiscount / 100)), floor);
+    }
+
+    function availableColors() { return state.filaments.filter(f => f.remainingGrams >= LOW_STOCK_GRAMS); }
+
+    function selectPublicCategory(c) { selectedPublicCategory = c; renderPublicStore(); }
+
+    function renderPublicStore() {
+      const banner = document.getElementById("directLinkBanner");
+      if (directArtCodeFilter) {
+        banner.classList.remove("hidden");
+        document.getElementById("directLinkText").textContent = `Mostrando ficha directa: ${directArtCodeFilter}`;
+      } else banner.classList.add("hidden");
+
+      let baseList = state.articles.filter(a => publicSection === "stock" ? a.inStockCatalog : a.inGallery);
+      if (directArtCodeFilter) {
+        const exact = state.articles.filter(a => String(a.code).toUpperCase() === directArtCodeFilter);
+        if (exact.length > 0) baseList = exact;
+      }
+
+      const cats = ["Todas", ...new Set(baseList.map(a => a.category))];
+      if (!cats.includes(selectedPublicCategory)) selectedPublicCategory = "Todas";
+      document.getElementById("publicCategoryPills").innerHTML = cats.map(c => `
+        <button data-c="${esc(c)}" onclick="selectPublicCategory(this.dataset.c)"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${selectedPublicCategory === c ? 'bg-purple-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'}">${esc(c)}</button>`).join("");
+
+      const query = (document.getElementById("publicSearchInput").value || "").toLowerCase();
+      const filtered = baseList.filter(a => (selectedPublicCategory === "Todas" || a.category === selectedPublicCategory)
+        && (String(a.name).toLowerCase().includes(query) || String(a.category).toLowerCase().includes(query)));
+
+      const grid = document.getElementById("publicGrid");
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-zinc-500 text-sm">No hay artículos publicados en esta sección.</div>`;
+        return;
+      }
+
+      const colors = availableColors();
+      grid.innerHTML = filtered.map(art => {
+        const isQuote = art.priceMode === "quote";
+        const img = safeUrl(art.mediaUrl);
+        const mediaHtml = img
+          ? `<img src="${img}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-48 object-cover rounded-xl bg-zinc-900" />`
+          : `<div class="w-full h-48 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800 flex items-center justify-center"><i data-lucide="box" class="w-10 h-10 text-purple-500/40"></i></div>`;
+        const priceDisplay = isQuote
+          ? `<span class="text-xs font-bold text-amber-400 bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-700/50">Cotización Personalizada</span>`
+          : `<span class="text-base font-extrabold text-emerald-400">$${esc(art.retailPrice)} UYU</span>`;
+        const currentColor = selectedArticleColors[art.id] || (colors[0] ? colors[0].color : "Estándar");
+        const swatches = colors.length > 0 ? `
+          <div class="space-y-1.5 pt-1">
+            <div class="text-[11px] text-zinc-400">Color seleccionado: <strong class="text-white">${esc(currentColor)}</strong></div>
+            <div class="flex items-center gap-2 overflow-x-auto py-1">
+              ${colors.map(f => `<button type="button" data-a="${esc(art.id)}" data-c="${esc(f.color)}" onclick="selectArticleColor(this.dataset.a, this.dataset.c)" title="${esc(f.brand)} - ${esc(f.color)}"
+                  class="w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 shrink-0 ${currentColor === f.color ? 'border-purple-400 scale-110 shadow-lg shadow-purple-500/50' : 'border-zinc-700 opacity-70'}"
+                  style="background-color:${esc(f.hex)};"></button>`).join("")}
+            </div>
+          </div>` : `<p class="text-[11px] text-amber-400">Sin filamentos disponibles en stock actualmente.</p>`;
+        const actionBtn = isQuote
+          ? `<button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> Pedir Cotización WhatsApp</button>`
+          : `<div class="flex items-center gap-2"><input type="number" id="pubQty-${esc(art.id)}" value="1" min="1" class="input-dark w-16 px-2 py-2 rounded-xl text-xs text-center font-bold" /><button data-a="${esc(art.id)}" onclick="addToCart(this.dataset.a)" class="flex-1 py-2.5 rounded-xl ananda-gradient text-white font-bold text-xs flex items-center justify-center gap-1.5"><i data-lucide="shopping-bag" class="w-4 h-4"></i> Agregar</button></div>`;
+        return `
+          <div class="card-dark rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-xl">
+            <div class="space-y-3">
+              <div class="relative">${mediaHtml}<span class="absolute top-2 left-2 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/80 text-purple-300 border border-purple-500/30">${esc(art.category)}</span></div>
+              <div>
+                <h3 class="text-base font-bold text-white">${esc(art.name)}</h3>
+                <p class="text-xs text-zinc-300 mt-1 flex items-center gap-1"><i data-lucide="ruler" class="w-3.5 h-3.5 text-purple-400"></i> Medidas: <strong class="text-white">${esc(art.dimensions)}</strong></p>
+              </div>
+              ${swatches}
+            </div>
+            <div class="space-y-3 pt-2 border-t border-zinc-800/80">
+              <div class="flex items-center justify-between"><span class="text-xs text-zinc-400">Precio:</span>${priceDisplay}</div>
+              ${actionBtn}
+            </div>
+          </div>`;
+      }).join("");
+      safeIcons();
+    }
+
+    function selectArticleColor(artId, colorName) { selectedArticleColors[artId] = colorName; renderPublicStore(); }
+
+    function addToCart(artId) {
+      const qty = Math.max(1, parseInt(document.getElementById(`pubQty-${artId}`)?.value || 1));
+      const colors = availableColors();
+      const chosenColor = selectedArticleColors[artId] || (colors[0] ? colors[0].color : "Estándar");
+      const existing = cart.find(c => c.artId === artId && c.color === chosenColor);
+      if (existing) existing.qty += qty; else cart.push({ artId, qty, color: chosenColor });
+      updateCartBadge();
+      openCartModal();
+    }
+
+    function updateCartBadge() { document.getElementById("cartCountBadge").textContent = cart.reduce((acc, c) => acc + c.qty, 0); }
+    function removeCartItem(idx) { cart.splice(idx, 1); updateCartBadge(); openCartModal(); }
+
+    function openCartModal() {
+      const list = document.getElementById("cartItemsList");
+      cart = cart.filter(item => state.articles.some(a => a.id === item.artId));
+      let grandTotal = 0;
+      if (cart.length === 0) list.innerHTML = `<p class="text-center text-zinc-500 py-8">Tu pedido está vacío.</p>`;
+      else list.innerHTML = cart.map((item, idx) => {
+        const art = state.articles.find(a => a.id === item.artId);
+        const sub = getUnitTierPrice(art, item.qty) * item.qty;
+        grandTotal += sub;
+        return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800"><div><p class="font-bold text-white">${esc(art.name)} <span class="text-purple-300 font-normal">(${esc(item.color)})</span></p><p class="text-zinc-400">${item.qty} unid.</p></div><div class="flex items-center gap-2"><span class="font-bold text-emerald-400">$${sub}</span><button onclick="removeCartItem(${idx})" class="text-rose-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`;
+      }).join("");
+      document.getElementById("cartTotalAmount").textContent = `$${grandTotal} UYU`;
+      document.getElementById("cartModal").classList.remove("hidden");
+      updateCartBadge();
+      safeIcons();
+    }
+
+    function sendCartToWhatsApp() {
+      if (cart.length === 0) return;
+      const clientName = document.getElementById("cartCustomerName").value.trim() || "Cliente Web";
+      let total = 0;
+      const lines = cart.map(item => {
+        const art = state.articles.find(a => a.id === item.artId);
+        if (!art) return "";
+        const s = getUnitTierPrice(art, item.qty) * item.qty;
+        total += s;
+        return `• ${item.qty}x ${art.name} (Color: ${item.color}) = $${s}`;
+      }).filter(Boolean).join("\n");
+      const msg = `Hola *Creaciones Ananda.uy*! Soy *${clientName}*:\n\n${lines}\n\n*Total: $${total} UYU*`;
+      window.open(WA_BASE + sanitizeWhatsAppNumber(state.settings.whatsapp) + "?text=" + encodeURIComponent(msg), "_blank");
+    }
+
+    let currentQuoteArticle = null;
+    function openQuoteModal(artId) {
+      currentQuoteArticle = state.articles.find(a => a.id === artId);
+      if (!currentQuoteArticle) return;
+      document.getElementById("quoteArtTitle").textContent = `Referencia: ${currentQuoteArticle.name}`;
+      document.getElementById("quoteModal").classList.remove("hidden");
+    }
+
+    function sendQuoteWhatsApp() {
+      if (!currentQuoteArticle) return;
+      const name = document.getElementById("quoteClientName").value.trim() || "Cliente";
+      const qty = document.getElementById("quoteQty").value || 20;
+      const details = document.getElementById("quoteDetails").value || "";
+      const msg = `Hola *Creaciones Ananda.uy*! Soy *${name}*. Me interesa cotizar:\n*${currentQuoteArticle.name}*\nCantidad: ${qty} unidades\nDetalles: ${details}`;
+      window.open(WA_BASE + sanitizeWhatsAppNumber(state.settings.whatsapp) + "?text=" + encodeURIComponent(msg), "_blank");
+      closeModal("quoteModal");
+    }
+
+    /* ---------------------- calculadora ---------------------- */
+
+    function populateCalcSelects() {
+      const brandSel = document.getElementById("calcFilterBrand");
+      const currentBrand = brandSel.value || "Todas";
+      const brands = ["Todas", ...new Set(state.filaments.map(f => f.brand))];
+      brandSel.innerHTML = brands.map(b => `<option value="${esc(b)}">${b === "Todas" ? "Todas las Marcas" : esc(b)}</option>`).join("");
+      if (brands.includes(currentBrand)) brandSel.value = currentBrand;
+      filterCalcFilaments(false);
+      document.getElementById("categorySuggestions").innerHTML = [...new Set(state.articles.map(a => a.category))].map(c => `<option value="${esc(c)}">`).join("");
+      document.getElementById("ordArticle").innerHTML = state.articles.map(a => `<option value="${esc(a.id)}">${esc(a.code)} - ${esc(a.name)}</option>`).join("");
+      updateOrderPricePreview();
+    }
+
+    function filamentLabel(f) { return `${f.code} - ${f.brand} ${f.type} ${f.variant} ${f.color}`; }
+
+    function filterCalcFilaments(triggerRecalc = true) {
+      const brandFilter = document.getElementById("calcFilterBrand").value || "Todas";
+      const colorQuery = (document.getElementById("calcFilterColor").value || "").trim().toLowerCase();
+      document.getElementById("btnClearCalcFilter").classList.toggle("hidden", brandFilter === "Todas" && colorQuery === "");
+      const filSel = document.getElementById("calcFilament");
+      const prevId = filSel.value;
+      const filtered = state.filaments.filter(f => (brandFilter === "Todas" || f.brand === brandFilter) && (!colorQuery || filamentLabel(f).toLowerCase().includes(colorQuery)));
+      document.getElementById("calcFilamentMatchCount").textContent = `${filtered.length} bobinas`;
+      filSel.innerHTML = filtered.length === 0 ? `<option value="">Sin coincidencias</option>`
+        : filtered.map(f => `<option value="${esc(f.id)}">${esc(filamentLabel(f))} ($${(f.price / (f.initialGrams || 1000)).toFixed(2)}/g | Quedan ${f.remainingGrams}g)</option>`).join("");
+      if (filtered.some(f => f.id === prevId)) filSel.value = prevId;
+      if (triggerRecalc) recalculate();
+    }
+
+    function clearCalcFilamentFilter() {
+      document.getElementById("calcFilterBrand").value = "Todas";
+      document.getElementById("calcFilterColor").value = "";
+      filterCalcFilaments(true);
+    }
+
+    function addCalcSupplyRow() {
+      if (state.supplies.length === 0) return showToast("No tenés insumos cargados en el inventario.", "⚠️");
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-2 calc-supply-row";
+      row.innerHTML = `<select onchange="recalculate()" class="input-dark flex-1 px-2.5 py-1.5 rounded-lg text-xs sup-select">${state.supplies.map(s => `<option value="${esc(s.id)}">${esc(s.name)} ($${s.unitCost.toFixed(2)})</option>`).join("")}</select><input type="number" value="1" min="1" oninput="recalculate()" class="input-dark w-16 px-2 py-1.5 rounded-lg text-xs text-center sup-qty" /><button type="button" onclick="this.parentElement.remove(); recalculate();" class="text-rose-400 text-xs px-1">✕</button>`;
+      document.getElementById("calcSuppliesList").appendChild(row);
+      recalculate();
+    }
+
+    function num(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+    function recalculate() {
+      const empty = { totalCost: 0, pWholesale: 0, pRetail: 0, pCard: 0, rawGrams: 0, totalHours: 0 };
+      if (!currentUser) return empty;
+      const fil = state.filaments.find(f => f.id === document.getElementById("calcFilament").value) || state.filaments[0];
+      const preview = document.getElementById("calcFilamentTechPreview");
+      if (!fil) { preview.innerHTML = `<span class="text-amber-400">Cargá una bobina en "Filamentos &amp; Insumos" para calcular.</span>`; return empty; }
+      preview.innerHTML = `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full border border-white/30" style="background:${esc(fil.hex)}"></span>Marca: <strong>${esc(fil.brand)}</strong></span><span>🌡️ ${esc(fil.nozzleTemp)}</span><span>🛏️ ${esc(fil.bedTemp)}</span><span>🚀 ${esc(fil.speed)}</span>`;
+
+      const st = state.settings;
+      const rawGrams = num("calcGrams");
+      const matCost = rawGrams * (1 + ((Number(st.wastePct) + Number(st.failPct)) / 100)) * (fil.price / (fil.initialGrams || 1000));
+      const totalHours = num("calcHours") + num("calcMinutes") / 60;
+      const elecCost = totalHours * INTERNAL_ELECTRIC_RATE_PER_HOUR;
+      const machineCost = totalHours * (st.printersMonthlyCost / (st.monthlyHours || 160));
+      const designUnitCost = num("calcDesignCost") / Math.max(1, parseInt(document.getElementById("calcDesignUnits").value) || 1);
+      let suppliesCost = 0;
+      document.querySelectorAll(".calc-supply-row").forEach(row => {
+        const sup = state.supplies.find(s => s.id === row.querySelector(".sup-select").value);
+        if (sup) suppliesCost += sup.unitCost * (parseFloat(row.querySelector(".sup-qty").value) || 0);
+      });
+
+      const totalCost = matCost + elecCost + machineCost + designUnitCost + suppliesCost;
+      const pWholesale = Math.ceil(totalCost * (1 + num("calcMarginWholesale") / 100));
+      const pRetail = Math.ceil(totalCost * (1 + num("calcMarginRetail") / 100));
+      const pCard = Math.ceil(pRetail * (1 + num("calcCardFee") / 100));
+
+      const set = (id, v) => { document.getElementById(id).textContent = v; };
+      set("resTotalHours", totalHours.toFixed(2));
+      set("resMatCost", `$${Math.round(matCost)}`);
+      set("resElecCost", `$${Math.round(elecCost)}`);
+      set("resMachineCost", `$${Math.round(machineCost)}`);
+      set("resExtrasCost", `$${Math.round(designUnitCost + suppliesCost)}`);
+      set("resTotalCost", `$${Math.round(totalCost)}`);
+      set("priceWholesale", `$${pWholesale}`);
+      set("profWholesale", `$${Math.round(pWholesale - totalCost)}`);
+      set("priceRetail", `$${pRetail}`);
+      set("profRetail", `$${Math.round(pRetail - totalCost)}`);
+      set("priceCard", `$${pCard}`);
+      return { totalCost, pWholesale, pRetail, pCard, rawGrams, totalHours };
+    }
+
+    async function inspect3mfFile(input) {
+      const file = input.files && input.files[0];
+      const statusEl = document.getElementById("art3mfStatus");
+      if (!file) { statusEl.classList.add("hidden"); return; }
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = `Archivo listo: ${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
+      if (file.size > 35 * 1048576) statusEl.textContent += " — ⚠️ muy pesado para subir desde la app (máx. ~35 MB).";
+      if (!file.name.toLowerCase().endsWith(".3mf") || typeof JSZip === "undefined") return;
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const sliceInfoFile = zip.file("Metadata/slice_info.config");
+        if (!sliceInfoFile) return;
+        const xmlText = await sliceInfoFile.async("text");
+        const weightMatch = xmlText.match(/key="weight"\s+value="([\d.]+)"/i) || xmlText.match(/used_g="([\d.]+)"/i);
+        const timeMatch = xmlText.match(/key="prediction"\s+value="(\d+)"/i) || xmlText.match(/prediction="(\d+)"/i);
+        const detected = [];
+        if (weightMatch && parseFloat(weightMatch[1]) > 0) {
+          document.getElementById("calcGrams").value = parseFloat(weightMatch[1]).toFixed(1);
+          detected.push(`${parseFloat(weightMatch[1]).toFixed(1)}g`);
+        }
+        if (timeMatch && parseInt(timeMatch[1]) > 0) {
+          const totalSec = parseInt(timeMatch[1]);
+          const hrs = Math.floor(totalSec / 3600), mins = Math.round((totalSec % 3600) / 60);
+          document.getElementById("calcHours").value = hrs;
+          document.getElementById("calcMinutes").value = mins;
+          detected.push(`${hrs}h ${mins}m`);
+        }
+        if (detected.length > 0) { statusEl.textContent = `✓ .3MF leído automáticamente (${detected.join(" • ")})`; recalculate(); }
+      } catch (e) { console.warn("No se pudo leer el .3MF", e); }
+    }
+
+    /* ---------------------- catálogo interno ---------------------- */
+
+    function selectAdminCategory(c) { selectedAdminCategory = c; renderAdminCatalog(); }
+
+    function renderAdminCatalog() {
+      const cats = ["Todos", ...new Set(state.articles.map(a => a.category))];
+      if (!cats.includes(selectedAdminCategory)) selectedAdminCategory = "Todos";
+      document.getElementById("adminCategoryFilters").innerHTML = cats.map(c => `<button data-c="${esc(c)}" onclick="selectAdminCategory(this.dataset.c)" class="px-3 py-1 rounded-lg text-xs font-semibold ${selectedAdminCategory === c ? 'bg-purple-600 text-white' : 'bg-zinc-900 text-zinc-400 border border-zinc-800'}">${esc(c)}</button>`).join("");
+
+      const list = state.articles.filter(a => selectedAdminCategory === "Todos" || a.category === selectedAdminCategory);
+      document.getElementById("adminCatalogGrid").innerHTML = list.length === 0
+        ? `<p class="text-xs text-zinc-500">Todavía no hay artículos. Crealos desde la Calculadora 3D.</p>`
+        : list.map(art => {
+          const id = esc(art.id);
+          const platesRows = art.plates.map(pl => `<div class="flex items-center justify-between text-[11px] bg-zinc-950/80 px-2.5 py-1.5 rounded-lg border border-zinc-800"><span class="font-semibold text-purple-300">${esc(pl.label)}</span><span class="text-zinc-400">${pl.units}u • ${pl.grams}g • ${pl.hours}h</span></div>`).join("");
+          const link = safeUrl(art.file3mfUrl);
+          const fileLink = link ? `<a href="${link}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 mt-1"><i data-lucide="download" class="w-3 h-3"></i> ${esc(art.file3mfName || "Descargar .3MF")}</a>` : "";
+          return `
+            <div class="card-dark rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2"><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-700/50">${esc(art.code)}</span><span class="text-[11px] text-zinc-400">${esc(art.category)}</span></div>
+                  <h3 class="text-base font-bold text-white mt-1">${esc(art.name)}</h3>
+                  <p class="text-xs text-zinc-400">Stock: <strong class="text-emerald-400">${art.stock} unid.</strong> • Lista: <strong class="text-white">$${art.retailPrice}</strong> • May: <strong class="text-zinc-300">$${art.wholesalePrice}</strong></p>
+                  ${fileLink}
+                </div>
+                <div class="flex items-center gap-1">
+                  <button data-a="${id}" onclick="openEditArticleModal(this.dataset.a)" title="Editar artículo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-purple-300"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button data-a="${id}" onclick="deleteArticle(this.dataset.a)" title="Eliminar artículo" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-950 text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              <div class="space-y-1.5"><div class="flex items-center justify-between text-xs"><span class="font-bold text-zinc-300">Placas .3MF:</span><button data-a="${id}" onclick="openPlatesModal(this.dataset.a)" class="text-purple-400 hover:text-purple-300 text-[11px] font-semibold">+ Gestionar Placas</button></div>${platesRows || '<p class="text-[11px] text-zinc-500">Sin placas configuradas</p>'}</div>
+              <div class="flex gap-2 pt-2 border-t border-zinc-800">
+                <button data-a="${id}" onclick="openFabricateModal(this.dataset.a)" class="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">+ Fabricar &amp; Descontar</button>
+                <button data-a="${id}" onclick="quickSellArticle(this.dataset.a)" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">- Vender</button>
+              </div>
+            </div>`;
+        }).join("");
+      safeIcons();
+    }
+
+    function deleteArticle(artId) {
+      const art = state.articles.find(a => a.id === artId);
+      if (!art || !confirmTwice("art-" + artId, `eliminar "${art.name}"`)) return;
+      state.articles = state.articles.filter(x => x.id !== artId);
+      persistState(); refreshAllUI();
+      showToast("Artículo eliminado del catálogo.", "🗑️");
+    }
+
+    function openEditArticleModal(artId) {
+      const art = state.articles.find(a => a.id === artId);
+      if (!art) return;
+      const v = (id, val) => { document.getElementById(id).value = val; };
+      v("editArtId", art.id); v("editArtCategory", art.category); v("editArtName", art.name); v("editArtDimensions", art.dimensions);
+      v("editArtStock", art.stock); v("editArtWholesale", art.wholesalePrice); v("editArtRetail", art.retailPrice);
+      v("editArtInStock", String(!!art.inStockCatalog)); v("editArtInGallery", String(!!art.inGallery));
+      document.getElementById("editArticleModal").classList.remove("hidden");
+    }
+
+    function saveEditedArticle() {
+      const art = state.articles.find(a => a.id === document.getElementById("editArtId").value);
+      if (!art) return;
+      const val = id => document.getElementById(id).value;
+      art.category = val("editArtCategory").trim() || "General";
+      art.name = val("editArtName").trim() || art.name;
+      art.dimensions = val("editArtDimensions").trim() || "Estándar";
+      art.stock = Math.max(0, parseInt(val("editArtStock")) || 0);
+      art.wholesalePrice = Math.max(0, parseFloat(val("editArtWholesale")) || 0);
+      art.retailPrice = Math.max(0, parseFloat(val("editArtRetail")) || 0);
+      art.cardPrice = Math.ceil(art.retailPrice * (1 + (Number(state.settings.cardFeePct) || 0) / 100));
+      art.inStockCatalog = val("editArtInStock") === "true";
+      art.inGallery = val("editArtInGallery") === "true";
+      persistState(); closeModal("editArticleModal"); refreshAllUI();
+      showToast("Cambios guardados.", "✅");
+    }
+
+    /* ---------------------- placas ---------------------- */
+
+    function openPlatesModal(artId) {
+      currentPlatesArticleId = artId;
+      const art = state.articles.find(a => a.id === artId);
+      if (!art) return;
+      document.getElementById("platesModalTitle").textContent = `Placas .3MF — ${art.name}`;
+      ["newPlateLabel", "newPlateGrams", "newPlateHours"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("newPlateUnits").value = "1";
+      renderPlatesModalList(art);
+      document.getElementById("platesModal").classList.remove("hidden");
+      safeIcons();
+    }
+
+    function renderPlatesModalList(art) {
+      const listEl = document.getElementById("platesList");
+      if (art.plates.length === 0) {
+        listEl.innerHTML = `<p class="text-zinc-500 text-center py-4 bg-zinc-900/40 rounded-xl border border-zinc-800/60">No hay placas registradas para este artículo.</p>`;
+        return;
+      }
+      listEl.innerHTML = art.plates.map((p, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800">
+          <div>
+            <p class="font-bold text-purple-300">${esc(p.label)}</p>
+            <p class="text-[11px] text-zinc-400 mt-0.5"><strong class="text-white">${p.units} unid.</strong> por cama • <strong class="text-white">${p.grams}g</strong> totales (${(p.grams / Math.max(1, p.units)).toFixed(1)}g/u) • <strong class="text-white">${p.hours}h</strong></p>
+          </div>
+          <button type="button" onclick="deletePlateFromArticle(${idx})" title="Eliminar placa" class="p-2 rounded-lg bg-zinc-800 hover:bg-rose-950/70 text-rose-400 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>`).join("");
+      safeIcons();
+    }
+
+    function addPlateToArticle() {
+      const art = state.articles.find(a => a.id === currentPlatesArticleId);
+      if (!art) return;
+      const label = document.getElementById("newPlateLabel").value.trim();
+      const units = Math.max(1, parseInt(document.getElementById("newPlateUnits").value) || 1);
+      const grams = num("newPlateGrams"), hours = num("newPlateHours");
+      if (!label) return showToast("Ingresá un nombre para la placa (ej: Placa x4).", "⚠️");
+      if (grams <= 0) return showToast("Ingresá los gramos totales de la placa.", "⚠️");
+      art.plates.push({ id: uid("PL"), label, units, grams, hours });
+      ["newPlateLabel", "newPlateGrams", "newPlateHours"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("newPlateUnits").value = "1";
+      persistState(); renderPlatesModalList(art); renderAdminCatalog();
+      showToast("Placa .3MF agregada.", "✅");
+    }
+
+    function deletePlateFromArticle(plateIndex) {
+      const art = state.articles.find(a => a.id === currentPlatesArticleId);
+      if (!art || !confirmTwice(`pl-${art.id}-${plateIndex}`, "eliminar placa")) return;
+      art.plates.splice(plateIndex, 1);
+      persistState(); renderPlatesModalList(art); renderAdminCatalog();
+    }
+
+    function openFabricateModal(artId) {
+      const art = state.articles.find(a => a.id === artId);
+      if (!art) return;
+      if (art.plates.length === 0) return showToast("Este artículo no tiene placas .3MF. Tocá '+ Gestionar Placas' primero.", "⚠️");
+      if (state.filaments.length === 0) return showToast("No hay bobinas cargadas para descontar.", "⚠️");
+      document.getElementById("fabArtId").value = art.id;
+      document.getElementById("fabArtTitle").textContent = `${art.code} - ${art.name}`;
+      document.getElementById("fabPlateSelect").innerHTML = art.plates.map((p, i) => `<option value="${i}">${esc(p.label)} (${p.units} unid. / ${p.grams}g)</option>`).join("");
+      document.getElementById("fabFilamentSelect").innerHTML = state.filaments.map(f => `<option value="${esc(f.id)}">${esc(filamentLabel(f))} (${f.remainingGrams}g disp.)</option>`).join("");
+      document.getElementById("fabTandasInput").value = 1;
+      document.getElementById("fabricateModal").classList.remove("hidden");
+    }
+
+    function confirmFabricateFromPlate() {
+      const art = state.articles.find(a => a.id === document.getElementById("fabArtId").value);
+      if (!art) return;
+      const plate = art.plates[parseInt(document.getElementById("fabPlateSelect").value) || 0];
+      const fil = state.filaments.find(f => f.id === document.getElementById("fabFilamentSelect").value);
+      const tandas = Math.max(1, parseInt(document.getElementById("fabTandasInput").value) || 1);
+      if (!plate) return;
+      const totalGramsUsed = plate.grams * tandas;
+      if (fil) fil.remainingGrams = Math.max(0, Math.round((fil.remainingGrams - totalGramsUsed) * 10) / 10);
+      art.stock += plate.units * tandas;
+      persistState(); closeModal("fabricateModal"); refreshAllUI();
+      showToast(`Producción registrada (+${plate.units * tandas} unid., -${totalGramsUsed}g).`, "✅");
+    }
+
+    function quickSellArticle(artId) {
+      const art = state.articles.find(a => a.id === artId);
+      if (!art) return;
+      art.stock = Math.max(0, art.stock - 1);
+      state.orders.unshift({ id: uid("PED"), date: localDateStr(), client: "Venta Taller", articleId: art.id, articleName: art.name, qty: 1, total: getUnitTierPrice(art, 1), status: "Vendido" });
+      persistState(); refreshAllUI();
+      showToast(`Venta rápida de 1x ${art.name} registrada.`, "💰");
+    }
+
+    /* ---------------------- escáner ---------------------- */
+
+    async function openBarcodeScannerModal() {
+      if (window.self !== window.top && location.hostname.includes("googleusercontent.com")) {
+        showToast("Abriendo cámara/galería nativa...", "📷");
+        document.getElementById("barcodeImageFile").click();
+        return;
+      }
+      if (typeof Html5Qrcode === "undefined") return showToast("El lector de códigos no cargó. Usá 'Foto Etiqueta' o escribí el código.", "⚠️");
+      document.getElementById("barcodeScannerModal").classList.remove("hidden");
+      if (!window.isSecureContext && location.hostname !== "localhost") {
+        closeBarcodeScannerModal();
+        return showToast("La cámara en vivo requiere HTTPS. Usá el botón 'Foto Etiqueta'.", "⚠️");
+      }
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        if (!devices || devices.length === 0) { closeBarcodeScannerModal(); return showToast("No se detectó cámara en vivo. Usá 'Foto Etiqueta'.", "⚠️"); }
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader", { experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+        const backCam = devices.find(d => /back|rear|trasera|environment/i.test(d.label));
+        await html5QrCode.start(backCam ? backCam.id : { facingMode: "environment" }, { fps: 10, qrbox: { width: 280, height: 140 } },
+          (decodedText) => { document.getElementById("filBarcodeScan").value = decodedText; closeBarcodeScannerModal(); lookupBarcode(decodedText); },
+          () => {});
+      } catch (err) {
+        closeBarcodeScannerModal();
+        showToast("Cámara bloqueada. Usá el botón rosa 'Foto Etiqueta'.", "⚠️");
+      }
+    }
+
+    function closeBarcodeScannerModal() {
+      document.getElementById("barcodeScannerModal").classList.add("hidden");
+      if (html5QrCode && html5QrCode.isScanning) html5QrCode.stop().catch(() => {});
+    }
+
+    async function scanBarcodeFromImage(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (typeof Html5Qrcode === "undefined") { input.value = ""; return showToast("El lector de códigos no cargó. Escribí el código a mano.", "⚠️"); }
+      showToast("Analizando código de barras en la imagen...", "🔍");
+      try {
+        const decodedText = await new Html5Qrcode("reader", { experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false }).scanFile(file, false);
+        document.getElementById("filBarcodeScan").value = decodedText;
+        lookupBarcode(decodedText);
+      } catch (err) {
+        showToast("No se pudo leer ningún código de barras en la foto.", "❌");
+      } finally { input.value = ""; }
+    }
+
+    function lookupBarcode(sku) {
+      const query = (sku || "").trim();
+      if (!query) return;
+      const found = SUPPLIER_DATABASE.find(s => s.sku.toLowerCase() === query.toLowerCase());
+      if (!found) return showToast(`Código leído: "${query}". Completá los datos manualmente.`, "ℹ️");
+      const price = Math.round(found.priceUsd * (parseFloat(state.settings.usdRate) || 42.5));
+      const v = (id, val) => { if (val != null) document.getElementById(id).value = val; };
+      v("filBrand", found.brand); v("filType", found.type); v("filVariant", found.variant); v("filColor", found.color);
+      v("filRgbText", found.rgb); v("filHex", found.hex); v("filGrams", found.weight || 1000); v("filPrice", price);
+      v("filNozzleTemp", found.nozzle); v("filBedTemp", found.bed); v("filFlow", found.flow);
+      v("filVolumetric", found.vol); v("filSpeed", found.speed); v("filRetraction", found.ret);
+      showToast(`Bobina reconocida: ${found.brand} ${found.color} ($${price} UYU)`, "✅");
+    }
+
+    function syncRgbColorInput(rgbStr) {
+      const parts = rgbStr.split(",").map(p => Math.min(255, Math.max(0, parseInt(p.trim()) || 0)));
+      if (parts.length === 3) document.getElementById("filHex").value = "#" + parts.map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    function syncHexRgbInput(hex) {
+      let c = hex.replace("#", "");
+      if (c.length === 3) c = c.split("").map(x => x + x).join("");
+      const n = parseInt(c, 16);
+      document.getElementById("filRgbText").value = `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+    }
+
+    /* ---------------------- filamentos e insumos ---------------------- */
+
+    async function addFilament() {
+      const val = id => document.getElementById(id).value;
+      const brand = val("filBrand"), type = val("filType"), variant = val("filVariant");
+      const color = val("filColor").trim() || "Genérico";
+      const grams = parseFloat(val("filGrams")) || 1000;
+      const photoInput = document.getElementById("filPhoto");
+      const photo = await uploadImage(photoInput.files[0], `bobina_${brand}_${color}`);
+      state.filaments.unshift({
+        id: uid("FIL"), code: nextCode(`${brand.slice(0, 3).toUpperCase()}-${type}-${variant.slice(0, 3).toUpperCase()}-`, state.filaments),
+        sku: val("filBarcodeScan").trim() || "MANUAL", date: val("filDate") || localDateStr(),
+        brand, type, variant, color, hex: val("filHex"), rgb: val("filRgbText"),
+        initialGrams: grams, remainingGrams: grams, price: parseFloat(val("filPrice")) || 900,
+        nozzleTemp: val("filNozzleTemp"), bedTemp: val("filBedTemp"), flow: val("filFlow"),
+        volumetric: val("filVolumetric"), speed: val("filSpeed"), retraction: val("filRetraction"), photo
+      });
+      document.getElementById("filBarcodeScan").value = "";
+      photoInput.value = "";
+      persistState(); refreshAllUI();
+      showToast("Bobina ingresada al stock activo.", "✅");
+    }
+
+    function deleteFilament(id) {
+      const f = state.filaments.find(x => x.id === id);
+      if (!f || !confirmTwice("fil-" + id, `eliminar bobina ${f.code}`)) return;
+      state.filaments = state.filaments.filter(x => x.id !== id);
+      persistState(); refreshAllUI();
+    }
+
+    function deleteSupply(id) {
+      const s = state.supplies.find(x => x.id === id);
+      if (!s || !confirmTwice("sup-" + id, `eliminar ${s.name}`)) return;
+      state.supplies = state.supplies.filter(x => x.id !== id);
+      persistState(); refreshAllUI();
+    }
+
+    function renderStockTab() {
+      document.getElementById("filamentsGrid").innerHTML = state.filaments.map(f => {
+        const pct = Math.min(100, Math.round((f.remainingGrams / (f.initialGrams || 1000)) * 100));
+        const isLow = f.remainingGrams < LOW_STOCK_GRAMS;
+        return `
+          <div class="card-dark rounded-2xl p-4 space-y-2.5 text-xs relative ${isLow ? 'border-rose-500/80 shadow-lg shadow-rose-950/40' : ''}">
+            ${isLow ? '<span class="absolute top-2 right-10 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">⚠️ Stock Bajo</span>' : ''}
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="w-4 h-4 rounded-full border border-white/30" style="background:${esc(f.hex)}"></span><span class="font-bold text-white">${esc(f.code)}</span></div>
+              <button data-id="${esc(f.id)}" onclick="deleteFilament(this.dataset.id)" class="p-1 rounded bg-zinc-800 text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <p class="font-semibold text-zinc-200"><span class="px-2 py-0.5 rounded bg-purple-950/70 text-purple-300 text-[10px] mr-1">${esc(f.brand)}</span>${esc(f.type)} ${esc(f.variant)} - ${esc(f.color)}</p>
+            <div class="w-full bg-zinc-800 h-2 rounded-full overflow-hidden"><div class="h-full ${isLow ? 'bg-rose-500' : 'ananda-gradient'}" style="width:${pct}%"></div></div>
+            <div class="flex justify-between text-[11px] text-zinc-400">
+              <span>Restante: <strong class="${isLow ? 'text-rose-400 font-bold' : 'text-white'}">${f.remainingGrams}g</strong></span>
+              <span class="font-bold text-emerald-400">${(f.remainingGrams / 1000).toFixed(2)} Bobinas</span>
+            </div>
+          </div>`;
+      }).join("") || `<p class="text-xs text-zinc-500">No hay bobinas cargadas.</p>`;
+
+      document.getElementById("suppliesGrid").innerHTML = state.supplies.map(s => `
+        <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex justify-between items-center text-xs">
+          <div><p class="font-bold text-white">${esc(s.name)}</p><p class="text-zinc-400">Stock: ${s.qty} • $${s.unitCost.toFixed(2)}/u</p></div>
+          <button data-id="${esc(s.id)}" onclick="deleteSupply(this.dataset.id)" class="text-rose-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>`).join("");
+      safeIcons();
+    }
+
+    async function addSupply() {
+      const nameInput = document.getElementById("supName");
+      const name = nameInput.value.trim();
+      if (!name) return showToast("Ingresá el nombre del insumo.", "⚠️");
+      const qty = Math.max(1, num("supQty"));
+      const price = Math.max(0, num("supPrice"));
+      const photoInput = document.getElementById("supPhoto");
+      const photo = await uploadImage(photoInput.files[0], `insumo_${name}`);
+      state.supplies.unshift({ id: uid("SUP"), date: document.getElementById("supDate").value || localDateStr(), name, qty, totalPrice: price, unitCost: price / qty, photo });
+      nameInput.value = ""; photoInput.value = "";
+      persistState(); refreshAllUI();
+      showToast("Insumo agregado.", "✅");
+    }
+
+    /* ---------------------- pedidos ---------------------- */
+
+    const ORDER_STATUSES = ["En Producción", "Listo", "Vendido", "Cancelado"];
+
+    function renderOrders() {
+      document.getElementById("badgePendingOrders").textContent = state.orders.filter(o => o.status === "En Producción" || o.status === "Listo").length;
+      document.getElementById("ordersListContainer").innerHTML = state.orders.length === 0
+        ? `<p class="text-xs text-zinc-500 text-center py-6">Aún no hay pedidos registrados.</p>`
+        : state.orders.map(o => `
+          <div class="card-dark rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-2 text-xs">
+            <div><p class="font-bold text-white">${esc(o.id)} • ${esc(o.client)}</p><p class="text-zinc-400">${esc(o.date)} — ${o.qty}x ${esc(o.articleName)}</p></div>
+            <div class="flex items-center gap-2">
+              <select data-id="${esc(o.id)}" onchange="setOrderStatus(this.dataset.id, this.value)" class="input-dark px-2 py-1.5 rounded-lg text-[11px] font-semibold">
+                ${ORDER_STATUSES.map(s => `<option value="${s}" ${o.status === s ? "selected" : ""}>${s === "Listo" ? "Listo para Entregar" : s}</option>`).join("")}
+              </select>
+              <span class="font-bold ${o.status === "Cancelado" ? "text-zinc-500 line-through" : "text-emerald-400"}">$${o.total} UYU</span>
+              <button data-id="${esc(o.id)}" onclick="deleteOrder(this.dataset.id)" title="Eliminar pedido" class="p-1.5 rounded-lg bg-zinc-800 text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>`).join("");
+      safeIcons();
+    }
+
+    // Cambiar a "Cancelado" devuelve las unidades al stock; salir de "Cancelado" las vuelve a descontar.
+    function setOrderStatus(id, status) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o || o.status === status) return;
+      const art = state.articles.find(a => a.id === o.articleId);
+      if (art && status === "Cancelado") art.stock += o.qty;
+      if (art && o.status === "Cancelado") art.stock = Math.max(0, art.stock - o.qty);
+      o.status = status;
+      if (status === "Vendido") o.soldDate = localDateStr();
+      persistState(); refreshAllUI();
+      showToast(`Pedido ${o.id}: ${status}.`, "✅");
+    }
+
+    function deleteOrder(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o || !confirmTwice("ord-" + id, `eliminar pedido ${o.id}`)) return;
+      const art = state.articles.find(a => a.id === o.articleId);
+      if (art && o.status !== "Cancelado") art.stock += o.qty; // devuelve stock
+      state.orders = state.orders.filter(x => x.id !== id);
+      persistState(); refreshAllUI();
+    }
+
+    function createOrder() {
+      const art = state.articles.find(a => a.id === document.getElementById("ordArticle").value);
+      if (!art) return showToast("Primero creá un artículo en el catálogo.", "⚠️");
+      const qty = Math.max(1, parseInt(document.getElementById("ordQty").value) || 1);
+      const status = document.getElementById("ordStatus").value;
+      const total = parseFloat(document.getElementById("ordTotal").value) || (getUnitTierPrice(art, qty) * qty);
+      const date = document.getElementById("ordDate").value || localDateStr();
+      art.stock = Math.max(0, art.stock - qty);
+      state.orders.unshift({ id: uid("PED"), date, client: document.getElementById("ordClient").value.trim() || "Cliente", articleId: art.id, articleName: art.name, qty, total, status, soldDate: status === "Vendido" ? date : undefined });
+      document.getElementById("ordClient").value = "";
+      persistState(); refreshAllUI();
+      showToast("Pedido cargado.", "✅");
+    }
+
+    function updateOrderPricePreview() {
+      const art = state.articles.find(a => a.id === document.getElementById("ordArticle").value);
+      const qty = parseInt(document.getElementById("ordQty").value) || 1;
+      if (art) document.getElementById("ordTotal").value = getUnitTierPrice(art, qty) * qty;
+    }
+
+    /* ---------------------- balance ---------------------- */
+
+    function renderBalance() {
+      const month = document.getElementById("balanceMonthPicker").value || CURRENT_MONTH;
+      // Una venta cuenta en el mes en que se cobró (soldDate); si no hay, en la fecha del pedido.
+      const monthlySales = state.orders.filter(o => o.status === "Vendido" && String(o.soldDate || o.date || "").startsWith(month)).reduce((a, b) => a + (Number(b.total) || 0), 0);
+      const monthExpList = state.expenses.filter(e => String(e.date || "").startsWith(month));
+      const monthlyExpenses = monthExpList.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const net = monthlySales - monthlyExpenses;
+      document.getElementById("balanceCards").innerHTML = `
+        <div class="card-dark rounded-2xl p-4"><span class="text-xs text-zinc-400">Ventas (${month})</span><p class="text-2xl font-extrabold text-emerald-400 mt-1">+$${Math.round(monthlySales)} UYU</p></div>
+        <div class="card-dark rounded-2xl p-4"><span class="text-xs text-zinc-400">Gastos (${month})</span><p class="text-2xl font-extrabold text-rose-400 mt-1">-$${Math.round(monthlyExpenses)} UYU</p></div>
+        <div class="card-dark rounded-2xl p-4"><span class="text-xs text-zinc-400">Resultado Neto</span><p class="text-2xl font-extrabold ${net >= 0 ? 'text-white' : 'text-rose-400'} mt-1">$${Math.round(net)} UYU</p></div>`;
+      document.getElementById("balanceMovementsTable").innerHTML = monthExpList.length === 0
+        ? `<p class="text-zinc-500">Sin gastos registrados en este mes.</p>`
+        : monthExpList.map(e => `
+          <div class="flex justify-between items-center p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
+            <div><span class="text-zinc-400 mr-2">${esc(e.date)}</span><strong class="text-white">${esc(e.concept)}</strong></div>
+            <div class="flex items-center gap-2"><span class="font-bold text-rose-400">-$${e.amount} UYU</span>
+            <button data-id="${esc(e.id)}" onclick="deleteExpense(this.dataset.id)" class="text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>
+          </div>`).join("");
+      safeIcons();
+    }
+
+    function addExpense() {
+      const concept = document.getElementById("expConcept").value.trim();
+      const amount = num("expAmount");
+      if (!concept || amount <= 0) return showToast("Completá concepto y monto.", "⚠️");
+      state.expenses.unshift({ id: uid("EXP"), date: document.getElementById("expDate").value || localDateStr(), concept, amount });
+      document.getElementById("expConcept").value = "";
+      document.getElementById("expAmount").value = "";
+      persistState(); refreshAllUI();
+      showToast("Gasto registrado.", "✅");
+    }
+
+    function deleteExpense(id) {
+      const e = state.expenses.find(x => x.id === id);
+      if (!e || !confirmTwice("exp-" + id, `eliminar gasto "${e.concept}"`)) return;
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      persistState(); refreshAllUI();
+    }
+
+    /* ---------------------- taller ---------------------- */
+
+    function renderWorkshopTab() {
+      const s = state.settings;
+      const v = (id, val) => { document.getElementById(id).value = val; };
+      v("cfgWhatsapp", s.whatsapp); v("cfgUsdRate", s.usdRate); v("cfgPrintersCost", s.printersMonthlyCost);
+      v("cfgMonthlyHours", s.monthlyHours); v("cfgWastePct", s.wastePct); v("cfgFailPct", s.failPct); v("cfgCardFee", s.cardFeePct);
+      document.getElementById("calcCardFee").value = s.cardFeePct;
+      document.getElementById("usersListContainer").innerHTML = `
+        <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800"><p class="font-bold text-white">${esc(currentUser.name)} (${esc(currentUser.email)})</p><p class="text-zinc-400 mt-1">Sesión activa. Se cierra sola a las 6 horas sin uso.</p></div>
+        <p class="text-zinc-400">La contraseña se cambia en <strong class="text-zinc-200">Code.gs</strong> (línea <code>ADMIN_PASS</code>) y después hay que hacer una nueva implementación. Los clientes no pueden verla.</p>`;
+    }
+
+    function saveWorkshopSettings() {
+      const s = state.settings;
+      s.whatsapp = sanitizeWhatsAppNumber(document.getElementById("cfgWhatsapp").value);
+      s.usdRate = num("cfgUsdRate") || 42.5;
+      s.printersMonthlyCost = num("cfgPrintersCost");
+      s.monthlyHours = num("cfgMonthlyHours") || 160;
+      s.wastePct = num("cfgWastePct");
+      s.failPct = num("cfgFailPct");
+      s.cardFeePct = num("cfgCardFee");
+      persistState(); refreshAllUI();
+      showToast("Configuración guardada.", "✅");
+    }
+
+    /* ---------------------- archivos ---------------------- */
+
+    function readFileAsDataURL(file, maxWidth = 800, quality = 0.75) {
+      return new Promise((resolve) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onerror = () => resolve("");
+        reader.onload = (e) => {
+          if (!file.type.startsWith("image/")) return resolve(e.target.result);
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxWidth) { height = Math.round(height * maxWidth / width); width = maxWidth; }
+            const canvas = document.createElement("canvas");
+            canvas.width = width; canvas.height = height;
+            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = () => resolve(e.target.result);
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Las fotos van a Drive (carpeta "Fotos") en vez de inflar el archivo de datos.
+    // Si Drive falla, se guarda la foto reducida dentro de los datos como antes.
+    async function uploadImage(file, baseName) {
+      if (!file) return "";
+      const dataUrl = await readFileAsDataURL(file);
+      if (!dataUrl || !hasGas() || !adminToken) return dataUrl;
+      try {
+        const res = await gas("subirImagenADrive", adminToken, `${baseName}_${Date.now()}.jpg`.replace(/[^\w.\-]+/g, "_"), dataUrl.split(",")[1], "image/jpeg");
+        if (res && res.ok) return res.url;
+        showToast("La foto no se pudo subir a Drive; quedó guardada en los datos.", "⚠️");
+      } catch (err) { showToast("Foto no subida a Drive: " + errMsg(err), "⚠️"); }
+      return dataUrl;
+    }
+
+    function upload3mfToDriveAsync(file) {
+      return new Promise((resolve) => {
+        if (!file) return resolve({ url: "", name: "" });
+        if (!hasGas() || !adminToken) return resolve({ url: "", name: file.name, error: "sin conexión" });
+        if (file.size > 35 * 1048576) return resolve({ url: "", name: file.name, error: "archivo mayor a 35 MB" });
+        const reader = new FileReader();
+        reader.onerror = () => resolve({ url: "", name: file.name, error: "no se pudo leer" });
+        reader.onload = (e) => {
+          gas("subirArchivo3MFADrive", adminToken, file.name, e.target.result.split(",")[1])
+            .then(res => resolve(res && res.ok ? { url: res.url, name: file.name } : { url: "", name: file.name, error: (res && res.error) || "error" }))
+            .catch(err => resolve({ url: "", name: file.name, error: errMsg(err) }));
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveArticleFromCalc() {
+      const name = document.getElementById("artName").value.trim();
+      if (!name) return showToast("Ingresá el nombre del artículo.", "⚠️");
+      const btn = document.getElementById("btnSaveArticle");
+      btn.disabled = true;
+      btn.textContent = "Guardando artículo y archivos en Drive...";
+      try {
+        const mediaInput = document.getElementById("artMediaFile");
+        const file3mfInput = document.getElementById("art3mfFile");
+        const mediaUrl = await uploadImage(mediaInput.files[0], `articulo_${name}`);
+        const uploaded3mf = await upload3mfToDriveAsync(file3mfInput.files[0]);
+        const calcRes = recalculate();
+        state.articles.unshift({
+          id: uid("ART"), code: nextCode("ART-", state.articles),
+          category: document.getElementById("artCategory").value.trim() || "General",
+          name, dimensions: document.getElementById("artDimensions").value.trim() || "Estándar",
+          stock: parseInt(document.getElementById("artInitialStock").value) || 0,
+          inStockCatalog: document.getElementById("artInStockCatalog").value === "true",
+          inGallery: document.getElementById("artInGallery").value === "true",
+          priceMode: document.getElementById("artPriceMode").value,
+          retailPrice: Math.round(calcRes.pRetail), wholesalePrice: Math.round(calcRes.pWholesale), cardPrice: Math.round(calcRes.pCard),
+          tiers: [{ minQty: 1, discountPct: 0 }],
+          plates: calcRes.rawGrams > 0 ? [{ id: uid("PL"), label: "Placa Base x1", units: 1, grams: calcRes.rawGrams, hours: parseFloat(calcRes.totalHours.toFixed(2)) }] : [],
+          mediaUrl, file3mfUrl: uploaded3mf.url, file3mfName: uploaded3mf.name
+        });
+        document.getElementById("artName").value = "";
+        mediaInput.value = ""; file3mfInput.value = "";
+        document.getElementById("art3mfStatus").classList.add("hidden");
+        persistState(); refreshAllUI(); setAdminTab("catalog");
+        if (uploaded3mf.error) showToast(`Artículo guardado, pero el archivo 3D NO se subió (${uploaded3mf.error}).`, "⚠️");
+        else showToast("¡Artículo guardado y publicado con éxito!", "✅");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Guardar Artículo en Catálogo & Carpeta Drive";
+      }
+    }
+
+    if (!inAppsScript() && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    }
+
+    if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", initApp);
+    else initApp();
+  </script>
+</body>
+</html>
