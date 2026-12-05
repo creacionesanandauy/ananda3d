@@ -2998,6 +2998,8 @@
           <button onclick="anandaPresupuesto()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Hacer un presupuesto</button>
           <button onclick="anandaVentaMulti()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Venta con varios artículos</button>
           <button onclick="anandaFeria()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Modo feria</button>
+          <button onclick="anandaCola()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Qué imprimir ahora</button>
+          <button onclick="anandaEtiquetas()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Etiquetas para la feria</button>
           <button onclick="anandaCompras()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Lista de compras</button>
           <button onclick="anandaCompartirCatalogo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Compartir el catálogo</button>
         </div>
@@ -4543,6 +4545,464 @@
     };
   }
 
+  /* ======================= qué imprimir ahora =======================
+     Los pedidos "En Producción" son los que todavía hay que imprimir.
+     Al cargarse el pedido ya se descontó la unidad del stock, así que
+     cuando lo imprimís se descuenta el material pero NO se suma al stock. */
+
+  const REPO_UMBRAL = 2;
+
+  function colaImpresion() {
+    const hoy = localDateStr();
+    const porArt = {};
+    state.orders.filter(o => o.status === "En Producción").forEach(o => {
+      const art = state.articles.find(a => a.id === o.articleId);
+      if (!art) return;
+      const g = porArt[art.id] || (porArt[art.id] = { art, unidades: 0, pedidos: [], vence: "" });
+      g.unidades += Math.max(1, Math.round(n(o.qty)));
+      g.pedidos.push(o);
+      if (o.dueDate && (!g.vence || o.dueDate < g.vence)) g.vence = o.dueDate;
+    });
+
+    const detalle = (art, unidades) => {
+      const rec = recetaEfectiva(art), ins = insuDe(art);
+      const placa = (art.plates || [])[0] || null;
+      const porCama = placa ? Math.max(1, Math.round(n(placa.units))) : 1;
+      const tandas = Math.max(1, Math.ceil(unidades / porCama));
+      const horas = placa && n(placa.hours) > 0
+        ? Math.round(tandas * n(placa.hours) * 100) / 100
+        : Math.round(porUnidad(art).h * unidades * 100) / 100;
+      const colores = rec.map(x => {
+        const f = state.filaments.find(y => y.id === x.filId);
+        const necesita = Math.round(n(x.gramos) * unidades * 10) / 10;
+        const hay = f ? n(f.remainingGrams) : 0;
+        return {
+          filId: x.filId, nombre: f ? etiBob(f) : (x.etiqueta || "una bobina que ya no está"),
+          hex: f ? (f.hex || "") : "", necesita, hay,
+          falta: Math.max(0, Math.round((necesita - hay) * 10) / 10)
+        };
+      });
+      const insumos = ins.map(x => {
+        const s = state.supplies.find(y => y.id === x.supId);
+        const necesita = Math.round(n(x.cant) * unidades * 100) / 100;
+        const hay = s ? n(s.qty) : 0;
+        return {
+          supId: x.supId, nombre: s ? s.name : (x.nombre || "un insumo que ya no está"),
+          necesita, hay, falta: Math.max(0, Math.round((necesita - hay) * 100) / 100)
+        };
+      });
+      return {
+        rec, ins, placa, porCama, tandas, horas, colores, insumos,
+        alcanza: colores.every(c => c.falta <= 0) && insumos.every(i => i.falta <= 0),
+        sinReceta: !rec.length && !ins.length
+      };
+    };
+
+    const items = Object.keys(porArt).map(k => {
+      const g = porArt[k];
+      return { ...g, ...detalle(g.art, g.unidades), atrasado: !!(g.vence && g.vence < hoy) };
+    });
+
+    // atrasados primero, después por fecha de entrega, y a igual urgencia juntos por color
+    items.sort((a, b) => {
+      if (a.atrasado !== b.atrasado) return a.atrasado ? -1 : 1;
+      const av = a.vence || "9999-12-31", bv = b.vence || "9999-12-31";
+      if (av !== bv) return av.localeCompare(bv);
+      return String((a.colores[0] || {}).filId || "").localeCompare(String((b.colores[0] || {}).filId || ""));
+    });
+
+    // para tener stock en la tienda, sin pedido de nadie
+    const enCola = {};
+    items.forEach(x => { enCola[x.art.id] = 1; });
+    const reponer = state.articles
+      .filter(a => (a.inStockCatalog || a.inGallery) && n(a.stock) <= REPO_UMBRAL && !enCola[a.id])
+      .map(a => {
+        const falta = Math.max(1, REPO_UMBRAL + 1 - n(a.stock));
+        return { art: a, unidades: falta, ...detalle(a, falta) };
+      })
+      .sort((a, b) => n(a.art.stock) - n(b.art.stock));
+
+    const gramos = {};
+    items.forEach(x => x.colores.forEach(c => {
+      gramos[c.filId] = gramos[c.filId] || { nombre: c.nombre, hex: c.hex, g: 0, hay: c.hay };
+      gramos[c.filId].g = Math.round((gramos[c.filId].g + c.necesita) * 10) / 10;
+    }));
+
+    return {
+      items, reponer,
+      horas: Math.round(items.reduce((a, x) => a + x.horas, 0) * 100) / 100,
+      tandas: items.reduce((a, x) => a + x.tandas, 0),
+      unidades: items.reduce((a, x) => a + x.unidades, 0),
+      atrasados: items.filter(x => x.atrasado).length,
+      gramos: Object.keys(gramos).map(k => ({ filId: k, ...gramos[k] })),
+      sinMaterial: items.filter(x => !x.alcanza).length
+    };
+  }
+
+  function horasTexto(h) {
+    const t = Math.max(0, n(h));
+    const hh = Math.floor(t), mm = Math.round((t - hh) * 60);
+    if (hh <= 0) return mm + " min";
+    return mm > 0 ? `${hh} h ${mm} min` : `${hh} h`;
+  }
+
+  function fichaCola(x, i, repo) {
+    const cl = [...new Set(x.pedidos ? x.pedidos.map(o => o.client || "Cliente") : [])].join(", ");
+    const col = x.colores.map(c => `
+      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg ${c.falta > 0 ? "bg-rose-950/60 border-rose-800/70" : "bg-zinc-950/70 border-zinc-700/60"} border text-[11px] whitespace-nowrap">
+        <span class="w-2.5 h-2.5 rounded-full border border-white/30" style="background:${esc(c.hex || "#52525b")}"></span>
+        <strong class="${c.falta > 0 ? "text-rose-300" : "text-zinc-100"}">${c.necesita}g</strong>
+        <span class="text-zinc-500">${esc(c.nombre)}</span>
+        ${c.falta > 0 ? `<span class="text-rose-400">faltan ${c.falta}g</span>` : ""}
+      </span>`).join("");
+    const ins = x.insumos.map(s => `
+      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg ${s.falta > 0 ? "bg-rose-950/60 border-rose-800/70" : "bg-zinc-950/70 border-zinc-700/60"} border text-[11px] whitespace-nowrap">
+        <strong class="${s.falta > 0 ? "text-rose-300" : "text-zinc-100"}">${s.necesita}</strong>
+        <span class="text-zinc-500">${esc(s.nombre)}</span>
+        ${s.falta > 0 ? `<span class="text-rose-400">faltan ${s.falta}</span>` : ""}
+      </span>`).join("");
+    return `
+      <div class="p-2.5 rounded-xl bg-zinc-900 border ${x.atrasado ? "border-rose-700" : x.alcanza ? "border-zinc-800" : "border-amber-800/70"} space-y-1.5">
+        <div class="flex items-start gap-2">
+          <span class="shrink-0 w-6 h-6 rounded-lg ${repo ? "bg-zinc-800 text-zinc-400" : "ananda-gradient text-white"} text-[11px] font-bold flex items-center justify-center">${i + 1}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-white font-bold truncate">${esc(x.art.name)}</p>
+            <p class="text-[11px] text-zinc-400">
+              ${x.unidades} unidad(es)${x.placa ? ` · ${x.tandas} tanda(s) de ${x.porCama} por cama` : ""}
+              ${x.horas > 0 ? ` · ${horasTexto(x.horas)}` : ""}
+            </p>
+            ${repo ? `<p class="text-[11px] text-zinc-500">Te quedan ${n(x.art.stock)} en stock</p>`
+                   : `<p class="text-[11px] ${x.atrasado ? "text-rose-300 font-semibold" : "text-zinc-500"}">
+                        ${cl ? esc(cl) : "Sin cliente"}${x.vence ? ` · entregar el ${esc(x.vence)}${x.atrasado ? " (atrasado)" : ""}` : " · sin fecha"}</p>`}
+          </div>
+          <button type="button" onclick="anandaColaImprimi('${esc(x.art.id)}',${repo ? 1 : 0})"
+            class="shrink-0 px-2.5 py-2 rounded-xl ${repo ? "bg-zinc-800 text-zinc-200" : "ananda-gradient text-white"} text-[11px] font-bold">Ya lo imprimí</button>
+        </div>
+        ${x.sinReceta
+          ? `<p class="text-[11px] text-amber-300">Sin receta cargada: no sé cuánto filamento lleva. <button type="button" onclick="anandaEditarReceta('${esc(x.art.id)}')" class="underline">Cargarla</button></p>`
+          : `<div class="flex flex-wrap gap-1.5">${col}${ins}</div>`}
+      </div>`;
+  }
+
+  window.anandaCola = function () {
+    const C = colaImpresion();
+    const res = C.gramos.map(g => `
+      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-950/70 border border-zinc-700/60 text-[11px] whitespace-nowrap">
+        <span class="w-2.5 h-2.5 rounded-full border border-white/30" style="background:${esc(g.hex || "#52525b")}"></span>
+        <strong class="text-zinc-100">${g.g}g</strong><span class="text-zinc-500">${esc(g.nombre)}</span>
+      </span>`).join("");
+    abrirModal("Qué imprimir ahora", `
+      ${C.items.length ? `
+        <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+            <span class="text-zinc-400">Para imprimir: <strong class="text-white">${C.unidades} unidad(es)</strong></span>
+            <span class="text-zinc-400">Camas: <strong class="text-white">${C.tandas}</strong></span>
+            <span class="text-zinc-400">Impresora: <strong class="text-white">${horasTexto(C.horas)}</strong></span>
+            ${C.atrasados ? `<span class="text-rose-300 font-semibold">${C.atrasados} atrasado(s)</span>` : ""}
+            ${C.sinMaterial ? `<span class="text-amber-300 font-semibold">${C.sinMaterial} sin material suficiente</span>` : ""}
+          </div>
+          ${res ? `<div class="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-800">${res}</div>` : ""}
+        </div>
+        <p class="text-[11px] text-zinc-500">En este orden: primero lo atrasado, después por fecha de entrega, y a igual urgencia junto los que usan el mismo color para que no cambies de bobina al aire.</p>
+        <div class="space-y-1.5 max-h-[45vh] overflow-y-auto pr-1">${C.items.map((x, i) => fichaCola(x, i, false)).join("")}</div>`
+      : `<p class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-200">No tenés nada en producción. Los pedidos que marcás "En Producción" aparecen acá con su orden de impresión.</p>`}
+      ${C.reponer.length ? `
+        <details class="pt-1">
+          <summary class="cursor-pointer text-zinc-300 font-semibold text-[11px] py-1">Para reponer la tienda (${C.reponer.length})</summary>
+          <p class="text-[11px] text-zinc-500 mb-1.5">Artículos publicados que te quedaron con ${REPO_UMBRAL} o menos y que nadie pidió todavía. Esto sí suma al stock.</p>
+          <div class="space-y-1.5 max-h-[30vh] overflow-y-auto pr-1">${C.reponer.map((x, i) => fichaCola(x, i, true)).join("")}</div>
+        </details>` : ""}`, `
+      ${C.items.length ? `<button type="button" onclick="anandaColaWhatsApp()" class="flex-1 px-3 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-bold">Mandármela por WhatsApp</button>` : ""}`);
+  };
+
+  function textoCola() {
+    const C = colaImpresion();
+    const L = ["*Qué imprimir — Creaciones Ananda.uy*", ""];
+    C.items.forEach((x, i) => {
+      L.push(`${i + 1}. *${x.art.name}* — ${x.unidades} u.${x.placa ? ` (${x.tandas} cama(s))` : ""}${x.horas > 0 ? ` · ${horasTexto(x.horas)}` : ""}`);
+      if (x.vence) L.push(`   entregar el ${x.vence}${x.atrasado ? " (ATRASADO)" : ""}`);
+      x.colores.forEach(c => L.push(`   ${c.necesita}g ${c.nombre}${c.falta > 0 ? ` — FALTAN ${c.falta}g` : ""}`));
+      x.insumos.forEach(s => L.push(`   ${s.necesita} ${s.nombre}${s.falta > 0 ? ` — FALTAN ${s.falta}` : ""}`));
+    });
+    if (!C.items.length) L.push("No hay nada en producción.");
+    else L.push("", `Total: ${C.unidades} unidad(es), ${C.tandas} cama(s), ${horasTexto(C.horas)} de impresora.`);
+    return L.join("\n");
+  }
+
+  window.anandaColaWhatsApp = function () {
+    window.open("https://wa.me/?text=" + encodeURIComponent(textoCola()), "_blank");
+  };
+
+  window.anandaColaImprimi = function (artId, repo) {
+    const C = colaImpresion();
+    const lista = repo ? C.reponer : C.items;
+    const x = lista.find(y => y.art.id === artId);
+    if (!x) return aviso("Ese artículo ya no está en la cola.", "ℹ️");
+    window.__colaArt = artId;
+    window.__colaRepo = !!repo;
+    const fh = x.rec.map(r => filaFil("cl", "anandaColaPreview", r.filId, r.gramos, "g/u")).join("");
+    const ih = x.ins.map(s => filaSup("cl", "anandaColaPreview", s.supId, s.cant, "/u")).join("");
+    abrirModal(`Imprimí ${x.art.name}`, `
+      <label class="block"><span class="text-zinc-400">¿Cuántas unidades salieron?</span>
+        <input id="clUnid" type="number" min="1" value="${x.unidades}" oninput="anandaColaPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-semibold text-zinc-300">Filamento por unidad</span>
+        <div id="clFilas" class="space-y-1.5">${fh || '<p class="text-[11px] text-amber-300">Sin receta: no se va a descontar filamento.</p>'}</div>
+      </div>
+      ${ih ? `<div class="space-y-1.5"><span class="text-[11px] font-semibold text-zinc-300">Insumos por unidad</span>
+        <div id="clIns" class="space-y-1.5">${ih}</div></div>` : `<div id="clIns" class="hidden"></div>`}
+      <label class="flex items-start gap-2 p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 cursor-pointer">
+        <input id="clNoDesc" type="checkbox" onchange="anandaColaPreview()" class="mt-0.5" />
+        <span class="text-[11px] text-amber-200">No descontar el material: ya estaba impreso de antes.</span>
+      </label>
+      ${repo ? "" : `<label class="flex items-start gap-2 cursor-pointer">
+        <input id="clListo" type="checkbox" checked class="mt-0.5" />
+        <span class="text-[11px] text-zinc-400">Pasar el/los pedido(s) a "Listo"</span></label>`}
+      <div id="clPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 space-y-0.5"></div>`, `
+      <button type="button" onclick="anandaColaConfirmar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Confirmar</button>`);
+    window.anandaColaPreview();
+  };
+
+  window.anandaColaPreview = function () {
+    const caja = el("clPrev");
+    if (!caja) return;
+    const u = Math.max(1, parseInt((el("clUnid") || {}).value) || 1);
+    const filas = leerFil("cl"), ins = leerSup("cl");
+    const noDesc = !!(el("clNoDesc") || {}).checked;
+    const repo = !!window.__colaRepo;
+    if (noDesc) {
+      caja.innerHTML = `<p class="text-amber-300">No se toca el material.</p>
+        <p class="text-zinc-500">${repo ? `Suma ${u} unidad(es) al stock.` : "El stock no cambia: esas unidades ya estaban reservadas para el pedido."}</p>`;
+      return;
+    }
+    const L = [];
+    filas.forEach(x => {
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (!f) return;
+      const g = Math.round(n(x.gramos) * u * 10) / 10;
+      const hay = Math.round(n(f.remainingGrams));
+      L.push(`<p class="${g > hay ? "text-rose-300" : ""}">− ${g}g de ${esc(etiBob(f))} <span class="text-zinc-500">(quedan ${hay}g${g > hay ? ", no alcanza" : ""})</span></p>`);
+    });
+    ins.forEach(x => {
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (!s) return;
+      const c = Math.round(n(x.cant) * u * 100) / 100;
+      L.push(`<p class="${c > n(s.qty) ? "text-rose-300" : ""}">− ${c} de ${esc(s.name)} <span class="text-zinc-500">(quedan ${n(s.qty)}${c > n(s.qty) ? ", no alcanza" : ""})</span></p>`);
+    });
+    caja.innerHTML = (L.join("") || `<p class="text-zinc-500">No hay material cargado para descontar.</p>`) +
+      `<p class="pt-1 text-white font-semibold">${pesos(costoReceta(filas, ins) * u)} de material${repo ? ` · +${u} al stock` : " · el stock no cambia"}</p>`;
+  };
+
+  window.anandaColaConfirmar = function () {
+    const art = state.articles.find(a => a.id === window.__colaArt);
+    if (!art) return cerrarModalT();
+    const u = Math.max(1, parseInt((el("clUnid") || {}).value) || 1);
+    const filas = leerFil("cl"), ins = leerSup("cl");
+    const noDesc = !!(el("clNoDesc") || {}).checked;
+    const repo = !!window.__colaRepo;
+    let r = { costo: 0, faltan: [] };
+    if (noDesc) {
+      if (repo) art.stock = n(art.stock) + u;
+      anotarConsumo({
+        artId: art.id, art: art.name, unidades: u, filas: [], insumos: [],
+        costo: 0, sumoUnidades: !!repo, sinDescuento: true
+      });
+    } else {
+      r = aplicarConsumo(art, u, filas, ins, repo);
+    }
+    // los pedidos que ya quedaron cubiertos pasan a Listo
+    let pasados = 0;
+    if (!repo && (el("clListo") || {}).checked) {
+      let resta = u;
+      state.orders
+        .filter(o => o.articleId === art.id && o.status === "En Producción")
+        .sort((a, b) => String(a.dueDate || a.date || "").localeCompare(String(b.dueDate || b.date || "")))
+        .forEach(o => {
+          if (n(o.qty) <= resta) { o.status = "Listo"; resta -= n(o.qty); pasados++; }
+        });
+      persistState();
+    }
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    if (r.faltan.length) return aviso("Anotado, pero ojo: " + r.faltan[0], "⚠️");
+    aviso(noDesc
+      ? `Anotado sin tocar el material.${pasados ? ` ${pasados} pedido(s) a Listo.` : ""}`
+      : `${pesos(r.costo)} de material descontado.${pasados ? ` ${pasados} pedido(s) a Listo.` : ""}`, "🖨️");
+  };
+
+  /* ======================= etiquetas y lista de precios para la feria ======================= */
+
+  const MEDIDAS = {
+    chica: { nom: "Chica (3 por fila)", cols: 3, qr: 46, nombre: 13, precio: 19 },
+    media: { nom: "Mediana (2 por fila)", cols: 2, qr: 64, nombre: 16, precio: 26 },
+    grande: { nom: "Grande (1 por fila)", cols: 1, qr: 90, nombre: 21, precio: 34 }
+  };
+
+  const etiqConf = () => {
+    const c = state.settings.etiquetas || {};
+    return {
+      medida: MEDIDAS[c.medida] ? c.medida : "chica",
+      soloStock: c.soloStock !== false,
+      conQR: c.conQR !== false,
+      conMedidas: c.conMedidas !== false,
+      modo: c.modo === "precios" ? "precios" : "etiquetas"
+    };
+  };
+
+  window.anandaEtiqSet = function (k, v) {
+    const c = etiqConf();
+    c[k] = (v === "true") ? true : (v === "false") ? false : v;
+    state.settings.etiquetas = c;
+    persistState();
+    pintarEtiquetas();
+  };
+
+  function articulosEtiqueta() {
+    const c = etiqConf();
+    return state.articles
+      .filter(a => (a.inStockCatalog || a.inGallery) && (!c.soloStock || n(a.stock) > 0))
+      .sort((a, b) => String(a.category || "").localeCompare(String(b.category || ""), "es")
+        || String(a.name).localeCompare(String(b.name), "es"));
+  }
+
+  window.anandaEtiquetas = function () {
+    if (!state.articles.length) return aviso("Primero creá un artículo en el catálogo.", "⚠️");
+    if (el("anandaEtiqCaja")) return pintarEtiquetas();
+    if (!el("anandaEtiqEstilo")) {
+      const s = document.createElement("style");
+      s.id = "anandaEtiqEstilo";
+      s.textContent = `
+        #anandaEtiqCaja { background:#0a0a0a; }
+        #anandaEtiqHoja { background:#ffffff; color:#111111; padding:4mm; }
+        .etiq { border:1px dashed #9ca3af; border-radius:3mm; padding:3mm; display:flex; flex-direction:column;
+                align-items:center; justify-content:space-between; gap:1.5mm; text-align:center; break-inside:avoid; }
+        .etiq-nom { font-weight:800; line-height:1.1; }
+        .etiq-det { font-size:9px; color:#4b5563; line-height:1.2; }
+        .etiq-pre { font-weight:900; letter-spacing:-0.5px; }
+        .etiq-pie { font-size:8px; color:#6b7280; }
+        .etiq-qr svg { display:block; }
+        #anandaEtiqHoja table { width:100%; border-collapse:collapse; }
+        #anandaEtiqHoja th, #anandaEtiqHoja td { border-bottom:1px solid #d1d5db; padding:2mm 1.5mm; font-size:11px; text-align:left; }
+        #anandaEtiqHoja th { font-weight:800; border-bottom:2px solid #111827; }
+        #anandaEtiqHoja td.num { text-align:right; font-weight:800; white-space:nowrap; }
+        @media print {
+          body > *:not(#anandaEtiqCaja) { display:none !important; }
+          #anandaEtiqCaja { position:static !important; inset:auto !important; background:#fff !important; display:block !important; }
+          #anandaEtiqCtrl { display:none !important; }
+          #anandaEtiqScroll { overflow:visible !important; max-height:none !important; padding:0 !important; }
+          #anandaEtiqHoja { padding:0; }
+          @page { size:A4; margin:8mm; }
+        }`;
+      document.head.appendChild(s);
+    }
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaEtiqCaja" class="fixed inset-0 z-[70] flex flex-col">
+        <div id="anandaEtiqCtrl" class="p-3 border-b border-zinc-800 space-y-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <p class="flex-1 text-white font-bold text-sm">Etiquetas para la feria</p>
+            <button type="button" onclick="window.print()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Imprimir</button>
+            <button type="button" onclick="anandaEtiqCerrar()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Cerrar</button>
+          </div>
+          <div id="anandaEtiqOpts" class="flex flex-wrap gap-2 text-[11px]"></div>
+          <p id="anandaEtiqNota" class="text-[10px] text-zinc-500"></p>
+        </div>
+        <div id="anandaEtiqScroll" class="flex-1 overflow-y-auto p-3">
+          <div id="anandaEtiqHoja"></div>
+        </div>
+      </div>`);
+    pintarEtiquetas();
+    try { anandaRevisarModales(); } catch (e) {}
+  };
+
+  window.anandaEtiqCerrar = function () {
+    const c = el("anandaEtiqCaja");
+    if (c) c.remove();
+    try { anandaRevisarModales(); } catch (e) {}
+  };
+
+  function pintarEtiquetas() {
+    const caja = el("anandaEtiqHoja");
+    if (!caja) return;
+    const c = etiqConf();
+    const m = MEDIDAS[c.medida];
+    const arts = articulosEtiqueta();
+
+    const bot = (k, v, txt, act) => `<button type="button" onclick="anandaEtiqSet('${k}','${v}')"
+      class="px-2.5 py-1.5 rounded-lg font-bold ${act ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">${txt}</button>`;
+    el("anandaEtiqOpts").innerHTML = [
+      bot("modo", "etiquetas", "Etiquetas", c.modo === "etiquetas"),
+      bot("modo", "precios", "Lista de precios", c.modo === "precios"),
+      "<span class='w-2'></span>",
+      ...(c.modo === "etiquetas" ? Object.keys(MEDIDAS).map(k => bot("medida", k, MEDIDAS[k].nom, c.medida === k)) : []),
+      "<span class='w-2'></span>",
+      bot("soloStock", c.soloStock ? "false" : "true", c.soloStock ? "Solo con stock" : "Todo el catálogo", true),
+      ...(c.modo === "etiquetas" ? [
+        bot("conQR", c.conQR ? "false" : "true", c.conQR ? "Con QR" : "Sin QR", c.conQR),
+        bot("conMedidas", c.conMedidas ? "false" : "true", c.conMedidas ? "Con medidas" : "Sin medidas", c.conMedidas)
+      ] : [])
+    ].join("");
+    el("anandaEtiqNota").textContent = c.modo === "etiquetas"
+      ? `${arts.length} etiqueta(s). El QR lleva directo a la ficha de ese artículo en tu tienda. Imprimí en papel común y recortá por la línea de puntos.`
+      : `${arts.length} artículo(s). Para dejar la lista a la vista en el puesto.`;
+
+    if (!arts.length) {
+      caja.innerHTML = `<p style="color:#6b7280;font-size:12px">No hay artículos publicados${c.soloStock ? " con stock" : ""}.</p>`;
+      return;
+    }
+
+    if (c.modo === "precios") {
+      caja.innerHTML = `
+        <div style="text-align:center;margin-bottom:4mm">
+          <div style="font-size:20px;font-weight:900">Creaciones Ananda.uy</div>
+          <div style="font-size:10px;color:#4b5563">Impresión 3D · Montevideo · Lista de precios</div>
+        </div>
+        <table><thead><tr><th>Artículo</th><th>Medidas</th><th style="text-align:right">Precio</th></tr></thead>
+        <tbody>${arts.map(a => `<tr>
+          <td><strong>${esc(a.name)}</strong>${a.category ? `<div style="font-size:9px;color:#6b7280">${esc(a.category)}</div>` : ""}</td>
+          <td style="font-size:10px;color:#4b5563">${esc([a.dimensions, materialDe(a)].filter(Boolean).join(" · "))}</td>
+          <td class="num">${a.priceMode === "quote" ? "a pedido" : pesos(n(a.retailPrice))}</td>
+        </tr>`).join("")}</tbody></table>`;
+      return;
+    }
+
+    const base = urlTienda();
+    caja.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${m.cols},1fr);gap:3mm">
+      ${arts.map(a => {
+        const qr = c.conQR ? qrSVG(base + "?art=" + encodeURIComponent(a.code || ""), m.qr) : null;
+        const det = c.conMedidas ? [a.dimensions, materialDe(a)].filter(Boolean).join(" · ") : "";
+        return `<div class="etiq" style="min-height:${m.qr + 46}px">
+          <div class="etiq-nom" style="font-size:${m.nombre}px">${esc(a.name)}</div>
+          ${det ? `<div class="etiq-det">${esc(det)}</div>` : ""}
+          <div class="etiq-pre" style="font-size:${m.precio}px">${a.priceMode === "quote" ? "a pedido" : pesos(n(a.retailPrice))}</div>
+          ${qr ? `<div class="etiq-qr">${qr}</div>` : ""}
+          <div class="etiq-pie">Creaciones Ananda.uy${c.conQR ? " · escaneá para ver más" : ""}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+  }
+
+  /* ---------- botones ---------- */
+
+  function botonesCola() {
+    if (el("anandaBtnCola")) return;
+    const ref = el("anandaPresus") || el("panel-orders");
+    if (!ref) return;
+    const donde = ref.id === "panel-orders" ? "afterbegin" : "beforebegin";
+    ref.insertAdjacentHTML(donde, `
+      <div id="anandaBtnCola" class="flex flex-wrap gap-2 mb-2">
+        <button type="button" onclick="anandaCola()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Qué imprimir ahora</button>
+        <button type="button" onclick="anandaEtiquetas()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Etiquetas para la feria</button>
+      </div>`);
+  }
+
+  const pedidosColaOriginal = window.renderOrders;
+  if (typeof pedidosColaOriginal === "function") {
+    window.renderOrders = function () {
+      pedidosColaOriginal.apply(this, arguments);
+      try { botonesCola(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -4574,5 +5034,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta };
 })();
