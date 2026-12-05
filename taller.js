@@ -77,15 +77,24 @@
     const ventas = vs.reduce((a, o) => a + n(o.total), 0);
     const costo = vs.reduce((a, o) => a + costoDeVenta(o), 0);
     const gs = state.expenses.filter(e => delMes(e.date, m));
-    const operativos = gs.filter(e => e.tipo !== "material").reduce((a, e) => a + n(e.amount), 0);
+    // los pagos de comisión no cuentan como gasto fijo: ya se descuentan solos más abajo
+    const operativos = gs.filter(e => e.tipo !== "material" && e.tipo !== "comision")
+      .reduce((a, e) => a + n(e.amount), 0);
     const materiales = gs.filter(e => e.tipo === "material").reduce((a, e) => a + n(e.amount), 0);
+    const comisionesPagadas = gs.filter(e => e.tipo === "comision").reduce((a, e) => a + n(e.amount), 0);
     const fallas = (state.settings.fallas || []).filter(f => delMes(f.fecha, m));
     const mermaPesos = fallas.reduce((a, f) => a + n(f.costo), 0);
+    const comisiones = resumenVendedores(vs).reduce((a, v) => a + v.comision, 0);
     return {
       ventas, costo, margen: ventas - costo, operativos, materiales,
-      neto: ventas - costo - operativos - mermaPesos, mermaPesos,
+      comisiones, comisionesPagadas,
+      neto: ventas - costo - operativos - mermaPesos - comisiones, mermaPesos,
       fallas: fallas.length, pedidos: vs.length
     };
+  }
+
+  function articulosSinCosto() {
+    return state.articles.filter(x => n(x.stock) > 0 && costoUnit(x) <= 0);
   }
 
   function inventario() {
@@ -125,7 +134,6 @@
     const m = mesElegido();
     const r = resumenMes(m);
     const inv = inventario();
-    const sinCosto = state.articles.filter(a => !(n(a.unitCost) > 0)).length;
     const margenPct = r.ventas > 0 ? Math.round((r.margen / r.ventas) * 100) : 0;
 
     // una sola historia: se reescriben también las tarjetas originales
@@ -138,8 +146,12 @@
     c.innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         ${tarjeta("Gastos fijos", "-" + pesos(r.operativos), "text-rose-400", "sin contar compras de material")}
+        ${tarjeta("Comisiones de vendedores", "-" + pesos(r.comisiones), "text-amber-400",
+          r.comisiones > 0
+            ? (r.comisionesPagadas > 0 ? pesos(r.comisionesPagadas) + " ya pagadas" : "todavía sin pagar")
+            : "sin comisiones este mes")}
         ${tarjeta("Merma por fallas", "-" + pesos(r.mermaPesos), "text-rose-400", r.fallas + " impresión(es)")}
-        ${tarjeta("Ganancia real", pesos(r.neto), r.neto >= 0 ? "text-white" : "text-rose-400", "margen - gastos - merma")}
+        ${tarjeta("Ganancia real", pesos(r.neto), r.neto >= 0 ? "text-white" : "text-rose-400", "margen - gastos - comisiones - merma")}
       </div>
 
       <div class="card-dark rounded-2xl p-4 space-y-2">
@@ -166,7 +178,14 @@
         </div>
         ${r.materiales > 0 ? `<p class="text-[11px] text-zinc-400">Este mes compraste ${pesos(r.materiales)} de material: no cuenta como gasto porque está acá adentro, en el stock.</p>` : ""}
         ${r.fallas > 0 ? `<p class="text-[11px] text-amber-400">Merma por ${r.fallas} impresión(es) fallida(s): ${pesos(r.mermaPesos)}.</p>` : ""}
-        ${sinCosto > 0 ? `<p class="text-[11px] text-amber-400">${sinCosto} artículo(s) sin costo cargado: su mercadería vale $0 en esta cuenta. Editalos y poneles el costo.</p>` : ""}
+        ${(() => {
+          const sc = articulosSinCosto();
+          if (!sc.length) return "";
+          return `<div class="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/50 space-y-1.5">
+            <p class="text-[11px] text-amber-300">${sc.length} artículo(s) con stock no tienen costo ni placas cargadas, así que su mercadería vale $0 acá: ${esc(sc.slice(0, 4).map(a => a.name).join(", "))}${sc.length > 4 ? "…" : ""}</p>
+            <button onclick="anandaCargarCostos()" class="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-white text-[11px] font-bold">Cargarles el costo ahora</button>
+          </div>`;
+        })()}
       </div>
 
       ${rankingHTML(m)}
@@ -579,6 +598,7 @@
         <select id="expTipo" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
           <option value="operativo">Gasto fijo (luz, alquiler, envíos…)</option>
           <option value="material">Compra de material (pasa al stock)</option>
+          <option value="comision">Pago de comisión a un vendedor</option>
         </select>
       </div>`);
   }
@@ -647,6 +667,7 @@
       try {
         parametrosEnStock();
         cajaParamsFormulario();
+        botonPaleta();
         if (!el("anandaBtnFalla")) {
           const grid = el("filamentsGrid");
           if (grid) grid.insertAdjacentHTML("beforebegin", `
@@ -1105,6 +1126,42 @@
     pintarVentas();
   };
 
+  // estos no tienen placas ni costo guardado, así que no hay de dónde sacarlo:
+  // lo único honesto es abrirlos para que les pongas el costo a mano
+  window.anandaCargarCostos = function () {
+    const sc = articulosSinCosto();
+    if (!sc.length) return aviso("Ya están todos valorizados.", "✅");
+    const a = sc[0];
+    try { setAdminTab("catalog"); } catch (e) {}
+    setTimeout(() => {
+      try { openEditArticleModal(a.id); } catch (e) {}
+      aviso(sc.length > 1
+        ? `Te abrí ${a.name}. Poné su costo unitario y guardá; quedan ${sc.length - 1} más.`
+        : `Te abrí ${a.name}. Poné su costo unitario y guardá.`, "✏️");
+    }, 250);
+  };
+
+  window.anandaPagarComisiones = function (mes) {
+    const vs = ventasDelMes(mes);
+    const r = resumenVendedores(vs).filter(v => v.comision > 0);
+    if (!r.length) return aviso("No hay comisiones para pagar en ese mes.", "ℹ️");
+    const yaPagado = state.expenses.filter(e => e.tipo === "comision" && delMes(e.date, mes))
+      .reduce((a, e) => a + n(e.amount), 0);
+    const total = r.reduce((a, v) => a + v.comision, 0);
+    if (yaPagado >= total - 0.5)
+      return aviso("Las comisiones de ese mes ya están registradas como pagadas.", "✅");
+    const hoy = localDateStr();
+    r.forEach(v => {
+      state.expenses.unshift({
+        id: uid("GAS"), date: hoy, concept: "Comisión " + v.nombre + " (" + mes + ")",
+        amount: Math.round(v.comision * 100) / 100, tipo: "comision"
+      });
+    });
+    persistState();
+    try { refreshAllUI(); } catch (e) {}
+    aviso("Registré " + pesos(total) + " en comisiones. No se descuenta dos veces.", "💸");
+  };
+
   function panelVendedoresHTML(filas) {
     const r = resumenVendedores(filas);
     const totalCom = r.reduce((a, x) => a + x.comision, 0);
@@ -1118,9 +1175,14 @@
             <h2 class="text-base font-bold text-white flex items-center gap-2">
               <i data-lucide="users" class="w-4 h-4 text-purple-400"></i> Vendido por vendedor
             </h2>
-            <p class="text-xs text-zinc-400 mt-1">Cambiá los nombres y el porcentaje que le pagás a cada uno. La comisión se calcula sobre lo cobrado en el período filtrado.</p>
+            <p class="text-xs text-zinc-400 mt-1">Cambiá los nombres y el porcentaje que le pagás a cada uno. La comisión se calcula sobre lo cobrado en el período filtrado y ya se descuenta sola de la ganancia real del balance.</p>
           </div>
-          <button onclick="anandaGuardarVendedores()" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar vendedores</button>
+          <div class="flex gap-2">
+            ${totalCom > 0 && ventasMes !== "todos"
+              ? `<button onclick="anandaPagarComisiones('${esc(ventasMes)}')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Registrar pago de comisiones</button>`
+              : ""}
+            <button onclick="anandaGuardarVendedores()" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar vendedores</button>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs">
@@ -1911,6 +1973,9 @@
       ${fila("Secado antes de imprimir", p.secado)}
       ${fila("Temperatura de cámara", p.camara)}
       ${fila("Densidad", p.densidad)}
+      ${(() => { const t = tdDe(f); return t
+        ? fila("TD para HueForge", t.td + " mm", (ETIQUETA_TD[t.origen] || [])[0])
+        : ""; })()}
       <p class="text-[10px] text-zinc-500 pt-2">${p.deBase
         ? "Valores del catálogo del fabricante. Son un punto de partida: ajustalos a tu impresora."
         : "Esta marca y línea no están en la base, así que muestro solo lo que cargaste a mano."}</p>`,
@@ -1942,15 +2007,21 @@
       const f = state.filaments.find(x => x.id === ref.dataset.id);
       if (!f) return;
       card.dataset.anandaParam = "1";
-      const chips = chipsParametros(f, false);
+      const chips = chipsParametros(f, false) + chipTD(f);
       if (!chips) return;
       card.insertAdjacentHTML("beforeend", `
         <div class="pt-2 border-t border-zinc-800/70 space-y-2">
           <div class="flex flex-wrap gap-1.5">${chips}</div>
-          <button data-id="${esc(f.id)}" onclick="anandaVerParametros(this.dataset.id)"
-            class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
-            <i data-lucide="thermometer" class="w-3.5 h-3.5"></i> Ver todos los parámetros
-          </button>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-id="${esc(f.id)}" onclick="anandaVerParametros(this.dataset.id)"
+              class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="thermometer" class="w-3.5 h-3.5"></i> Parámetros
+            </button>
+            <button data-id="${esc(f.id)}" onclick="anandaEditarTD(this.dataset.id)"
+              class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="sun" class="w-3.5 h-3.5"></i> TD / HueForge
+            </button>
+          </div>
         </div>`);
     });
     try { safeIcons(); } catch (e) {}
@@ -2295,6 +2366,161 @@
     try { safeIcons(); } catch (e) {}
   }
 
+  window.ANANDA_TD={"bambulab|petg|petghf|negro":[0.8,1],"bambulab|petg|petghf|azul":[1.95,1],"bambulab|petg|petghf|crema":[3.4,1],"bambulab|petg|petghf|grisoscuro":[0.9,1],"bambulab|petg|petghf|verdebosque":[0.1,1],"bambulab|petg|petghf|gris":[0.5,1],"bambulab|petg|petghf|verde":[2.7,1],"bambulab|petg|petghf|azullake":[3.45,1],"bambulab|petg|petghf|verdelima":[3.1,1],"bambulab|petg|petghf|naranja":[3.5,1],"bambulab|petg|petghf|marronmani":[2,1],"bambulab|petg|petghf|rojo":[4.6,1],"bambulab|petg|petghf|blanco":[2.2,1],"bambulab|petg|petghf|amarillo":[4.5,1],"bambulab|petg|petgbasic|verde":[1.7,1],"bambulab|petg|petgbasic|verdelima":[2.7,1],"bambulab|petg|petgbasic|naranja":[4.5,1],"bambulab|petg|petgbasic|violeta":[2.5,1],"bambulab|petg|petgbasic|rojo":[2.5,1],"bambulab|petg|petgbasic|amarillo":[4.8,1],"bambulab|pla|plaaero|blanco":[3.5,1],"bambulab|pla|plabasic|beige":[8,1],"bambulab|pla|plabasic|negro":[0.6,1],"bambulab|pla|plabasic|azul":[4,1],"bambulab|pla|plabasic|grisazul":[3.08,1],"bambulab|pla|plabasic|verdebrillante":[4.2,1],"bambulab|pla|plabasic|bronce":[1,1],"bambulab|pla|plabasic|marron":[1.1,1],"bambulab|pla|plabasic|azulcobalto":[1.2,1],"bambulab|pla|plabasic|marroncacao":[0.2,1],"bambulab|pla|plabasic|cian":[1.8,1],"bambulab|pla|plabasic|grisoscuro":[0.6,1],"bambulab|pla|plabasic|dorado":[3.1,1],"bambulab|pla|plabasic|gris":[3,1],"bambulab|pla|plabasic|verde":[2,1],"bambulab|pla|plabasic|rosaintenso":[3.9,1],"bambulab|pla|plabasic|violetaindigo":[0.8,1],"bambulab|pla|plabasic|blancojade":[5.6,1],"bambulab|pla|plabasic|grisclaro":[1.7,1],"bambulab|pla|plabasic|magenta":[3,1],"bambulab|pla|plabasic|rojogranate":[1.6,1],"bambulab|pla|plabasic|verdemuerdago":[1,1],"bambulab|pla|plabasic|rosa":[5.3,1],"bambulab|pla|plabasic|naranjacalabaza":[5.5,1],"bambulab|pla|plabasic|violeta":[1.1,0],"bambulab|pla|plabasic|rojo":[4,1],"bambulab|pla|plabasic|plateado":[0.5,1],"bambulab|pla|plabasic|amarillogirasol":[4.4,1],"bambulab|pla|plabasic|turquesa":[1.4,1],"bambulab|pla|plabasic|amarillo":[6,1],"bambulab|pla|plagalaxy|violeta":[2.6,0],"bambulab|pla|plaglow|azul":[3.9,0],"bambulab|pla|plaglow|naranja":[5.9,0],"bambulab|pla|plaglow|rosa":[5.5,0],"bambulab|pla|plamatte|verdemanzana":[1.2,1],"bambulab|pla|plamatte|grisceniza":[1.5,1],"bambulab|pla|plamatte|blancohueso":[1.6,1],"bambulab|pla|plamatte|caramelo":[1.5,1],"bambulab|pla|plamatte|carbon":[0.6,1],"bambulab|pla|plamatte|azuloscuro":[1,1],"bambulab|pla|plamatte|marronoscuro":[2,1],"bambulab|pla|plamatte|chocolateoscuro":[0.1,1],"bambulab|pla|plamatte|rojooscuro":[1.5,1],"bambulab|pla|plamatte|desiertotostado":[1,1],"bambulab|pla|plamatte|verdecesped":[2,1],"bambulab|pla|plamatte|azulhielo":[1.7,1],"bambulab|pla|plamatte|blancomarfil":[3.4,1],"bambulab|pla|plamatte|marroncafeconleche":[2,1],"bambulab|pla|plamatte|amarillolimon":[4,1],"bambulab|pla|plamatte|violetalila":[2,1],"bambulab|pla|plamatte|naranjamandarina":[3,1],"bambulab|pla|plamatte|azulmarino":[0.5,1],"bambulab|pla|plamatte|ciruela":[1.6,1],"bambulab|pla|plamatte|rosasakura":[3,1],"bambulab|pla|plamatte|rojoescarlata":[1.8,1],"bambulab|pla|plamatte|celeste":[0.6,1],"bambulab|pla|plamatte|terracota":[1,1],"bambulab|pla|placf|grislava":[0.6,0],"bambulab|pla|platough|gris":[1.8,1],"bambulab|pla|platough|azullavanda":[2,1],"bambulab|pla|platough|verdepine":[1.25,1],"bambulab|pla|platough|rojovermilion":[3,1],"creality|pla|hyperpla|negro":[0.5,1],"creality|pla|hyperpla|azul":[0.9,1],"creality|pla|hyperpla|rojo":[3.7,1],"creality|pla|hyperpla|blanco":[7,1],"sunlu|petg|petg|azul":[4,1],"sunlu|petg|petg|verde":[4,1],"sunlu|petg|petg|verdeoliva":[0.2,0],"sunlu|petg|petg|rojo":[7.5,1],"sunlu|petg|petg|amarillovivid":[4.3,0],"sunlu|petg|petg|blanco":[10,1],"sunlu|pla|apla|negro":[1,1],"sunlu|pla|apla|gris":[3.5,1],"sunlu|pla|glowpla|rojo":[8.6,0],"sunlu|pla|pla|beige":[6.9,0],"sunlu|pla|pla|negro":[0.6,1],"sunlu|pla|pla|azul":[4,1],"sunlu|pla|pla|grisazul":[3,1],"sunlu|pla|pla|rojocereza":[5.8,0],"sunlu|pla|pla|cafe":[3,1],"sunlu|pla|pla|dorado":[5,1],"sunlu|pla|pla|verdecesped":[3,1],"sunlu|pla|pla|verde":[8.67,1],"sunlu|pla|pla|gris":[2,1],"sunlu|pla|pla|doradoclaro":[3,1],"sunlu|pla|pla|verdementa":[3.8,0],"sunlu|pla|pla|verdeoliva":[0.3,0],"sunlu|pla|pla|naranja":[5,1],"sunlu|pla|pla|rosa":[12,1],"sunlu|pla|pla|violeta":[6,1],"sunlu|pla|pla|rojo":[6.5,1],"sunlu|pla|pla|plateado":[2,1],"sunlu|pla|pla|celeste":[4,1],"sunlu|pla|pla|naranjasunny":[8,1],"sunlu|pla|pla|blanco":[6.5,1],"sunlu|pla|pla|amarillo":[10,1],"sunlu|pla|pla|amarillopuro":[5,1],"sunlu|pla|pla|rosasakura":[5.1,0],"sunlu|pla|plamatte|azul":[3,1],"sunlu|pla|plamatte|verde":[3,1],"sunlu|pla|plamatte|rojo":[3,1],"sunlu|pla|plamatte|blanco":[5,1],"sunlu|pla|plameta|violetataro":[3.5,0],"sunlu|pla|silkpla|cobrerojo":[1.7,0],"sunlu|tpu|tpu|negro":[0.1,0]};
+
+  /* ======================= TD (transmission distance) para HueForge ======================= */
+  // Valores reales, no inventados: 109 medidos por HueForge y 17 de la comunidad.
+  // Lo que no está acá se mide con la regleta de HueForge y se carga a mano.
+
+  const clv = s => String(s || "").toLowerCase().normalize("NFD")
+    .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "");
+
+  function tdDeBase(f) {
+    const T = window.ANANDA_TD;
+    if (!T) return null;
+    const k = [clv(f.brand), clv(f.type), clv(f.variant), clv(f.color)].join("|");
+    let v = T[k];
+    if (!v) {
+      // misma marca, material y color pero otra línea (p. ej. Basic vs High Speed)
+      const pre = clv(f.brand) + "|" + clv(f.type) + "|";
+      const suf = "|" + clv(f.color);
+      const alt = Object.keys(T).find(x => x.startsWith(pre) && x.endsWith(suf));
+      if (alt) v = T[alt];
+    }
+    return v ? { td: v[0], origen: v[1] === 1 ? "hueforge" : "comunidad" } : null;
+  }
+
+  // lo que cargó el taller manda sobre la base
+  function tdDe(f) {
+    if (f && n(f.td) > 0) return { td: n(f.td), origen: f.tdOrigen || "taller" };
+    return tdDeBase(f || {});
+  }
+
+  const ETIQUETA_TD = {
+    hueforge: ["Medido por HueForge", "text-emerald-300"],
+    comunidad: ["Medido por la comunidad", "text-amber-300"],
+    taller: ["Medido en el taller", "text-purple-300"]
+  };
+
+  function chipTD(f) {
+    const t = tdDe(f);
+    if (!t) return "";
+    const [txt, col] = ETIQUETA_TD[t.origen] || ETIQUETA_TD.taller;
+    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900/80 border border-zinc-700/60 text-[11px] whitespace-nowrap"
+      title="${esc(txt)}"><span class="text-zinc-500">TD</span><strong class="${col}">${t.td} mm</strong></span>`;
+  }
+
+  window.anandaEditarTD = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const t = tdDe(f);
+    const base = tdDeBase(f);
+    abrirModal(`TD de ${f.brand} ${f.color}`, `
+      <p class="text-[11px] text-zinc-400">El TD (transmission distance) es cuántos milímetros de este filamento deja pasar la luz. HueForge lo necesita para calcular los cambios de color. Cuanto más bajo, más tapa: los negros andan por 0,2–0,8 y los blancos por 5–10.</p>
+      <div>
+        <label class="text-zinc-400 text-xs">TD en mm</label>
+        <input id="tdValor" type="number" step="0.01" min="0" max="30" value="${t ? t.td : ""}"
+          placeholder="Ej: 3.5" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      </div>
+      ${base ? `<p class="text-[11px] ${base.origen === "hueforge" ? "text-emerald-300" : "text-amber-300"}">
+        Valor de referencia: ${base.td} mm (${base.origen === "hueforge" ? "medido por HueForge" : "medido por la comunidad, menos confiable"}).
+        Si medís el tuyo y da distinto, mandá el tuyo: cada lote cambia un poco.</p>`
+        : `<p class="text-[11px] text-zinc-500">Esta marca no tiene TD publicado por nadie. Medilo vos con la regleta de HueForge y cargalo acá.</p>`}
+      <details class="text-[11px] text-zinc-400">
+        <summary class="cursor-pointer text-zinc-300 font-semibold py-1">Cómo medirlo</summary>
+        <ol class="list-decimal ml-4 mt-1 space-y-1">
+          <li>En HueForge abrí la herramienta de calibración de TD y mandá a imprimir la regleta de escalones.</li>
+          <li>Imprimila con la misma boquilla y la misma altura de capa que usás normalmente.</li>
+          <li>Poné la pieza contra una luz pareja y buscá el escalón donde la luz deja de pasar.</li>
+          <li>El espesor de ese escalón, en mm, es el TD. Cargalo acá.</li>
+        </ol>
+        <p class="mt-1">Medilo una vez por color y por marca. Si cambiás de lote, conviene repetirlo.</p>
+      </details>`,
+      `<button onclick="anandaBorrarTD('${esc(id)}')" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-400 text-xs">Borrar el mío</button>
+       <button onclick="anandaGuardarTD('${esc(id)}')" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+  };
+
+  window.anandaGuardarTD = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const v = n((el("tdValor") || {}).value);
+    if (!(v > 0) || v > 30) return aviso("Poné un TD entre 0 y 30 mm.", "⚠️");
+    f.td = Math.round(v * 100) / 100;
+    f.tdOrigen = "taller";
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    aviso(`TD de ${f.color}: ${f.td} mm.`, "🎨");
+  };
+
+  window.anandaBorrarTD = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    delete f.td; delete f.tdOrigen;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) { renderStockTab(); }
+    const b = tdDeBase(f);
+    aviso(b ? `Vuelve al valor de referencia: ${b.td} mm.` : "Quedó sin TD.", "↩️");
+  };
+
+  /* --- exportar la paleta para HueForge --- */
+
+  function paletaHueForge() {
+    return state.filaments
+      .map(f => ({ f, t: tdDe(f) }))
+      .filter(x => x.t && n(x.f.remainingGrams) > 0)
+      .map(x => ({
+        nombre: `${x.f.brand} ${x.f.type} ${x.f.color}`.trim(),
+        hex: (x.f.hex || "").toUpperCase(),
+        td: x.t.td, origen: x.t.origen, gramos: n(x.f.remainingGrams)
+      }));
+  }
+
+  window.anandaPaletaHueForge = function () {
+    const p = paletaHueForge();
+    const sin = state.filaments.filter(f => n(f.remainingGrams) > 0 && !tdDe(f));
+    if (!p.length && !sin.length) return aviso("No tenés bobinas con stock cargadas.", "ℹ️");
+    const filas = p.sort((a, b) => a.td - b.td).map(x => `
+      <tr class="border-b border-zinc-800/70">
+        <td class="py-1.5 pr-2"><span class="inline-block w-3 h-3 rounded-full border border-white/30 align-middle mr-1.5" style="background:${esc(x.hex || "#52525b")}"></span>${esc(x.nombre)}</td>
+        <td class="py-1.5 pr-2 text-zinc-400">${esc(x.hex)}</td>
+        <td class="py-1.5 pr-2 text-right font-bold text-white">${x.td}</td>
+        <td class="py-1.5 text-right text-[10px] ${(ETIQUETA_TD[x.origen] || [])[1] || "text-zinc-400"}">${esc((ETIQUETA_TD[x.origen] || ["?"])[0])}</td>
+      </tr>`).join("");
+    abrirModal("Paleta para HueForge", `
+      <p class="text-[11px] text-zinc-400">Tus bobinas con stock que ya tienen TD, ordenadas de la que más tapa a la que más deja pasar la luz. Así es como las vas a ir apilando en HueForge.</p>
+      ${p.length ? `<div class="overflow-x-auto"><table class="w-full text-xs">
+        <thead><tr class="text-zinc-500 border-b border-zinc-800">
+          <th class="text-left font-semibold pb-2 pr-2">Filamento</th>
+          <th class="text-left font-semibold pb-2 pr-2">Hex</th>
+          <th class="text-right font-semibold pb-2 pr-2">TD</th>
+          <th class="text-right font-semibold pb-2">Origen</th>
+        </tr></thead><tbody>${filas}</tbody></table></div>`
+        : `<p class="text-xs text-zinc-500 text-center py-4">Todavía ninguna de tus bobinas tiene TD.</p>`}
+      ${sin.length ? `<div class="p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/50">
+        <p class="text-[11px] text-amber-300">${sin.length} bobina(s) con stock sin TD: ${esc(sin.slice(0, 5).map(f => f.brand + " " + f.color).join(", "))}${sin.length > 5 ? "…" : ""}. Medilas y cargalas desde su ficha en Stock.</p>
+      </div>` : ""}`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>
+       ${p.length ? `<button onclick="anandaBajarPaleta()" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar CSV</button>` : ""}`);
+  };
+
+  window.anandaBajarPaleta = function () {
+    const p = paletaHueForge().sort((a, b) => a.td - b.td);
+    const f = [["Filamento", "Hex", "TD (mm)", "Origen del TD", "Gramos"]];
+    p.forEach(x => f.push([x.nombre, x.hex, x.td, (ETIQUETA_TD[x.origen] || ["?"])[0], x.gramos]));
+    bajarCSV("paleta_hueforge.csv", f);
+  };
+
+  function botonPaleta() {
+    if (el("anandaBtnPaleta")) return;
+    const ref = el("anandaBtnFalla");
+    if (!ref || !ref.parentElement) return;
+    ref.insertAdjacentHTML("afterend", `
+      <button type="button" id="anandaBtnPaleta" onclick="anandaPaletaHueForge()"
+        class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Paleta para HueForge</button>`);
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -2320,5 +2546,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, materialDe, textoCatalogo };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo };
 })();
