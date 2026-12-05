@@ -2019,6 +2019,7 @@
     add("Boquilla", p.boquilla); add("Cama", p.cama); add("Velocidad", p.velocidad);
     add("Volumétrico", p.volumetrico); add("Flujo", p.flujo); add("Retracción", p.retraccion);
     add("Ventilador", p.ventilador); add("Secado", p.secado); add("Cámara", p.camara); add("Densidad", p.densidad);
+    const td = tdDe(f); if (td) add("TD HueForge", td.td + " mm");
     try { await navigator.clipboard.writeText(L.join("\n")); aviso("Parámetros copiados.", "📋"); }
     catch (e) { aviso("No pude copiar en este navegador.", "⚠️"); }
   };
@@ -2068,8 +2069,17 @@
         </p>
         <div id="anandaParamsChips" class="flex flex-wrap gap-1.5"></div>
         <p id="anandaParamsNota" class="text-[10px] text-zinc-500"></p>
+        <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/70">
+          <label for="filTd" class="text-[11px] text-zinc-300 font-semibold whitespace-nowrap flex items-center gap-1">
+            <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400"></i> TD HueForge
+          </label>
+          <input id="filTd" type="number" step="0.01" min="0" max="30" placeholder="mm" data-auto="1"
+            oninput="this.dataset.auto = this.value.trim() ? '0' : '1'; anandaPintarParams();"
+            class="input-dark w-20 px-2 py-1 rounded-lg text-xs text-center" />
+          <span id="anandaTdNota" class="text-[10px] text-zinc-500 flex-1"></span>
+        </div>
       </div>`);
-    ["filBrand", "filType", "filVariant", "filNozzleTemp", "filBedTemp", "filSpeed",
+    ["filBrand", "filType", "filVariant", "filColor", "filNozzleTemp", "filBedTemp", "filSpeed",
      "filFlow", "filRetraction", "filVolumetric"].forEach(k => {
       const e = el(k);
       if (e) { e.addEventListener("change", pintarParamsFormulario); e.addEventListener("input", pintarParamsFormulario); }
@@ -2083,16 +2093,49 @@
     if (!caja) return;
     const v = k => ((el(k) || {}).value || "").trim();
     const falso = {
-      brand: v("filBrand"), type: v("filType"), variant: v("filVariant"),
+      brand: v("filBrand"), type: v("filType"), variant: v("filVariant"), color: v("filColor"),
       nozzleTemp: v("filNozzleTemp"), bedTemp: v("filBedTemp"), speed: v("filSpeed"),
-      flow: v("filFlow"), retraction: v("filRetraction"), volumetric: v("filVolumetric")
+      flow: v("filFlow"), retraction: v("filRetraction"), volumetric: v("filVolumetric"),
+      td: n(v("filTd"))
     };
     const p = paramsBobina(falso);
-    const h = chipsParametros(falso, true);
+    pintarTDFormulario(falso);
+    const h = chipsParametros(falso, true) + chipTD(falso);
     caja.innerHTML = h || `<span class="text-[11px] text-zinc-500">Elegí marca, material y línea y los completo solo.</span>`;
     if (nota) nota.textContent = p.deBase
       ? "Salen del catálogo del fabricante. Podés pisarlos a mano antes de guardar."
       : (falso.type ? "Esa combinación no está en la base: cargalos a mano si los sabés." : "");
+  }
+
+  window.anandaPintarParams = function () { try { pintarParamsFormulario(); } catch (e) {} };
+
+  // TD de la bobina que se está cargando: lo trae de la base y te deja pisarlo
+  function pintarTDFormulario(falso) {
+    const inp = el("filTd"), nota = el("anandaTdNota");
+    if (!inp) return;
+    const base = tdDeBase(falso);
+    if (inp.dataset.auto !== "0") inp.value = base ? base.td : "";
+    const propio = n(inp.value) > 0 && (!base || Math.abs(n(inp.value) - base.td) > 0.001);
+    // el chip tiene que mostrar lo que de verdad va a quedar guardado
+    falso.td = propio ? n(inp.value) : 0;
+    falso.tdOrigen = propio ? "taller" : undefined;
+    if (!nota) return;
+    if (propio) {
+      nota.textContent = base
+        ? `Lo pusiste vos. La referencia publicada es ${base.td} mm.`
+        : "Lo pusiste vos: se guarda con la bobina.";
+      nota.className = "text-[10px] flex-1 text-purple-300";
+    } else if (base) {
+      const [txt, col] = ETIQUETA_TD[base.origen] || ETIQUETA_TD.taller;
+      nota.textContent = `${txt}. Si medís el tuyo, pisalo acá.`;
+      nota.className = "text-[10px] flex-1 " + col;
+    } else if (falso.color) {
+      nota.textContent = "Este color no tiene TD publicado: medilo con la regleta de HueForge.";
+      nota.className = "text-[10px] flex-1 text-zinc-500";
+    } else {
+      nota.textContent = "Elegí marca, línea y color y lo busco solo.";
+      nota.className = "text-[10px] flex-1 text-zinc-500";
+    }
   }
 
   /* ======================= vista grande y navegación de app ======================= */
@@ -2491,6 +2534,39 @@
     const b = tdDeBase(f);
     aviso(b ? `Vuelve al valor de referencia: ${b.td} mm.` : "Quedó sin TD.", "↩️");
   };
+
+  // el TD escrito en el formulario viaja con la bobina nueva
+  const bobinaOriginal = window.addFilament;
+  if (typeof bobinaOriginal === "function") {
+    window.addFilament = async function () {
+      const v = n((el("filTd") || {}).value);
+      const antes = state.filaments.length;
+      await bobinaOriginal.apply(this, arguments);
+      if (state.filaments.length <= antes) return;
+      const f = state.filaments[0];
+      if (v > 0 && v <= 30) {
+        const base = tdDeBase(f);
+        if (!base || Math.abs(base.td - v) > 0.001) {
+          f.td = Math.round(v * 100) / 100;
+          f.tdOrigen = "taller";
+          persistState();
+        }
+      }
+      const i = el("filTd");
+      if (i) { i.dataset.auto = "1"; i.value = ""; }
+      try { pintarParamsFormulario(); } catch (e) {}
+    };
+  }
+
+  // al leer un código de barras se repintan los parámetros y el TD
+  const codigoOriginal = window.lookupBarcode;
+  if (typeof codigoOriginal === "function") {
+    window.lookupBarcode = function () {
+      const r = codigoOriginal.apply(this, arguments);
+      try { pintarParamsFormulario(); } catch (e) {}
+      return r;
+    };
+  }
 
   /* --- exportar la paleta para HueForge --- */
 
