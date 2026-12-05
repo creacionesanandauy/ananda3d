@@ -2207,6 +2207,26 @@
       }
       #anandaMasHoja { z-index: 60; }
       body.ananda-modal #anandaNavAbajo { display: none !important; }
+
+      /* los modales respiran arriba y no quedan tapados por la barra de gestos */
+      #anandaModalT { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+
+      /* pantallas completas nuevas: muesca arriba, barra de gestos abajo */
+      #anandaFeriaCaja, #anandaEtiqCaja { padding-top: env(safe-area-inset-top, 0px); }
+      #anandaFeriaPie { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+      #anandaEtiqScroll { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+
+      @media (max-width: 768px) {
+        /* los + y − de cantidad quedan cuadrados, no rectángulos altos */
+        .btn-cuad { width: 2.6rem !important; min-width: 2.6rem; padding: 0; }
+        /* en la feria el precio y el total bien grandes */
+        #anandaFeriaCaja .feria-precio { font-size: 1.15rem; }
+      }
+
+      /* la vista previa de etiquetas entra de a dos en el celular; lo que se imprime no cambia */
+      @media screen and (max-width: 640px) {
+        #anandaEtiqHoja div[data-etiq] { grid-template-columns: repeat(2, 1fr) !important; }
+      }
     `;
     document.head.appendChild(s);
   }
@@ -4275,7 +4295,7 @@
         </div>
         <div id="feriaGrid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 content-start"></div>
         <div id="feriaCarro" class="max-h-[32vh] overflow-y-auto px-3 space-y-1.5 shrink-0"></div>
-        <div class="p-3 border-t border-zinc-800 space-y-2 shrink-0">
+        <div id="anandaFeriaPie" class="p-3 border-t border-zinc-800 space-y-2 shrink-0">
           <div class="flex items-center gap-2">
             <span class="text-[11px] text-zinc-400">Descuento</span>
             ${[0, 10, 15, 20].map(p => `<button type="button" onclick="anandaFeriaDesc(${p})" class="feria-desc px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-bold" data-p="${p}">${p}%</button>`).join("")}
@@ -4336,7 +4356,7 @@
         class="relative p-3 rounded-2xl border text-left ${enCarro ? "border-purple-500 bg-purple-950/40" : "border-zinc-800 bg-zinc-900"} active:scale-95 transition">
         ${enCarro ? `<span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full ananda-gradient text-white text-xs font-bold flex items-center justify-center">${enCarro}</span>` : ""}
         <p class="text-white font-bold text-sm leading-tight pr-7">${esc(a.name)}</p>
-        <p class="text-emerald-400 font-extrabold text-base mt-1">${pesos(n(a.retailPrice))}</p>
+        <p class="feria-precio text-emerald-400 font-extrabold text-base mt-1">${pesos(n(a.retailPrice))}</p>
         <p class="text-[10px] ${sin ? "text-rose-400" : "text-zinc-500"} mt-0.5">${sin ? "sin stock" : n(a.stock) + " en stock"}</p>
       </button>`;
     }).join("") || `<p class="text-zinc-500 text-xs col-span-full">No hay artículos en el catálogo.</p>`;
@@ -4346,9 +4366,9 @@
       if (!a) return "";
       return `<div class="flex items-center gap-2 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
         <span class="flex-1 min-w-0 text-xs text-zinc-200 truncate">${esc(a.name)}</span>
-        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',-1)" class="w-8 h-8 rounded-lg bg-zinc-800 text-white font-bold">−</button>
-        <span class="w-6 text-center text-white font-bold text-sm">${n(L.qty)}</span>
-        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',1)" class="w-8 h-8 rounded-lg bg-zinc-800 text-white font-bold">+</button>
+        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',-1)" class="btn-cuad w-10 h-10 rounded-lg bg-zinc-800 text-white font-bold text-lg">−</button>
+        <span class="w-7 text-center text-white font-bold text-base">${n(L.qty)}</span>
+        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',1)" class="btn-cuad w-10 h-10 rounded-lg bg-zinc-800 text-white font-bold text-lg">+</button>
         <span class="w-20 text-right text-xs text-emerald-400 font-bold">${pesos(n(L.unit) * n(L.qty))}</span>
       </div>`;
     }).join("");
@@ -4966,7 +4986,7 @@
     }
 
     const base = urlTienda();
-    caja.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${m.cols},1fr);gap:3mm">
+    caja.innerHTML = `<div data-etiq="1" style="display:grid;grid-template-columns:repeat(${m.cols},1fr);gap:3mm">
       ${arts.map(a => {
         const qr = c.conQR ? qrSVG(base + "?art=" + encodeURIComponent(a.code || ""), m.qr) : null;
         const det = c.conMedidas ? [a.dimensions, materialDe(a)].filter(Boolean).join(" · ") : "";
