@@ -3371,6 +3371,609 @@
     }
   }
 
+  /* ======================= receta y consumo de material =======================
+     art.receta        = [{filId, etiqueta, gramos}]   gramos POR UNIDAD
+     art.insumosReceta = [{supId, nombre, cant}]       cantidad POR UNIDAD
+     state.settings.consumos = historial de descuentos, con deshacer           */
+
+  const etiBob = f => `${f.brand || ""} ${f.type || ""} ${f.variant || ""} ${f.color || ""}`
+    .replace(/\s+/g, " ").trim();
+
+  const bobOpts = sel => state.filaments.map(f =>
+    `<option value="${esc(f.id)}"${f.id === sel ? " selected" : ""}>${esc(etiBob(f))} — quedan ${Math.round(n(f.remainingGrams))}g</option>`).join("");
+
+  const supOpts = sel => state.supplies.map(s =>
+    `<option value="${esc(s.id)}"${s.id === sel ? " selected" : ""}>${esc(s.name)} — quedan ${n(s.qty)}</option>`).join("");
+
+  const recetaDe = a => (Array.isArray(a.receta) ? a.receta : []).filter(r => n(r.gramos) > 0);
+  const insuDe = a => (Array.isArray(a.insumosReceta) ? a.insumosReceta : []).filter(r => n(r.cant) > 0);
+
+  // junta filas repetidas de la misma bobina
+  function juntarFil(filas) {
+    const m = {};
+    filas.forEach(x => {
+      m[x.filId] = m[x.filId] || { filId: x.filId, etiqueta: x.etiqueta, gramos: 0 };
+      m[x.filId].gramos += n(x.gramos);
+    });
+    return Object.keys(m).map(k => ({ ...m[k], gramos: Math.round(m[k].gramos * 10) / 10 }));
+  }
+
+  function juntarSup(filas) {
+    const m = {};
+    filas.forEach(x => {
+      m[x.supId] = m[x.supId] || { supId: x.supId, nombre: x.nombre, cant: 0 };
+      m[x.supId].cant += n(x.cant);
+    });
+    return Object.keys(m).map(k => ({ ...m[k], cant: Math.round(m[k].cant * 100) / 100 }));
+  }
+
+  // si el artículo no tiene receta propia, la deduce de las placas y del filamento del costo
+  function recetaEfectiva(art) {
+    const r = recetaDe(art);
+    if (r.length) return r.map(x => ({ filId: x.filId, etiqueta: x.etiqueta || "", gramos: n(x.gramos) }));
+    const { g } = porUnidad(art);
+    if (g <= 0) return [];
+    const f = filamentoRef(art.costFilamentId);
+    return f ? [{ filId: f.id, etiqueta: etiBob(f), gramos: Math.round(g * 10) / 10 }] : [];
+  }
+
+  function costoReceta(filas, insumos) {
+    let c = 0;
+    filas.forEach(x => {
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (f) c += n(x.gramos) * merma() * porGramo(f);
+    });
+    insumos.forEach(x => {
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (s) c += n(x.cant) * n(s.unitCost);
+    });
+    return c;
+  }
+
+  /* ---------- filas de formulario reutilizables ---------- */
+
+  function filaFil(pref, cb, filId, g, unidad) {
+    return `<div class="flex items-center gap-1.5 ${pref}-fila">
+      <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs ${pref}-fil" onchange="${cb}()">${bobOpts(filId)}</select>
+      <input type="number" min="0" step="0.1" value="${n(g)}" oninput="${cb}()" class="input-dark w-20 px-2 py-1.5 rounded-lg text-xs text-center ${pref}-g" />
+      <span class="text-[11px] text-zinc-500 whitespace-nowrap">${unidad}</span>
+      <button type="button" onclick="this.parentElement.remove(); ${cb}();" class="text-rose-400 text-xs px-1">✕</button>
+    </div>`;
+  }
+
+  function filaSup(pref, cb, supId, c, unidad) {
+    return `<div class="flex items-center gap-1.5 ${pref}-ins">
+      <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs ${pref}-sup" onchange="${cb}()">${supOpts(supId)}</select>
+      <input type="number" min="0" step="0.01" value="${n(c)}" oninput="${cb}()" class="input-dark w-20 px-2 py-1.5 rounded-lg text-xs text-center ${pref}-c" />
+      <span class="text-[11px] text-zinc-500 whitespace-nowrap">${unidad}</span>
+      <button type="button" onclick="this.parentElement.remove(); ${cb}();" class="text-rose-400 text-xs px-1">✕</button>
+    </div>`;
+  }
+
+  function leerFil(pref) {
+    const out = [];
+    document.querySelectorAll("." + pref + "-fila").forEach(r => {
+      const sel = r.querySelector("." + pref + "-fil"), inp = r.querySelector("." + pref + "-g");
+      if (!sel || !inp) return;
+      const f = state.filaments.find(x => x.id === sel.value);
+      const g = n(inp.value);
+      if (f && g > 0) out.push({ filId: f.id, etiqueta: etiBob(f), gramos: Math.round(g * 10) / 10 });
+    });
+    return juntarFil(out);
+  }
+
+  function leerSup(pref) {
+    const out = [];
+    document.querySelectorAll("." + pref + "-ins").forEach(r => {
+      const sel = r.querySelector("." + pref + "-sup"), inp = r.querySelector("." + pref + "-c");
+      if (!sel || !inp) return;
+      const s = state.supplies.find(x => x.id === sel.value);
+      const c = n(inp.value);
+      if (s && c > 0) out.push({ supId: s.id, nombre: s.name, cant: Math.round(c * 100) / 100 });
+    });
+    return juntarSup(out);
+  }
+
+  /* ---------- descontar de verdad ---------- */
+
+  function aplicarConsumo(art, unidades, filas, insumos, sumaUnidades) {
+    const u = Math.max(1, n(unidades));
+    let costo = 0;
+    const faltan = [], hechas = [], hechosIns = [];
+    filas.forEach(x => {
+      const g = Math.round(n(x.gramos) * u * 10) / 10;
+      if (g <= 0) return;
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (!f) { faltan.push(`${x.etiqueta || "una bobina"} ya no está en el stock, no se descontó`); return; }
+      const hay = n(f.remainingGrams);
+      const usa = Math.round(Math.min(g, hay) * 10) / 10;
+      if (usa < g) faltan.push(`${etiBob(f)}: hacían falta ${g}g y había ${Math.round(hay)}g`);
+      f.remainingGrams = Math.max(0, Math.round((hay - usa) * 10) / 10);
+      costo += usa * porGramo(f);
+      if (usa > 0) hechas.push({ filId: f.id, etiqueta: etiBob(f), gramos: usa });
+    });
+    insumos.forEach(x => {
+      const c = Math.round(n(x.cant) * u * 100) / 100;
+      if (c <= 0) return;
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (!s) { faltan.push(`${x.nombre || "un insumo"} ya no está en el stock, no se descontó`); return; }
+      const hay = n(s.qty);
+      const usa = Math.round(Math.min(c, hay) * 100) / 100;
+      if (usa < c) faltan.push(`${s.name}: hacían falta ${c} y había ${hay}`);
+      s.qty = Math.max(0, Math.round((hay - usa) * 100) / 100);
+      costo += usa * n(s.unitCost);
+      if (usa > 0) hechosIns.push({ supId: s.id, nombre: s.name, cant: usa });
+    });
+    if (sumaUnidades) art.stock = n(art.stock) + u;
+    anotarConsumo({
+      artId: art.id, art: art.name, unidades: u, filas: hechas, insumos: hechosIns,
+      costo: Math.round(costo * 100) / 100, sumoUnidades: !!sumaUnidades
+    });
+    return { costo, faltan };
+  }
+
+  function anotarConsumo(datos) {
+    state.settings.consumos = state.settings.consumos || [];
+    state.settings.consumos.unshift({ id: uid("CON"), fecha: localDateStr(), ...datos });
+    if (state.settings.consumos.length > 300) state.settings.consumos.length = 300;
+    persistState();
+  }
+
+  const consumos = () => state.settings.consumos || [];
+
+  /* ---------- 1. calculadora: colores extra ---------- */
+
+  function bloqueReceta() {
+    if (el("anandaReceta")) return;
+    const ref = el("calcFilamentTechPreview");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <div id="anandaReceta" class="mt-2 p-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Otros colores de la misma pieza</span>
+          <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar color</button>
+        </div>
+        <div id="anandaRecetaFilas" class="space-y-1.5"></div>
+        <p class="text-[11px] text-zinc-500">Los gramos de arriba son del color principal. Acá sumás los gramos de cada color extra: el costo y el descuento del stock salen de todos juntos.</p>
+      </div>`);
+  }
+
+  window.anandaAgregarColor = function () {
+    if (!state.filaments.length) return aviso("Primero cargá una bobina en Filamentos.", "⚠️");
+    const cont = el("anandaRecetaFilas");
+    if (!cont) return;
+    cont.insertAdjacentHTML("beforeend", filaFil("rc", "recalculate", "", 0, "g"));
+    try { recalculate(); } catch (e) {}
+  };
+
+  function recetaCalc() {
+    const filas = [];
+    const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
+    const gp = n((el("calcGrams") || {}).value);
+    if (prin && gp > 0) filas.push({ filId: prin.id, etiqueta: etiBob(prin), gramos: Math.round(gp * 10) / 10 });
+    return juntarFil(filas.concat(leerFil("rc")));
+  }
+
+  function insumosCalc() {
+    const out = [];
+    document.querySelectorAll(".calc-supply-row").forEach(r => {
+      const sel = r.querySelector(".sup-select"), inp = r.querySelector(".sup-qty");
+      if (!sel || !inp) return;
+      const s = state.supplies.find(x => x.id === sel.value);
+      const c = n(inp.value);
+      if (s && c > 0) out.push({ supId: s.id, nombre: s.name, cant: Math.round(c * 100) / 100 });
+    });
+    return juntarSup(out);
+  }
+
+  function selectorDescuento() {
+    if (el("anandaDescontar")) return;
+    const ref = el("artInitialStock");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("afterend", `
+      <div>
+        <label class="block text-xs text-zinc-400 mb-1">¿Descontar el material del stock?</label>
+        <select id="anandaDescontar" class="input-dark w-full px-3 py-2 rounded-xl text-sm">
+          <option value="no" selected>NO — ya las tenía hechas</option>
+          <option value="si">SÍ — las acabo de imprimir</option>
+        </select>
+        <p class="text-[11px] text-zinc-500 mt-0.5">Con NO no te toca las bobinas ni los insumos.</p>
+      </div>`);
+  }
+
+  // suma al cálculo el costo de los colores extra
+  const recalcOriginal = window.recalculate;
+  if (typeof recalcOriginal === "function") {
+    window.recalculate = function () {
+      const r = recalcOriginal.apply(this, arguments) || {};
+      let extraG = 0, extraCosto = 0;
+      try {
+        document.querySelectorAll(".rc-fila").forEach(row => {
+          const f = state.filaments.find(x => x.id === row.querySelector(".rc-fil").value);
+          const g = n(row.querySelector(".rc-g").value);
+          if (f && g > 0) { extraG += g; extraCosto += g * merma() * porGramo(f); }
+        });
+      } catch (e) { return r; }
+      if (extraG <= 0 || !(n(r.totalCost) > 0)) return r;
+      const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
+      const matPrin = n((el("calcGrams") || {}).value) * merma() * (prin ? porGramo(prin) : 0);
+      const total = n(r.totalCost) + extraCosto;
+      const pW = Math.ceil(total * (1 + n((el("calcMarginWholesale") || {}).value) / 100));
+      const pR = Math.ceil(total * (1 + n((el("calcMarginRetail") || {}).value) / 100));
+      const pC = Math.ceil(pR * (1 + n((el("calcCardFee") || {}).value) / 100));
+      const set = (id, v) => { const e2 = el(id); if (e2) e2.textContent = "$" + Math.round(v); };
+      set("resMatCost", matPrin + extraCosto);
+      set("resTotalCost", total);
+      set("priceWholesale", pW); set("profWholesale", pW - total);
+      set("priceRetail", pR); set("profRetail", pR - total);
+      set("priceCard", pC);
+      return { ...r, totalCost: total, pWholesale: pW, pRetail: pR, pCard: pC, rawGrams: n(r.rawGrams) + extraG };
+    };
+  }
+
+  // guarda la receta en el artículo nuevo y descuenta sólo si lo pediste
+  const guardarCalcOriginal = window.saveArticleFromCalc;
+  if (typeof guardarCalcOriginal === "function") {
+    window.saveArticleFromCalc = async function () {
+      let filas = [], insumos = [], quiere = false;
+      try {
+        filas = recetaCalc();
+        insumos = insumosCalc();
+        quiere = (el("anandaDescontar") || {}).value === "si";
+      } catch (e) {}
+      const antes = state.articles.length;
+      await guardarCalcOriginal.apply(this, arguments);
+      if (state.articles.length <= antes) return;
+      const art = state.articles[0];
+      if (filas.length) art.receta = filas;
+      if (insumos.length) art.insumosReceta = insumos;
+      persistState();
+      const u = n(art.stock);
+      if (!quiere || u <= 0 || (!filas.length && !insumos.length)) {
+        if (quiere && u <= 0) aviso("Artículo guardado. No había stock inicial, así que no se descontó nada.", "ℹ️");
+        return;
+      }
+      const r = aplicarConsumo(art, u, filas, insumos, false);
+      try { refreshAllUI(); } catch (e) {}
+      if (r.faltan.length) aviso("Descontado, pero ojo: " + r.faltan[0], "⚠️");
+      else aviso(`Descontado del stock: ${pesos(r.costo)} de material por ${u} unidad(es).`, "📦");
+    };
+  }
+
+  /* ---------- 2. producir: multicolor, insumos y sin descontar ---------- */
+
+  window.anandaProducir = function (artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    const rec = recetaEfectiva(art), ins = insuDe(art);
+    if (!rec.length && !ins.length) {
+      aviso("Este artículo todavía no tiene receta. Cargale los gramos por color.", "⚠️");
+      return window.anandaEditarReceta(artId);
+    }
+    window.__prodArt = artId;
+    const fh = rec.map(r => filaFil("pd", "anandaProdPreview", r.filId, r.gramos, "g/u")).join("");
+    const ih = ins.map(x => filaSup("pd", "anandaProdPreview", x.supId, x.cant, "/u")).join("");
+    abrirModal(`Producir ${art.name}`, `
+      <label class="block"><span class="text-zinc-400">¿Cuántas unidades terminaste?</span>
+        <input id="prodUnid" type="number" min="1" value="1" oninput="anandaProdPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Filamento por unidad</span>
+          <button type="button" onclick="anandaProdColor()" class="text-[11px] text-purple-400 font-semibold">+ Color</button>
+        </div>
+        <div id="prodFilas" class="space-y-1.5">${fh}</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Insumos por unidad</span>
+          <button type="button" onclick="anandaProdInsumo()" class="text-[11px] text-purple-400 font-semibold">+ Insumo</button>
+        </div>
+        <div id="prodIns" class="space-y-1.5">${ih}</div>
+      </div>
+      <label class="flex items-start gap-2 p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 cursor-pointer">
+        <input id="prodNoDesc" type="checkbox" onchange="anandaProdPreview()" class="mt-0.5" />
+        <span class="text-[11px] text-amber-200">No descontar el material: estas unidades ya estaban impresas de antes, el filamento se gastó antes de cargarlo acá.</span>
+      </label>
+      <div id="prodPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 space-y-0.5"></div>
+      <label class="flex items-center gap-2 cursor-pointer"><input id="prodGuardar" type="checkbox" checked />
+        <span class="text-[11px] text-zinc-400">Guardar esto como la receta del artículo</span></label>`, `
+      <button type="button" onclick="anandaConfirmarProd()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Registrar producción</button>`);
+    window.anandaProdPreview();
+  };
+
+  window.anandaProdColor = function () {
+    if (!state.filaments.length) return aviso("Primero cargá una bobina en Filamentos.", "⚠️");
+    const c = el("prodFilas");
+    if (c) { c.insertAdjacentHTML("beforeend", filaFil("pd", "anandaProdPreview", "", 0, "g/u")); window.anandaProdPreview(); }
+  };
+
+  window.anandaProdInsumo = function () {
+    if (!state.supplies.length) return aviso("Primero cargá un insumo en Filamentos e Insumos.", "⚠️");
+    const c = el("prodIns");
+    if (c) { c.insertAdjacentHTML("beforeend", filaSup("pd", "anandaProdPreview", "", 1, "/u")); window.anandaProdPreview(); }
+  };
+
+  window.anandaProdPreview = function () {
+    const caja = el("prodPrev");
+    if (!caja) return;
+    const u = Math.max(1, parseInt((el("prodUnid") || {}).value) || 1);
+    const filas = leerFil("pd"), ins = leerSup("pd");
+    const noDesc = !!(el("prodNoDesc") || {}).checked;
+    const art = state.articles.find(a => a.id === window.__prodArt) || {};
+    if (noDesc) {
+      caja.innerHTML = `<p class="text-amber-300 font-semibold">Suma ${u} unidad(es) al stock de mercadería y no toca nada más.</p>
+        <p class="text-zinc-500">El stock de ${esc(art.name || "")} pasa de ${n(art.stock)} a ${n(art.stock) + u}.</p>`;
+      return;
+    }
+    const lineas = [];
+    filas.forEach(x => {
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (!f) return;
+      const g = Math.round(n(x.gramos) * u * 10) / 10;
+      const hay = Math.round(n(f.remainingGrams));
+      const corto = g > hay;
+      lineas.push(`<p class="${corto ? "text-rose-300" : "text-zinc-300"}">− ${g}g de ${esc(etiBob(f))} <span class="text-zinc-500">(quedan ${hay}g${corto ? ", no alcanza" : " → " + Math.round((hay - g) * 10) / 10 + "g"})</span></p>`);
+    });
+    ins.forEach(x => {
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (!s) return;
+      const c = Math.round(n(x.cant) * u * 100) / 100;
+      const corto = c > n(s.qty);
+      lineas.push(`<p class="${corto ? "text-rose-300" : "text-zinc-300"}">− ${c} de ${esc(s.name)} <span class="text-zinc-500">(quedan ${n(s.qty)}${corto ? ", no alcanza" : " → " + Math.round((n(s.qty) - c) * 100) / 100})</span></p>`);
+    });
+    const costo = costoReceta(filas, ins) * u;
+    caja.innerHTML = (lineas.join("") || `<p class="text-zinc-500">No hay material cargado para descontar.</p>`) +
+      `<p class="pt-1 text-white font-semibold">+${u} unidad(es) al stock · ${pesos(costo)} de material</p>`;
+  };
+
+  window.anandaConfirmarProd = function () {
+    const art = state.articles.find(a => a.id === window.__prodArt);
+    if (!art) return;
+    const u = Math.max(1, parseInt((el("prodUnid") || {}).value) || 1);
+    const filas = leerFil("pd"), ins = leerSup("pd");
+    const noDesc = !!(el("prodNoDesc") || {}).checked;
+    if ((el("prodGuardar") || {}).checked) {
+      if (filas.length) art.receta = filas; else delete art.receta;
+      if (ins.length) art.insumosReceta = ins; else delete art.insumosReceta;
+    }
+    let r = { costo: 0, faltan: [] };
+    if (noDesc) {
+      art.stock = n(art.stock) + u;
+      anotarConsumo({ artId: art.id, art: art.name, unidades: u, filas: [], insumos: [], costo: 0, sumoUnidades: true, sinDescuento: true });
+    } else {
+      r = aplicarConsumo(art, u, filas, ins, true);
+    }
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    if (r.faltan.length) aviso(`+${u} unid. Ojo: ${r.faltan[0]}`, "⚠️");
+    else aviso(noDesc ? `+${u} unid. al stock, sin tocar el material.` : `+${u} unid. y ${pesos(r.costo)} de material descontado.`, "✅");
+  };
+
+  // el botón "Fabricar & Descontar" del catálogo pasa al modal nuevo
+  window.openFabricateModal = function (artId) { return window.anandaProducir(artId); };
+
+  /* ---------- 3. editar la receta ---------- */
+
+  window.anandaEditarReceta = function (artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    if (!state.filaments.length) return aviso("Primero cargá una bobina en Filamentos.", "⚠️");
+    window.__recArt = artId;
+    const rec = recetaEfectiva(art), ins = insuDe(art);
+    const fh = rec.map(r => filaFil("ed", "anandaRecetaPreview", r.filId, r.gramos, "g/u")).join("");
+    const ih = ins.map(x => filaSup("ed", "anandaRecetaPreview", x.supId, x.cant, "/u")).join("");
+    abrirModal(`Receta de ${art.name}`, `
+      <p class="text-zinc-400">Lo que se gasta para hacer UNA unidad. Con esto se descuenta el stock cuando producís.</p>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Filamento por unidad</span>
+          <button type="button" onclick="anandaRecetaColor()" class="text-[11px] text-purple-400 font-semibold">+ Color</button>
+        </div>
+        <div id="recFilas" class="space-y-1.5">${fh}</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Insumos por unidad</span>
+          <button type="button" onclick="anandaRecetaInsumo()" class="text-[11px] text-purple-400 font-semibold">+ Insumo</button>
+        </div>
+        <div id="recIns" class="space-y-1.5">${ih}</div>
+      </div>
+      <div id="recPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300"></div>`, `
+      <button type="button" onclick="anandaGuardarReceta()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar receta</button>`);
+    window.anandaRecetaPreview();
+  };
+
+  window.anandaRecetaColor = function () {
+    const c = el("recFilas");
+    if (c) { c.insertAdjacentHTML("beforeend", filaFil("ed", "anandaRecetaPreview", "", 0, "g/u")); window.anandaRecetaPreview(); }
+  };
+
+  window.anandaRecetaInsumo = function () {
+    if (!state.supplies.length) return aviso("Primero cargá un insumo.", "⚠️");
+    const c = el("recIns");
+    if (c) { c.insertAdjacentHTML("beforeend", filaSup("ed", "anandaRecetaPreview", "", 1, "/u")); window.anandaRecetaPreview(); }
+  };
+
+  window.anandaRecetaPreview = function () {
+    const caja = el("recPrev");
+    if (!caja) return;
+    const filas = leerFil("ed"), ins = leerSup("ed");
+    const g = filas.reduce((a, x) => a + n(x.gramos), 0);
+    caja.innerHTML = `<p>Por unidad: <strong class="text-white">${Math.round(g * 10) / 10}g</strong> en ${filas.length} color(es)${ins.length ? ` y ${ins.length} insumo(s)` : ""}.</p>
+      <p class="text-zinc-500">Material: ${pesos(costoReceta(filas, ins))} con la merma de hoy.</p>`;
+  };
+
+  window.anandaGuardarReceta = function () {
+    const art = state.articles.find(a => a.id === window.__recArt);
+    if (!art) return;
+    const filas = leerFil("ed"), ins = leerSup("ed");
+    if (filas.length) art.receta = filas; else delete art.receta;
+    if (ins.length) art.insumosReceta = ins; else delete art.insumosReceta;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso("Receta guardada. No se descontó nada del stock.", "✅");
+  };
+
+  function botonReceta() {
+    if (el("anandaBtnReceta")) return;
+    const ref = el("editArtMaterial") || el("editArtCost");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("afterend", `
+      <div class="sm:col-span-2">
+        <button type="button" id="anandaBtnReceta" onclick="anandaAbrirRecetaDesdeEdicion()"
+          class="w-full px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Receta: gramos por color e insumos</button>
+      </div>`);
+  }
+
+  window.anandaAbrirRecetaDesdeEdicion = function () {
+    const id = (el("editArtId") || {}).value || window.__editArtId;
+    try { closeModal("editArticleModal"); } catch (e) {}
+    setTimeout(() => window.anandaEditarReceta(id), 120);
+  };
+
+  /* ---------- 4. subir el stock a mano: preguntar antes de descontar ---------- */
+
+  function preguntarDescuento(art, dif) {
+    const rec = recetaEfectiva(art), ins = insuDe(art);
+    const costo = costoReceta(rec, ins) * dif;
+    abrirModal("¿Descontamos el material?", `
+      <p class="text-zinc-300">Le sumaste <strong class="text-white">${dif} unidad(es)</strong> al stock de ${esc(art.name)}.</p>
+      <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-400">
+        Si las acabás de imprimir, se descuentan ${rec.length} color(es)${ins.length ? ` y ${ins.length} insumo(s)` : ""} por ${pesos(costo)}.
+        Si ya las tenías hechas de antes, no hay que tocar nada: ese filamento se gastó antes de cargarlo acá.
+      </div>`, `
+      <button type="button" onclick="anandaNoDescontar(${dif})" class="flex-1 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold">Ya las tenía hechas</button>
+      <button type="button" onclick="anandaSiDescontar('${esc(art.id)}',${dif})" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Descontar</button>`);
+  }
+
+  window.anandaNoDescontar = function (dif) {
+    cerrarModalT();
+    aviso(`Listo: +${dif} unidad(es) sin tocar el material.`, "👍");
+  };
+
+  window.anandaSiDescontar = function (artId, dif) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return cerrarModalT();
+    const r = aplicarConsumo(art, dif, recetaEfectiva(art), insuDe(art), false);
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    if (r.faltan.length) aviso("Descontado, pero ojo: " + r.faltan[0], "⚠️");
+    else aviso(`Descontado: ${pesos(r.costo)} de material.`, "📦");
+  };
+
+  const guardarEdicionReceta = window.saveEditedArticle;
+  if (typeof guardarEdicionReceta === "function") {
+    window.saveEditedArticle = function () {
+      const id = (el("editArtId") || {}).value;
+      const prev = state.articles.find(a => a.id === id);
+      const antes = prev ? n(prev.stock) : 0;
+      guardarEdicionReceta.apply(this, arguments);
+      const art = state.articles.find(a => a.id === id);
+      if (!art) return;
+      const dif = n(art.stock) - antes;
+      if (dif > 0 && (recetaEfectiva(art).length || insuDe(art).length)) {
+        setTimeout(() => preguntarDescuento(art, dif), 350);
+      }
+    };
+  }
+
+  /* ---------- 5. historial de consumos ---------- */
+
+  window.anandaConsumos = function () {
+    const lista = consumos();
+    if (!lista.length) return aviso("Todavía no registraste ninguna producción.", "ℹ️");
+    const filas = lista.slice(0, 60).map(c => {
+      const det = (c.filas || []).map(x => `${x.gramos}g ${esc(x.etiqueta)}`)
+        .concat((c.insumos || []).map(x => `${x.cant} ${esc(x.nombre)}`)).join(" · ");
+      return `<div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-semibold text-white truncate">${esc(c.art || "")} <span class="text-zinc-500 font-normal">· ${esc(c.fecha || "")}</span></p>
+            <p class="text-[11px] text-zinc-400">${c.sumoUnidades ? `+${n(c.unidades)} unid.` : `${n(c.unidades)} unid.`} ${c.sinDescuento ? '· <span class="text-amber-300">sin descontar material</span>' : "· " + pesos(c.costo)}</p>
+            ${det ? `<p class="text-[11px] text-zinc-500">${det}</p>` : ""}
+          </div>
+          <button type="button" onclick="anandaDeshacerConsumo('${esc(c.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold">Deshacer</button>
+        </div>
+      </div>`;
+    }).join("");
+    abrirModal(`Producciones y consumos (${lista.length})`, `
+      <p class="text-zinc-400">Cada línea es una producción. "Deshacer" devuelve los gramos, los insumos y las unidades al stock.</p>
+      <div class="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">${filas}</div>`, "");
+  };
+
+  window.anandaDeshacerConsumo = function (id) {
+    const lista = consumos();
+    const c = lista.find(x => x.id === id);
+    if (!c) return;
+    try { if (typeof confirmTwice === "function" && !confirmTwice("con-" + id, "deshacer esta producción")) return; } catch (e) {}
+    (c.filas || []).forEach(x => {
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (f) f.remainingGrams = Math.round((n(f.remainingGrams) + n(x.gramos)) * 10) / 10;
+    });
+    (c.insumos || []).forEach(x => {
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (s) s.qty = Math.round((n(s.qty) + n(x.cant)) * 100) / 100;
+    });
+    if (c.sumoUnidades) {
+      const a = state.articles.find(y => y.id === c.artId);
+      if (a) a.stock = Math.max(0, n(a.stock) - n(c.unidades));
+    }
+    state.settings.consumos = lista.filter(x => x.id !== id);
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso("Producción deshecha: volvió todo al stock.", "↩️");
+  };
+
+  function botonConsumos() {
+    if (el("anandaBtnConsumos")) return;
+    const ref = el("anandaBtnFalla");
+    if (!ref || !ref.parentElement) return;
+    ref.insertAdjacentHTML("afterend", `
+      <button type="button" id="anandaBtnConsumos" onclick="anandaConsumos()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Producciones y consumos</button>`);
+  }
+
+  /* ---------- 6. enganches de la receta ---------- */
+
+  // mantiene al día los "quedan Xg" de los selectores ya dibujados
+  function refrescarBobOpts() {
+    document.querySelectorAll(".rc-fil, .pd-fil, .ed-fil").forEach(s => {
+      const v = s.value;
+      s.innerHTML = bobOpts(v);
+      if (v) s.value = v;
+    });
+    document.querySelectorAll(".pd-sup, .ed-sup").forEach(s => {
+      const v = s.value;
+      s.innerHTML = supOpts(v);
+      if (v) s.value = v;
+    });
+  }
+
+  const calcSelectsOriginal = window.populateCalcSelects;
+  if (typeof calcSelectsOriginal === "function") {
+    window.populateCalcSelects = function () {
+      calcSelectsOriginal.apply(this, arguments);
+      try { bloqueReceta(); selectorDescuento(); refrescarBobOpts(); } catch (e) {}
+    };
+  }
+
+  const stockRecetaOriginal = window.renderStockTab;
+  if (typeof stockRecetaOriginal === "function") {
+    window.renderStockTab = function () {
+      stockRecetaOriginal.apply(this, arguments);
+      try { botonConsumos(); } catch (e) {}
+    };
+  }
+
+  const edicionRecetaOriginal = window.openEditArticleModal;
+  if (typeof edicionRecetaOriginal === "function") {
+    window.openEditArticleModal = function () {
+      edicionRecetaOriginal.apply(this, arguments);
+      try { botonReceta(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -3390,6 +3993,7 @@
       estiloGrande();
       barraAbajo();
       try { cajaRespaldo(); } catch (e) {}
+      try { bloqueReceta(); selectorDescuento(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -3401,5 +4005,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo };
 })();
