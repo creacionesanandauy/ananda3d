@@ -938,6 +938,7 @@
         <tr class="border-b border-zinc-800/70">
           <td class="py-2 pr-2 text-zinc-400 whitespace-nowrap">${esc(o.soldDate || o.date)}</td>
           <td class="py-2 pr-2">
+            ${o.ventaNum ? `<span class="inline-block px-1.5 py-0.5 rounded bg-purple-950/70 text-purple-300 text-[10px] font-bold mr-1" title="Parte de una venta con varios artículos">#${n(o.ventaNum)}</span>` : ""}
             <span class="text-white font-semibold">${esc(o.articleName)}</span>
             <span class="text-zinc-500"> ×${n(o.qty)}</span>
             ${o.nota ? `<div class="text-[10px] text-zinc-500">${esc(o.nota)}</div>` : ""}
@@ -965,6 +966,10 @@
               <i data-lucide="receipt" class="w-4 h-4 text-emerald-400"></i> Qué se vendió, a quién y con cuánto descuento
             </h2>
             <p class="text-xs text-zinc-400 mt-1">Cada venta descuenta del stock publicado. Si un artículo llega a 0, en la tienda figura "Sin stock momentáneamente".</p>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <button type="button" id="anandaBtnVentaMulti" onclick="anandaVentaMulti()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Venta con varios artículos</button>
+              <button type="button" id="anandaBtnFeria" onclick="anandaFeria()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Modo feria</button>
+            </div>
           </div>
           <div class="flex flex-wrap items-end gap-2">
             <div>
@@ -2991,6 +2996,9 @@
           <button onclick="anandaIrA('calc')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Calcular una pieza</button>
           <button onclick="anandaIrA('orders')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Cargar un pedido</button>
           <button onclick="anandaPresupuesto()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Hacer un presupuesto</button>
+          <button onclick="anandaVentaMulti()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Venta con varios artículos</button>
+          <button onclick="anandaFeria()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Modo feria</button>
+          <button onclick="anandaCompras()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Lista de compras</button>
           <button onclick="anandaCompartirCatalogo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Compartir el catálogo</button>
         </div>
       </div>`;
@@ -4050,6 +4058,491 @@
     };
   }
 
+  /* ======================= venta con varios artículos y modo feria =======================
+     Una venta = varias líneas de pedido que comparten ventaId y ventaNum.
+     Así el balance, las comisiones, los envíos y el CSV siguen funcionando igual,
+     pero en la tabla de Ventas se leen como una sola venta.                        */
+
+  const LIM_DESC = v => Math.min(90, Math.max(0, n(v)));
+
+  let BAJO_G = 150;
+  try { if (typeof LOW_STOCK_GRAMS === "number") BAJO_G = LOW_STOCK_GRAMS; } catch (e) {}
+
+  function artOpts(sel) {
+    return state.articles.map(a =>
+      `<option value="${esc(a.id)}"${a.id === sel ? " selected" : ""}>${esc(a.name)} — ${pesos(n(a.retailPrice))} · ${n(a.stock)} en stock</option>`).join("");
+  }
+
+  function resumenVenta(lineas, descPct) {
+    const p = LIM_DESC(descPct);
+    let lista = 0, cobrado = 0, costo = 0, unidades = 0, piezas = 0;
+    (lineas || []).forEach(L => {
+      const art = state.articles.find(a => a.id === L.artId);
+      if (!art) return;
+      const q = Math.max(1, Math.round(n(L.qty)));
+      const u = n(L.unit) > 0 ? n(L.unit) : getUnitTierPrice(art, q);
+      const li = u * q;
+      lista += li;
+      cobrado += Math.round(li * (100 - p) / 100);
+      costo += costoUnit(art) * q;
+      unidades += q;
+      piezas++;
+    });
+    return { lista, desc: lista - cobrado, cobrado, costo, margen: cobrado - costo, unidades, piezas, pct: p };
+  }
+
+  // crea una venta con varias líneas; devuelve { ventaId, num, lineas }
+  function nuevaVenta(d) {
+    const lineas = (d.lineas || []).filter(L =>
+      state.articles.some(a => a.id === L.artId) && n(L.qty) > 0);
+    if (!lineas.length) return null;
+    const p = LIM_DESC(d.descPct);
+    state.settings.ventaNum = n(state.settings.ventaNum) + 1;
+    const num = state.settings.ventaNum;
+    const vid = uid("VTA");
+    const fecha = d.fecha || localDateStr();
+    const estado = d.estado || "Vendido";
+    const creadas = [];
+    const faltaron = [];
+    lineas.forEach((L, i) => {
+      const art = state.articles.find(a => a.id === L.artId);
+      const q = Math.max(1, Math.round(n(L.qty)));
+      const u = n(L.unit) > 0 ? n(L.unit) : getUnitTierPrice(art, q);
+      const li = u * q;
+      const cobrado = Math.round(li * (100 - p) / 100);
+      if (n(art.stock) < q) faltaron.push(`${art.name}: vendiste ${q} y había ${n(art.stock)}`);
+      art.stock = Math.max(0, n(art.stock) - q);
+      const o = {
+        id: uid("PED"), date: fecha, client: String(d.cliente || "").trim() || "Cliente",
+        articleId: art.id, articleName: art.name, qty: q,
+        total: cobrado, listTotal: li, discount: li - cobrado, discountPct: p,
+        unitCost: Math.round(costoUnit(art) * 100) / 100,
+        status: estado, ventaId: vid, ventaNum: num
+      };
+      if (estado === "Vendido") o.soldDate = fecha;
+      if (d.vendedorId) o.vendedorId = d.vendedorId;
+      if (d.nota) o.nota = String(d.nota).trim();
+      if (i === 0 && d.entrega) aplicarEntrega(o, d.entrega); else o.entrega = "local";
+      state.orders.unshift(o);
+      creadas.push(o);
+    });
+    persistState();
+    return { ventaId: vid, num, lineas: creadas, faltaron };
+  }
+
+  const ventaDe = id => state.orders.filter(o => o.ventaId === id);
+
+  /* ---------- A) modal de venta con varios artículos ---------- */
+
+  window.anandaVentaMulti = function () {
+    if (!state.articles.length) return aviso("Primero creá un artículo en el catálogo.", "⚠️");
+    const nombres = clientes().map(c => `<option value="${esc(c.nombre)}"></option>`).join("");
+    abrirModal("Venta con varios artículos", `
+      <p class="text-zinc-400">Una sola venta, un cliente, un descuento y un envío. Cada artículo descuenta su stock.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block col-span-2"><span class="text-zinc-400 text-xs">Cliente</span>
+          <input id="vmCliente" list="vmClientes" placeholder="Nombre" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+          <datalist id="vmClientes">${nombres}</datalist></label>
+        <label class="block"><span class="text-zinc-400 text-xs">Fecha</span>
+          <input id="vmFecha" type="date" value="${localDateStr()}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
+        <label class="block"><span class="text-zinc-400 text-xs">Estado</span>
+          <select id="vmEstado" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
+            <option value="Vendido" selected>Vendido (ya cobraste)</option>
+            <option value="Listo">Listo para entregar</option>
+            <option value="En Producción">En Producción</option>
+          </select></label>
+        <div>${selectVendedor("vmVendedor")}</div>
+        <label class="block"><span class="text-zinc-400 text-xs">Descuento %</span>
+          <input id="vmDesc" type="number" min="0" max="90" value="0" oninput="anandaVmPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
+        ${selectEntrega("vm", "local")}
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Artículos de esta venta</span>
+          <button type="button" onclick="anandaVmArticulo()" class="text-[11px] text-purple-400 font-semibold">+ Artículo</button>
+        </div>
+        <div id="vmFilas" class="space-y-1.5"></div>
+      </div>
+      <label class="block"><span class="text-zinc-400 text-xs">Nota (opcional)</span>
+        <input id="vmNota" type="text" placeholder="Ej: pasa a buscarlo el sábado" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
+      <div id="vmResumen" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] space-y-0.5"></div>`, `
+      <button type="button" onclick="anandaVmGuardar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Registrar la venta</button>`);
+    // el envío también tiene que mover el resumen
+    ["vmModo", "vmCosto", "vmCobro"].forEach(k => {
+      const e = el(k);
+      if (!e) return;
+      e.addEventListener("change", window.anandaVmPreview);
+      e.addEventListener("input", window.anandaVmPreview);
+    });
+    window.anandaVmArticulo();
+  };
+
+  window.anandaVmArticulo = function () {
+    const c = el("vmFilas");
+    if (!c) return;
+    const primero = state.articles[0] || {};
+    c.insertAdjacentHTML("beforeend", `
+      <div class="flex items-center gap-1.5 vm-fila">
+        <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs vm-art" onchange="anandaVmPrecio(this)">${artOpts(primero.id)}</select>
+        <input type="number" min="1" value="1" oninput="anandaVmPreview()" class="input-dark w-12 px-1 py-1.5 rounded-lg text-xs text-center vm-qty" title="Cantidad" />
+        <input type="number" min="0" value="${Math.round(n(primero.retailPrice))}" oninput="anandaVmPreview()" class="input-dark w-20 px-2 py-1.5 rounded-lg text-xs text-center vm-unit" title="Precio por unidad" />
+        <button type="button" onclick="this.parentElement.remove(); anandaVmPreview();" class="text-rose-400 text-xs px-1">✕</button>
+      </div>`);
+    window.anandaVmPreview();
+  };
+
+  window.anandaVmPrecio = function (sel) {
+    const fila = sel.closest(".vm-fila");
+    const art = state.articles.find(a => a.id === sel.value);
+    if (fila && art) {
+      const q = Math.max(1, n(fila.querySelector(".vm-qty").value));
+      fila.querySelector(".vm-unit").value = Math.round(getUnitTierPrice(art, q));
+    }
+    window.anandaVmPreview();
+  };
+
+  function lineasVm() {
+    const out = [];
+    document.querySelectorAll(".vm-fila").forEach(f => {
+      const sel = f.querySelector(".vm-art");
+      if (!sel) return;
+      out.push({ artId: sel.value, qty: n(f.querySelector(".vm-qty").value), unit: n(f.querySelector(".vm-unit").value) });
+    });
+    return out;
+  }
+
+  window.anandaVmPreview = function () {
+    const caja = el("vmResumen");
+    if (!caja) return;
+    const r = resumenVenta(lineasVm(), (el("vmDesc") || {}).value);
+    const env = leerEntrega("vm");
+    const cobraEnvio = env.entrega === "envio" ? n(env.envioCobrado) : 0;
+    const cuestaEnvio = env.entrega === "envio" ? n(env.envioCosto) : 0;
+    caja.innerHTML = `
+      <div class="flex justify-between"><span class="text-zinc-400">Precio de lista</span><strong class="text-zinc-200">${pesos(r.lista)}</strong></div>
+      ${r.desc > 0 ? `<div class="flex justify-between text-amber-300"><span>Descuento ${r.pct}%</span><strong>− ${pesos(r.desc)}</strong></div>` : ""}
+      ${cobraEnvio > 0 ? `<div class="flex justify-between text-sky-300"><span>Envío que le cobrás</span><strong>+ ${pesos(cobraEnvio)}</strong></div>` : ""}
+      <div class="flex justify-between text-emerald-400 text-sm pt-1 border-t border-zinc-800"><span>Cobrás</span><strong>${pesos(r.cobrado + cobraEnvio)}</strong></div>
+      <div class="flex justify-between text-zinc-400"><span>Te cuesta producirlo</span><span>${pesos(r.costo + cuestaEnvio)}</span></div>
+      <div class="flex justify-between ${r.margen - cuestaEnvio + cobraEnvio >= 0 ? "text-emerald-300" : "text-rose-400"}"><span>Te queda</span><strong>${pesos(r.margen - cuestaEnvio + cobraEnvio)}</strong></div>
+      <p class="text-zinc-500 pt-1">${r.piezas} artículo(s), ${r.unidades} unidad(es).</p>`;
+  };
+
+  window.anandaVmGuardar = function () {
+    const lineas = lineasVm();
+    if (!lineas.length) return aviso("Agregá al menos un artículo.", "⚠️");
+    const r = nuevaVenta({
+      cliente: (el("vmCliente") || {}).value,
+      fecha: (el("vmFecha") || {}).value,
+      estado: (el("vmEstado") || {}).value,
+      vendedorId: (el("vmVendedor") || {}).value,
+      descPct: (el("vmDesc") || {}).value,
+      nota: (el("vmNota") || {}).value,
+      entrega: leerEntrega("vm"),
+      lineas
+    });
+    if (!r) return aviso("No pude registrar la venta.", "⚠️");
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    const tot = r.lineas.reduce((a, o) => a + n(o.total) + n(o.envioCobrado), 0);
+    if (r.faltaron.length) aviso(`Venta #${r.num} cargada. Ojo: ${r.faltaron[0]}`, "⚠️");
+    else aviso(`Venta #${r.num}: ${r.lineas.length} artículo(s) por ${pesos(tot)}.`, "💰");
+  };
+
+  /* ---------- B) modo feria ---------- */
+
+  const feria = () => {
+    if (!state.settings.feria || !Array.isArray(state.settings.feria.lineas)) {
+      state.settings.feria = { lineas: [], descPct: 0 };
+    }
+    return state.settings.feria;
+  };
+
+  window.anandaFeria = function () {
+    if (!state.articles.length) return aviso("Primero creá un artículo en el catálogo.", "⚠️");
+    if (el("anandaFeriaCaja")) return pintarFeria();
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaFeriaCaja" class="fixed inset-0 z-[70] bg-zinc-950 flex flex-col">
+        <div class="flex items-center gap-2 p-3 border-b border-zinc-800 shrink-0">
+          <div class="flex-1 min-w-0">
+            <p class="text-white font-bold text-sm">Modo feria</p>
+            <p id="feriaSub" class="text-[11px] text-zinc-500"></p>
+          </div>
+          <button type="button" onclick="anandaFeriaVaciar()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Vaciar</button>
+          <button type="button" onclick="anandaFeriaCerrar()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Salir</button>
+        </div>
+        <div id="feriaGrid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 content-start"></div>
+        <div id="feriaCarro" class="max-h-[32vh] overflow-y-auto px-3 space-y-1.5 shrink-0"></div>
+        <div class="p-3 border-t border-zinc-800 space-y-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-zinc-400">Descuento</span>
+            ${[0, 10, 15, 20].map(p => `<button type="button" onclick="anandaFeriaDesc(${p})" class="feria-desc px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-bold" data-p="${p}">${p}%</button>`).join("")}
+          </div>
+          <div id="feriaTotal" class="text-right"></div>
+          <button type="button" onclick="anandaFeriaCobrar()" class="w-full py-3.5 rounded-2xl ananda-gradient text-white font-extrabold text-base">Cobrar</button>
+        </div>
+      </div>`);
+    pintarFeria();
+    try { anandaRevisarModales(); } catch (e) {}
+  };
+
+  window.anandaFeriaCerrar = function () {
+    const c = el("anandaFeriaCaja");
+    if (c) c.remove();
+    try { anandaRevisarModales(); } catch (e) {}
+    try { refreshAllUI(); } catch (e) {}
+  };
+
+  window.anandaFeriaDesc = function (p) {
+    feria().descPct = LIM_DESC(p);
+    persistState();
+    pintarFeria();
+  };
+
+  window.anandaFeriaVaciar = function () {
+    feria().lineas = [];
+    feria().descPct = 0;
+    persistState();
+    pintarFeria();
+  };
+
+  window.anandaFeriaSumar = function (artId, delta) {
+    const f = feria();
+    const i = f.lineas.findIndex(L => L.artId === artId);
+    if (i < 0) {
+      if (delta > 0) {
+        const art = state.articles.find(a => a.id === artId);
+        f.lineas.push({ artId, qty: 1, unit: Math.round(getUnitTierPrice(art, 1)) });
+      }
+    } else {
+      f.lineas[i].qty = n(f.lineas[i].qty) + delta;
+      if (f.lineas[i].qty <= 0) f.lineas.splice(i, 1);
+    }
+    persistState();
+    pintarFeria();
+  };
+
+  function pintarFeria() {
+    const caja = el("anandaFeriaCaja");
+    if (!caja) return;
+    const f = feria();
+    const orden = state.articles.slice().sort((a, b) => n(b.stock) - n(a.stock));
+    el("feriaGrid").innerHTML = orden.map(a => {
+      const enCarro = (f.lineas.find(L => L.artId === a.id) || {}).qty || 0;
+      const sin = n(a.stock) <= 0;
+      return `<button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',1)"
+        class="relative p-3 rounded-2xl border text-left ${enCarro ? "border-purple-500 bg-purple-950/40" : "border-zinc-800 bg-zinc-900"} active:scale-95 transition">
+        ${enCarro ? `<span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full ananda-gradient text-white text-xs font-bold flex items-center justify-center">${enCarro}</span>` : ""}
+        <p class="text-white font-bold text-sm leading-tight pr-7">${esc(a.name)}</p>
+        <p class="text-emerald-400 font-extrabold text-base mt-1">${pesos(n(a.retailPrice))}</p>
+        <p class="text-[10px] ${sin ? "text-rose-400" : "text-zinc-500"} mt-0.5">${sin ? "sin stock" : n(a.stock) + " en stock"}</p>
+      </button>`;
+    }).join("") || `<p class="text-zinc-500 text-xs col-span-full">No hay artículos en el catálogo.</p>`;
+
+    el("feriaCarro").innerHTML = f.lineas.map(L => {
+      const a = state.articles.find(x => x.id === L.artId);
+      if (!a) return "";
+      return `<div class="flex items-center gap-2 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
+        <span class="flex-1 min-w-0 text-xs text-zinc-200 truncate">${esc(a.name)}</span>
+        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',-1)" class="w-8 h-8 rounded-lg bg-zinc-800 text-white font-bold">−</button>
+        <span class="w-6 text-center text-white font-bold text-sm">${n(L.qty)}</span>
+        <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',1)" class="w-8 h-8 rounded-lg bg-zinc-800 text-white font-bold">+</button>
+        <span class="w-20 text-right text-xs text-emerald-400 font-bold">${pesos(n(L.unit) * n(L.qty))}</span>
+      </div>`;
+    }).join("");
+
+    const r = resumenVenta(f.lineas, f.descPct);
+    el("feriaSub").textContent = r.piezas
+      ? `${r.piezas} artículo(s), ${r.unidades} unidad(es)`
+      : "Tocá un artículo para empezar la venta";
+    el("feriaTotal").innerHTML = r.desc > 0
+      ? `<span class="text-[11px] text-zinc-500 line-through mr-2">${pesos(r.lista)}</span>
+         <span class="text-2xl font-extrabold text-emerald-400">${pesos(r.cobrado)}</span>
+         <div class="text-[11px] text-amber-300">− ${pesos(r.desc)} de descuento</div>`
+      : `<span class="text-2xl font-extrabold text-emerald-400">${pesos(r.cobrado)}</span>`;
+    caja.querySelectorAll(".feria-desc").forEach(b => {
+      const act = n(b.dataset.p) === LIM_DESC(f.descPct);
+      b.className = "feria-desc px-2.5 py-1.5 rounded-lg text-xs font-bold " +
+        (act ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300");
+    });
+  }
+
+  window.anandaFeriaCobrar = function () {
+    const f = feria();
+    if (!f.lineas.length) return aviso("Todavía no cargaste nada.", "⚠️");
+    const r = resumenVenta(f.lineas, f.descPct);
+    abrirModal("Cobrar la venta", `
+      <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-center">
+        <p class="text-[11px] text-zinc-400">Total a cobrar</p>
+        <p class="text-3xl font-extrabold text-emerald-400 mt-0.5">${pesos(r.cobrado)}</p>
+        <p class="text-[11px] text-zinc-500 mt-1">${r.piezas} artículo(s), ${r.unidades} unidad(es)${r.desc > 0 ? ` · ${pesos(r.desc)} de descuento` : ""}</p>
+      </div>
+      <label class="block"><span class="text-zinc-400 text-xs">Cliente (opcional)</span>
+        <input id="feriaCliente" type="text" placeholder="Venta en feria" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
+      <div>${selectVendedor("feriaVendedor")}</div>`, `
+      <button type="button" onclick="anandaFeriaConfirmar()" class="flex-1 px-3 py-3 rounded-xl ananda-gradient text-white font-bold">Confirmar</button>`);
+  };
+
+  window.anandaFeriaConfirmar = function () {
+    const f = feria();
+    const r = nuevaVenta({
+      cliente: ((el("feriaCliente") || {}).value || "").trim() || "Venta en feria",
+      vendedorId: (el("feriaVendedor") || {}).value,
+      descPct: f.descPct, estado: "Vendido", nota: "Modo feria",
+      entrega: { entrega: "local" },
+      lineas: f.lineas
+    });
+    cerrarModalT();
+    if (!r) return aviso("No pude registrar la venta.", "⚠️");
+    f.lineas = []; f.descPct = 0;
+    persistState();
+    pintarFeria();
+    const tot = r.lineas.reduce((a, o) => a + n(o.total), 0);
+    aviso(`Venta #${r.num} cobrada: ${pesos(tot)}.`, "💰");
+  };
+
+  /* ---------- C) lista de compras de reposición ---------- */
+
+  // gramos e insumos que te van a pedir los pedidos que todavía no entregaste
+  function comprometido() {
+    const pend = state.orders.filter(o => o.status === "En Producción" || o.status === "Listo");
+    const fil = {}, sup = {};
+    pend.forEach(o => {
+      const art = state.articles.find(a => a.id === o.articleId);
+      if (!art) return;
+      const q = Math.max(1, n(o.qty));
+      recetaEfectiva(art).forEach(x => { fil[x.filId] = n(fil[x.filId]) + n(x.gramos) * q; });
+      insuDe(art).forEach(x => { sup[x.supId] = n(sup[x.supId]) + n(x.cant) * q; });
+    });
+    return { fil, sup, pedidos: pend.length };
+  }
+
+  function listaCompras() {
+    const c = comprometido();
+    const bobinas = state.filaments.map(f => {
+      const hay = n(f.remainingGrams);
+      const pide = Math.round(n(c.fil[f.id]) * 10) / 10;
+      const bajo = hay < BAJO_G;
+      const falta = Math.max(0, Math.round((pide - hay) * 10) / 10);
+      const tam = n(f.initialGrams) || 1000;
+      // reponer si no alcanza para lo vendido, o si está en stock bajo
+      const cuantas = falta > 0 ? Math.ceil(falta / tam) : (bajo ? 1 : 0);
+      return {
+        id: f.id, nombre: etiBob(f), hex: f.hex || "", hay, pide, falta, bajo,
+        tam, cuantas, precio: n(f.price), costo: cuantas * n(f.price),
+        motivo: falta > 0 ? "no alcanza para lo vendido" : (bajo ? "stock bajo" : "")
+      };
+    }).filter(x => x.cuantas > 0).sort((a, b) => (b.falta - a.falta) || (a.hay - b.hay));
+
+    const insumos = state.supplies.map(s => {
+      const hay = n(s.qty);
+      const pide = Math.round(n(c.sup[s.id]) * 100) / 100;
+      const falta = Math.max(0, Math.round((pide - hay) * 100) / 100);
+      const bajo = hay <= 5;
+      const cuantos = falta > 0 ? Math.ceil(falta) : (bajo ? Math.max(1, 10 - hay) : 0);
+      return {
+        id: s.id, nombre: s.name, hay, pide, falta, bajo,
+        cuantos, precio: n(s.unitCost), costo: cuantos * n(s.unitCost),
+        motivo: falta > 0 ? "no alcanza para lo vendido" : (bajo ? "queda poco" : "")
+      };
+    }).filter(x => x.cuantos > 0).sort((a, b) => (b.falta - a.falta) || (a.hay - b.hay));
+
+    const total = bobinas.reduce((a, x) => a + x.costo, 0) + insumos.reduce((a, x) => a + x.costo, 0);
+    return { bobinas, insumos, total, pedidos: c.pedidos };
+  }
+
+  function textoCompras() {
+    const L = listaCompras();
+    const t = ["*Lista de compras — Creaciones Ananda.uy*", ""];
+    if (L.bobinas.length) {
+      t.push("*Filamento*");
+      L.bobinas.forEach(x => t.push(`• ${x.nombre} — ${x.cuantas} bobina(s) de ${x.tam}g${x.falta > 0 ? ` (faltan ${x.falta}g)` : " (stock bajo)"}`));
+      t.push("");
+    }
+    if (L.insumos.length) {
+      t.push("*Insumos*");
+      L.insumos.forEach(x => t.push(`• ${x.nombre} — ${x.cuantos} unidad(es)${x.falta > 0 ? ` (faltan ${x.falta})` : " (queda poco)"}`));
+      t.push("");
+    }
+    if (!L.bobinas.length && !L.insumos.length) t.push("No hace falta reponer nada por ahora.");
+    else t.push(`Costo estimado: ${pesos(L.total)} con los últimos precios que pagaste.`);
+    return t.join("\n");
+  }
+
+  window.anandaCompras = function () {
+    const L = listaCompras();
+    const fil = L.bobinas.map(x => `
+      <div class="p-2.5 rounded-xl bg-zinc-900 border ${x.falta > 0 ? "border-rose-800/70" : "border-zinc-800"} flex items-start gap-2">
+        <span class="w-4 h-4 rounded-full border border-white/30 shrink-0 mt-0.5" style="background:${esc(x.hex || "#52525b")}"></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-white font-semibold truncate">${esc(x.nombre)}</p>
+          <p class="text-[11px] ${x.falta > 0 ? "text-rose-300" : "text-amber-300"}">${esc(x.motivo)}</p>
+          <p class="text-[11px] text-zinc-500">Tenés ${Math.round(x.hay)}g${x.pide > 0 ? ` · los pedidos piden ${x.pide}g` : ""}</p>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-white font-bold">${x.cuantas} × ${x.tam}g</p>
+          <p class="text-[11px] text-zinc-400">${pesos(x.costo)}</p>
+        </div>
+      </div>`).join("");
+    const ins = L.insumos.map(x => `
+      <div class="p-2.5 rounded-xl bg-zinc-900 border ${x.falta > 0 ? "border-rose-800/70" : "border-zinc-800"} flex items-start gap-2">
+        <div class="min-w-0 flex-1">
+          <p class="text-white font-semibold truncate">${esc(x.nombre)}</p>
+          <p class="text-[11px] ${x.falta > 0 ? "text-rose-300" : "text-amber-300"}">${esc(x.motivo)}</p>
+          <p class="text-[11px] text-zinc-500">Tenés ${x.hay}${x.pide > 0 ? ` · los pedidos piden ${x.pide}` : ""}</p>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-white font-bold">${x.cuantos} u.</p>
+          <p class="text-[11px] text-zinc-400">${pesos(x.costo)}</p>
+        </div>
+      </div>`).join("");
+    const vacio = !L.bobinas.length && !L.insumos.length;
+    abrirModal("Lista de compras", `
+      <p class="text-zinc-400">Sale del stock bajo y de lo que te van a pedir los ${L.pedidos} pedido(s) que todavía no entregaste, según la receta de cada artículo.</p>
+      ${vacio ? `<p class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-200">No hace falta reponer nada por ahora.</p>` : `
+        ${L.bobinas.length ? `<div class="space-y-1.5"><p class="text-[11px] font-semibold text-zinc-300">Filamento</p>${fil}</div>` : ""}
+        ${L.insumos.length ? `<div class="space-y-1.5"><p class="text-[11px] font-semibold text-zinc-300">Insumos</p>${ins}</div>` : ""}
+        <div class="flex justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
+          <span class="text-zinc-400">Costo estimado</span>
+          <strong class="text-white">${pesos(L.total)}</strong>
+        </div>
+        <p class="text-[10px] text-zinc-500">Con los últimos precios que cargaste en cada bobina e insumo.</p>`}`,
+      vacio ? "" : `
+      <button type="button" onclick="anandaComprasWhatsApp()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Mandar por WhatsApp</button>
+      <button type="button" onclick="anandaComprasCSV()" class="px-3 py-2.5 rounded-xl bg-zinc-800 text-zinc-200 font-bold">CSV</button>`);
+  };
+
+  window.anandaComprasWhatsApp = function () {
+    window.open("https://wa.me/?text=" + encodeURIComponent(textoCompras()), "_blank");
+  };
+
+  window.anandaComprasCSV = function () {
+    const L = listaCompras();
+    const f = [["Tipo", "Qué", "Tenés", "Piden los pedidos", "Comprar", "Costo estimado", "Motivo"]];
+    L.bobinas.forEach(x => f.push(["Filamento", x.nombre, Math.round(x.hay) + " g", x.pide + " g", x.cuantas + " bobina(s) de " + x.tam + "g", Math.round(x.costo), x.motivo]));
+    L.insumos.forEach(x => f.push(["Insumo", x.nombre, x.hay, x.pide, x.cuantos + " u.", Math.round(x.costo), x.motivo]));
+    f.push([]); f.push(["", "", "", "", "Total", Math.round(L.total), ""]);
+    bajarCSV("lista_compras", f);
+  };
+
+  /* ---------- D) botones ---------- */
+
+  function botonCompras() {
+    if (el("anandaBtnCompras")) return;
+    const ref = el("anandaBtnConsumos") || el("anandaBtnFalla");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <button type="button" id="anandaBtnCompras" onclick="anandaCompras()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Lista de compras</button>`);
+  }
+
+  const stockComprasOriginal = window.renderStockTab;
+  if (typeof stockComprasOriginal === "function") {
+    window.renderStockTab = function () {
+      stockComprasOriginal.apply(this, arguments);
+      try { botonCompras(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -4081,5 +4574,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido };
 })();
