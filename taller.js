@@ -228,9 +228,15 @@
   window.anandaExportar = function (que) {
     const m = mesElegido();
     if (que === "ventas") {
-      const f = [["Fecha", "Pedido", "Cliente", "Artículo", "Cantidad", "Total", "Costo", "Margen", "Estado"]];
-      state.orders.forEach(o => f.push([o.soldDate || o.date, o.id, o.client, o.articleName, o.qty,
-        Math.round(n(o.total)), Math.round(costoDeVenta(o)), Math.round(n(o.total) - costoDeVenta(o)), o.status]));
+      const f = [["Fecha", "Pedido", "Cliente", "Artículo", "Cantidad", "Precio de lista", "Descuento", "Descuento %", "Cobrado", "Costo", "Margen", "Estado", "Vendedor", "Nota"]];
+      state.orders.forEach(o => {
+        const cob = n(o.total), lis = n(o.listTotal) || cob + n(o.discount);
+        const des = n(o.discount) || Math.max(0, lis - cob);
+        f.push([o.soldDate || o.date, o.id, o.client, o.articleName, o.qty,
+          Math.round(lis), Math.round(des), lis > 0 ? Math.round(des * 100 / lis) : 0,
+          Math.round(cob), Math.round(costoDeVenta(o)), Math.round(cob - costoDeVenta(o)), o.status,
+          o.vendedorId ? nombreVendedor(o.vendedorId) : "", o.nota || ""]);
+      });
       return bajarCSV(`ventas_${m}.csv`, f);
     }
     if (que === "gastos") {
@@ -470,6 +476,7 @@
       abrirEdicionOriginal.apply(this, arguments);
       const art = state.articles.find(a => a.id === artId);
       if (!art) return;
+      window.__editArtId = artId;
       if (!el("editArtCost")) {
         const ref = el("editArtStock");
         if (ref && ref.parentElement) {
@@ -490,6 +497,7 @@
           ? "Estimado desde las placas: revisalo."
           : (hoy > 0 ? `Con los precios de hoy daría ${pesos(hoy)}.` : "");
       }
+      campoMaterial();
     };
   }
 
@@ -503,6 +511,11 @@
       if (valor != null && valor >= 0) {
         const art = state.articles.find(a => a.id === id);
         if (art) { art.unitCost = Math.round(valor * 100) / 100; art.costEstimado = false; persistState(); }
+      }
+      const mat = el("editArtMaterial");
+      if (mat) {
+        const art = state.articles.find(a => a.id === id);
+        if (art) { art.material = mat.value.trim() || undefined; persistState(); }
       }
     };
   }
@@ -632,6 +645,8 @@
     window.renderStockTab = function () {
       stockOriginal.apply(this, arguments);
       try {
+        parametrosEnStock();
+        cajaParamsFormulario();
         if (!el("anandaBtnFalla")) {
           const grid = el("filamentsGrid");
           if (grid) grid.insertAdjacentHTML("beforebegin", `
@@ -656,8 +671,1628 @@
               <button type="button" id="anandaBtnPrecios" onclick="anandaRevisarPrecios()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Revisar precios</button>
             </div>`);
         }
+        botonQRTienda();
+        botonCatalogoCompleto();
+        botonesCompartir();
       } catch (e) {}
     };
+  }
+
+  /* ======================= ventas, descuentos y stock público ======================= */
+
+  const pct = v => Math.min(90, Math.max(0, n(v)));
+
+  function totalConDesc(art, qty, descPct) {
+    const lista = getUnitTierPrice(art, qty) * qty;
+    const desc = Math.round(lista * pct(descPct)) / 100;
+    return { lista, desc, cobrado: Math.round(lista - desc) };
+  }
+
+  // --- A) campo de descuento en el formulario de pedido ---
+  function campoDescuento() {
+    if (el("ordDesc")) return;
+    const ref = el("ordTotal");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("beforebegin", `
+      <div>
+        <label class="text-zinc-400 text-xs">Descuento %</label>
+        <input id="ordDesc" type="number" min="0" max="90" value="0" oninput="updateOrderPricePreview()"
+          class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+        <p id="ordDescAviso" class="text-[10px] text-zinc-500 mt-1"></p>
+      </div>`);
+  }
+
+  const previoOriginal = window.updateOrderPricePreview;
+  if (typeof previoOriginal === "function") {
+    window.updateOrderPricePreview = function () {
+      previoOriginal.apply(this, arguments);
+      try {
+        const art = state.articles.find(a => a.id === (el("ordArticle") || {}).value);
+        const avi = el("ordDescAviso");
+        if (!art) { if (avi) avi.textContent = ""; return; }
+        const qty = Math.max(1, parseInt((el("ordQty") || {}).value) || 1);
+        const d = totalConDesc(art, qty, (el("ordDesc") || {}).value);
+        if (el("ordTotal")) el("ordTotal").value = d.cobrado;
+        if (avi) avi.innerHTML = d.desc > 0
+          ? `Lista ${pesos(d.lista)} − ${pesos(d.desc)} de descuento`
+          : `Precio de lista ${pesos(d.lista)}`;
+      } catch (e) {}
+    };
+  }
+
+  // --- B) venta rápida con descuento ---
+  function abrirVentaRapida(artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    abrirModal(`Vender: ${esc(art.name)}`, `
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-zinc-400 text-xs">Cantidad</label>
+          <input id="vrQty" type="number" min="1" value="1" oninput="anandaVRPreview()"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+          <p class="text-[10px] text-zinc-500 mt-1">En stock: ${n(art.stock)} unid.</p>
+        </div>
+        <div>
+          <label class="text-zinc-400 text-xs">Descuento %</label>
+          <input id="vrDesc" type="number" min="0" max="90" value="0" oninput="anandaVRPreview()"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+        <div class="col-span-2">${selectVendedor("vrVendedor")}</div>
+        <div class="col-span-2">
+          <label class="text-zinc-400 text-xs">Cliente</label>
+          <input id="vrCliente" list="anandaClientesLista" placeholder="Venta Taller"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+          <datalist id="anandaClientesLista">
+            ${clientes().map(c => `<option value="${esc(c.nombre)}"></option>`).join("")}
+          </datalist>
+        </div>
+        <div class="col-span-2">
+          <label class="text-zinc-400 text-xs">Nota (opcional)</label>
+          <input id="vrNota" placeholder="Ej: entregado en mano, pagó por transferencia"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+      </div>
+      <div id="vrResumen" class="mt-3 text-xs text-zinc-300 bg-zinc-900/60 rounded-xl p-3"></div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaConfirmarVenta('${esc(artId)}')" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Registrar venta</button>`);
+    anandaVRPreview();
+  }
+
+  window.anandaVRPreview = function () {
+    const box = el("vrResumen");
+    const a = state.articles.find(x => x.id === (window.__vrArt || ""));
+    if (!box || !a) return;
+    const qty = Math.max(1, parseInt((el("vrQty") || {}).value) || 1);
+    const d = totalConDesc(a, qty, (el("vrDesc") || {}).value);
+    const costo = costoUnit(a) * qty;
+    const margen = d.cobrado - costo;
+    box.innerHTML = `
+      <div class="flex justify-between"><span>Precio de lista</span><strong>${pesos(d.lista)}</strong></div>
+      <div class="flex justify-between text-amber-300"><span>Descuento</span><strong>− ${pesos(d.desc)}</strong></div>
+      <div class="flex justify-between text-emerald-400 text-sm"><span>Cobrás</span><strong>${pesos(d.cobrado)}</strong></div>
+      <div class="flex justify-between text-zinc-400 mt-1 pt-1 border-t border-zinc-800"><span>Te cuesta producirlo</span><span>${pesos(costo)}</span></div>
+      <div class="flex justify-between ${margen >= 0 ? "text-emerald-300" : "text-rose-400"}"><span>Te queda</span><strong>${pesos(margen)}</strong></div>
+      ${qty > n(a.stock) ? `<p class="text-[11px] text-amber-400 mt-2">Ojo: tenés ${n(a.stock)} en stock. Queda en 0 y figura "sin stock momentáneamente".</p>` : ""}`;
+  };
+
+  window.anandaConfirmarVenta = function (artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    const qty = Math.max(1, parseInt((el("vrQty") || {}).value) || 1);
+    const d = totalConDesc(art, qty, (el("vrDesc") || {}).value);
+    const cliente = ((el("vrCliente") || {}).value || "").trim() || "Venta Taller";
+    const nota = ((el("vrNota") || {}).value || "").trim();
+    const hoy = localDateStr();
+    art.stock = Math.max(0, n(art.stock) - qty);
+    state.orders.unshift({
+      id: uid("PED"), date: hoy, soldDate: hoy, client: cliente,
+      articleId: art.id, articleName: art.name, qty,
+      total: d.cobrado, listTotal: d.lista, discount: d.desc, discountPct: pct((el("vrDesc") || {}).value),
+      unitCost: Math.round(costoUnit(art) * 100) / 100,
+      nota, status: "Vendido",
+      vendedorId: ((el("vrVendedor") || {}).value || "") || undefined
+    });
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    pintarVentas();
+    aviso(`Venta de ${qty}x ${art.name} por ${pesos(d.cobrado)}${d.desc > 0 ? " (con descuento)" : ""}.`, "💰");
+  };
+
+  window.quickSellArticle = function (artId) {
+    window.__vrArt = artId;
+    abrirVentaRapida(artId);
+  };
+
+  // el formulario largo también guarda lista y descuento
+  const pedidoConDesc = window.createOrder;
+  if (typeof pedidoConDesc === "function") {
+    window.createOrder = function () {
+      const art = state.articles.find(a => a.id === (el("ordArticle") || {}).value);
+      const qty = Math.max(1, parseInt((el("ordQty") || {}).value) || 1);
+      const dp = pct((el("ordDesc") || {}).value);
+      const antes = state.orders.length;
+      pedidoConDesc.apply(this, arguments);
+      if (state.orders.length > antes && art) {
+        const o = state.orders[0];
+        const d = totalConDesc(art, qty, dp);
+        o.listTotal = d.lista;
+        o.discountPct = dp;
+        o.discount = Math.max(0, d.lista - n(o.total));
+        const vend = (el("ordVendedor") || {}).value || "";
+        if (vend) o.vendedorId = vend;
+        const c = el("ordDesc"); if (c) c.value = 0;
+        persistState();
+        pintarVentas();
+      }
+    };
+  }
+
+  // --- C) pestaña Ventas ---
+  function crearPestanaVentas() {
+    if (el("tab-ventas")) return;
+    const refTab = el("tab-orders");
+    if (refTab) refTab.insertAdjacentHTML("afterend", `
+      <button onclick="setAdminTab('ventas')" id="tab-ventas"
+        class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+        <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Ventas &amp; Descuentos
+      </button>`);
+    const refPanel = el("panel-orders");
+    if (refPanel) refPanel.insertAdjacentHTML("afterend", `
+      <div id="panel-ventas" class="admin-panel hidden space-y-5"></div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  const tabOriginal = window.setAdminTab;
+  if (typeof tabOriginal === "function") {
+    window.setAdminTab = function (id) {
+      if (id === "ventas") crearPestanaVentas();
+      tabOriginal.apply(this, arguments);
+      window.__anandaTab = id;
+      try { marcarNav(); } catch (e) {}
+      if (id === "ventas") pintarVentas();
+    };
+  }
+
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
+  const nombreMes = m => { const p = String(m).split("-"); return `${MESES[(+p[1] || 1) - 1]} ${p[0]}`; };
+
+  let ventasMes = "";
+  let ventasCliente = "";
+  window.anandaVentasMes = v => { ventasMes = v; pintarVentas(); };
+  window.anandaVentasCliente = v => { ventasCliente = v; pintarVentas(); };
+
+  function listaVentas() {
+    return state.orders.filter(o => o.status !== "Cancelado");
+  }
+
+  function pintarVentas() {
+    const caja = el("panel-ventas");
+    if (!caja) return;
+    const todas = listaVentas();
+    const meses = [...new Set(todas.map(o => String(o.soldDate || o.date || "").slice(0, 7)).filter(Boolean))].sort().reverse();
+    if (!ventasMes || (meses.length && !meses.includes(ventasMes) && ventasMes !== "todos")) ventasMes = meses[0] || "todos";
+
+    let filas = todas.filter(o => ventasMes === "todos" || String(o.soldDate || o.date || "").startsWith(ventasMes));
+    const nombres = [...new Set(filas.map(o => o.client || "Cliente"))].sort((a, b) => a.localeCompare(b, "es"));
+    if (ventasCliente && !nombres.includes(ventasCliente)) ventasCliente = "";
+    if (ventasCliente) filas = filas.filter(o => (o.client || "Cliente") === ventasCliente);
+    filas = filas.slice().sort((a, b) => String(b.soldDate || b.date).localeCompare(String(a.soldDate || a.date)));
+
+    let tCobrado = 0, tDesc = 0, tCosto = 0, tUnid = 0;
+    const cuerpo = filas.map(o => {
+      const cobrado = n(o.total);
+      const lista = n(o.listTotal) || cobrado + n(o.discount);
+      const desc = n(o.discount) || Math.max(0, lista - cobrado);
+      const costo = n(o.unitCost) * n(o.qty);
+      const margen = cobrado - costo;
+      tCobrado += cobrado; tDesc += desc; tCosto += costo; tUnid += n(o.qty);
+      const dp = n(o.discountPct) || (lista > 0 ? Math.round(desc * 100 / lista) : 0);
+      return `
+        <tr class="border-b border-zinc-800/70">
+          <td class="py-2 pr-2 text-zinc-400 whitespace-nowrap">${esc(o.soldDate || o.date)}</td>
+          <td class="py-2 pr-2">
+            <span class="text-white font-semibold">${esc(o.articleName)}</span>
+            <span class="text-zinc-500"> ×${n(o.qty)}</span>
+            ${o.nota ? `<div class="text-[10px] text-zinc-500">${esc(o.nota)}</div>` : ""}
+          </td>
+          <td class="py-2 pr-2 text-zinc-200">${esc(o.client || "Cliente")}</td>
+          <td class="py-2 pr-2 text-zinc-400">${o.vendedorId ? esc(nombreVendedor(o.vendedorId)) : '<span class="text-zinc-600">&mdash;</span>'}</td>
+          <td class="py-2 pr-2 text-right text-zinc-400 whitespace-nowrap">${pesos(lista)}</td>
+          <td class="py-2 pr-2 text-right whitespace-nowrap">${desc > 0
+            ? `<span class="text-amber-300 font-semibold">− ${pesos(desc)}</span> <span class="text-[10px] text-amber-500/80">${dp}%</span>`
+            : `<span class="text-zinc-600">—</span>`}</td>
+          <td class="py-2 pr-2 text-right text-emerald-400 font-bold whitespace-nowrap">${pesos(cobrado)}</td>
+          <td class="py-2 pr-2 text-right ${margen >= 0 ? "text-emerald-300" : "text-rose-400"} whitespace-nowrap">${pesos(margen)}</td>
+          <td class="py-2 text-right">
+            <span class="px-2 py-0.5 rounded-lg text-[10px] ${o.status === "Vendido" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"}">${esc(o.status)}</span>
+          </td>
+        </tr>`;
+    }).join("");
+
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="receipt" class="w-4 h-4 text-emerald-400"></i> Qué se vendió, a quién y con cuánto descuento
+            </h2>
+            <p class="text-xs text-zinc-400 mt-1">Cada venta descuenta del stock publicado. Si un artículo llega a 0, en la tienda figura "Sin stock momentáneamente".</p>
+          </div>
+          <div class="flex flex-wrap items-end gap-2">
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Mes</label>
+              <select onchange="anandaVentasMes(this.value)" class="input-dark px-2.5 py-2 rounded-xl text-xs">
+                ${meses.map(m => `<option value="${m}" ${m === ventasMes ? "selected" : ""}>${nombreMes(m)}</option>`).join("")}
+                <option value="todos" ${ventasMes === "todos" ? "selected" : ""}>Todo el historial</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Cliente</label>
+              <select onchange="anandaVentasCliente(this.value)" class="input-dark px-2.5 py-2 rounded-xl text-xs">
+                <option value="">Todos</option>
+                ${nombres.map(c => `<option value="${esc(c)}" ${c === ventasCliente ? "selected" : ""}>${esc(c)}</option>`).join("")}
+              </select>
+            </div>
+            <button onclick="anandaExportar('ventas')" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-semibold">Bajar CSV</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          ${tarjeta("Cobrado", pesos(tCobrado), "text-emerald-400", `${filas.length} venta(s) · ${tUnid} unidad(es)`)}
+          ${tarjeta("Descuentos dados", pesos(tDesc), "text-amber-400", tCobrado + tDesc > 0 ? `${Math.round(tDesc * 100 / (tCobrado + tDesc))}% sobre lista` : "sin descuentos")}
+          ${tarjeta("Costo de producción", pesos(tCosto), "text-zinc-200", "material + luz + máquina")}
+          ${tarjeta("Te quedó", pesos(tCobrado - tCosto), tCobrado - tCosto >= 0 ? "text-emerald-400" : "text-rose-400", "antes de gastos fijos")}
+        </div>
+
+        ${filas.length === 0
+          ? `<p class="text-xs text-zinc-500 text-center py-8">Todavía no hay ventas en este filtro.</p>`
+          : `<div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="text-zinc-500 border-b border-zinc-800">
+                    <th class="text-left font-semibold pb-2 pr-2">Fecha</th>
+                    <th class="text-left font-semibold pb-2 pr-2">Artículo</th>
+                    <th class="text-left font-semibold pb-2 pr-2">Cliente</th>
+                    <th class="text-left font-semibold pb-2 pr-2">Vendedor</th>
+                    <th class="text-right font-semibold pb-2 pr-2">Lista</th>
+                    <th class="text-right font-semibold pb-2 pr-2">Descuento</th>
+                    <th class="text-right font-semibold pb-2 pr-2">Cobrado</th>
+                    <th class="text-right font-semibold pb-2 pr-2">Te queda</th>
+                    <th class="text-right font-semibold pb-2">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>${cuerpo}</tbody>
+              </table>
+            </div>`}
+      </div>
+      ${panelVendedoresHTML(filas)}`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  // --- D) stock a la vista del cliente en la tienda publicada ---
+  function etiquetaStock(art) {
+    const s = n(art.stock);
+    if (s <= 0) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-950/50 text-amber-300 border border-amber-700/50">Sin stock momentáneamente</span>`;
+    if (s <= 3) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-orange-950/50 text-orange-300 border border-orange-700/40">¡Últimas ${s} unidades!</span>`;
+    return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-700/40">${s} disponibles</span>`;
+  }
+
+  const tiendaOriginal = window.renderPublicStore;
+  if (typeof tiendaOriginal === "function") {
+    window.renderPublicStore = function () {
+      tiendaOriginal.apply(this, arguments);
+      try {
+        if (typeof publicSection !== "undefined" && publicSection !== "stock") return;
+        const grid = el("publicGrid");
+        if (!grid) return;
+        grid.querySelectorAll(":scope > div").forEach(card => {
+          if (card.dataset.anandaStock) return;
+          const ref = card.querySelector("[data-a]");
+          if (!ref) return;
+          const art = state.articles.find(a => a.id === ref.dataset.a);
+          if (!art || art.priceMode === "quote") return;
+          card.dataset.anandaStock = "1";
+          const fila = card.querySelector(".flex.items-center.justify-between");
+          if (fila) fila.insertAdjacentHTML("beforebegin",
+            `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
+          if (n(art.stock) <= 0) {
+            const boton = card.querySelector('[onclick^="addToCart"]');
+            if (boton && boton.parentElement) {
+              boton.parentElement.outerHTML = `
+                <button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)"
+                  class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i> Encargar por WhatsApp
+                </button>`;
+            }
+          }
+        });
+        try { safeIcons(); } catch (e) {}
+      } catch (e) { console.warn("taller tienda:", e); }
+    };
+  }
+
+  const carritoOriginal = window.addToCart;
+  if (typeof carritoOriginal === "function") {
+    window.addToCart = function (artId) {
+      const art = state.articles.find(a => a.id === artId);
+      if (art && art.priceMode !== "quote") {
+        const pedido = Math.max(1, parseInt((el(`pubQty-${artId}`) || {}).value || 1));
+        const hay = n(art.stock);
+        if (hay <= 0) { aviso("Ese artículo está sin stock momentáneamente. Encargalo por WhatsApp.", "⚠️"); return; }
+        if (pedido > hay) {
+          const campo = el(`pubQty-${artId}`);
+          if (campo) campo.value = hay;
+          aviso(`Solo quedan ${hay} unidad(es) de ${art.name}. Ajusté la cantidad.`, "ℹ️");
+        }
+      }
+      return carritoOriginal.apply(this, arguments);
+    };
+  }
+
+  /* ======================= vendedores y comisiones ======================= */
+
+  const VEND_N = 5;
+
+  function vendedores() {
+    if (!state.settings) state.settings = {};
+    let v = state.settings.vendedores;
+    if (!Array.isArray(v)) v = [];
+    for (let i = v.length; i < VEND_N; i++) v.push({ id: "V" + (i + 1), nombre: "Vendedor " + (i + 1), comisionPct: 0 });
+    v = v.slice(0, VEND_N).map((x, i) => ({
+      id: x.id || "V" + (i + 1),
+      nombre: String(x.nombre || "Vendedor " + (i + 1)),
+      comisionPct: Math.min(100, Math.max(0, n(x.comisionPct)))
+    }));
+    state.settings.vendedores = v;
+    return v;
+  }
+
+  function nombreVendedor(id) {
+    const v = vendedores().find(x => x.id === id);
+    return v ? v.nombre : "";
+  }
+
+  function selectVendedor(idCampo, elegido) {
+    return `
+      <label class="text-zinc-400 text-xs">Vendedor</label>
+      <select id="${idCampo}" class="input-dark w-full px-3 py-2 rounded-xl mt-1">
+        <option value="">Sin asignar</option>
+        ${vendedores().map(v => `<option value="${esc(v.id)}" ${v.id === elegido ? "selected" : ""}>${esc(v.nombre)}${v.comisionPct > 0 ? ` (${v.comisionPct}%)` : ""}</option>`).join("")}
+      </select>`;
+  }
+
+  function campoVendedorPedido() {
+    if (el("ordVendedor")) return;
+    const ref = el("ordStatus");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("afterend", `<div>${selectVendedor("ordVendedor")}</div>`);
+  }
+
+  // resumen de cada vendedor sobre un conjunto de ventas
+  function resumenVendedores(filas) {
+    return vendedores().map(v => {
+      const mias = filas.filter(o => o.vendedorId === v.id);
+      const monto = mias.reduce((a, o) => a + n(o.total), 0);
+      const unidades = mias.reduce((a, o) => a + n(o.qty), 0);
+      const costo = mias.reduce((a, o) => a + n(o.unitCost) * n(o.qty), 0);
+      return {
+        ...v, ventas: mias.length, unidades, monto, costo,
+        comision: Math.round(monto * v.comisionPct) / 100
+      };
+    });
+  }
+
+  window.anandaGuardarVendedores = function () {
+    const v = vendedores();
+    v.forEach((x, i) => {
+      const cn = el("vendNom" + i), cp = el("vendPct" + i);
+      if (cn && cn.value.trim()) x.nombre = cn.value.trim().slice(0, 40);
+      if (cp) x.comisionPct = Math.min(100, Math.max(0, n(cp.value)));
+    });
+    state.settings.vendedores = v;
+    persistState();
+    try { refreshAllUI(); } catch (e) {}
+    pintarVentas();
+    aviso("Vendedores y comisiones guardados.", "✅");
+  };
+
+  window.anandaAsignarVendedor = function (pedidoId, vid) {
+    const o = state.orders.find(x => x.id === pedidoId);
+    if (!o) return;
+    o.vendedorId = vid || undefined;
+    persistState();
+    pintarVentas();
+  };
+
+  function panelVendedoresHTML(filas) {
+    const r = resumenVendedores(filas);
+    const totalCom = r.reduce((a, x) => a + x.comision, 0);
+    const totalMonto = r.reduce((a, x) => a + x.monto, 0);
+    const sinAsignar = filas.filter(o => !o.vendedorId);
+    const montoSin = sinAsignar.reduce((a, o) => a + n(o.total), 0);
+    return `
+      <div class="card-dark rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="users" class="w-4 h-4 text-purple-400"></i> Vendido por vendedor
+            </h2>
+            <p class="text-xs text-zinc-400 mt-1">Cambiá los nombres y el porcentaje que le pagás a cada uno. La comisión se calcula sobre lo cobrado en el período filtrado.</p>
+          </div>
+          <button onclick="anandaGuardarVendedores()" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar vendedores</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-zinc-500 border-b border-zinc-800">
+                <th class="text-left font-semibold pb-2 pr-2">Nombre</th>
+                <th class="text-right font-semibold pb-2 pr-2">Ventas</th>
+                <th class="text-right font-semibold pb-2 pr-2">Unidades</th>
+                <th class="text-right font-semibold pb-2 pr-2">Vendió</th>
+                <th class="text-right font-semibold pb-2 pr-2">% que le pagás</th>
+                <th class="text-right font-semibold pb-2">A pagarle</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${r.map((v, i) => `
+                <tr class="border-b border-zinc-800/70">
+                  <td class="py-2 pr-2">
+                    <input id="vendNom${i}" value="${esc(v.nombre)}" maxlength="40"
+                      class="input-dark w-36 px-2 py-1.5 rounded-lg text-xs" />
+                  </td>
+                  <td class="py-2 pr-2 text-right text-zinc-300">${v.ventas}</td>
+                  <td class="py-2 pr-2 text-right text-zinc-300">${v.unidades}</td>
+                  <td class="py-2 pr-2 text-right text-emerald-400 font-bold whitespace-nowrap">${pesos(v.monto)}</td>
+                  <td class="py-2 pr-2 text-right">
+                    <input id="vendPct${i}" type="number" min="0" max="100" step="0.5" value="${v.comisionPct}"
+                      class="input-dark w-20 px-2 py-1.5 rounded-lg text-xs text-right" />
+                  </td>
+                  <td class="py-2 text-right ${v.comision > 0 ? "text-amber-300" : "text-zinc-600"} font-bold whitespace-nowrap">${pesos(v.comision)}</td>
+                </tr>`).join("")}
+            </tbody>
+            <tfoot>
+              <tr class="text-white">
+                <td class="pt-3 font-bold">Total</td>
+                <td></td><td></td>
+                <td class="pt-3 text-right font-extrabold text-emerald-400 whitespace-nowrap">${pesos(totalMonto)}</td>
+                <td></td>
+                <td class="pt-3 text-right font-extrabold text-amber-300 whitespace-nowrap">${pesos(totalCom)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        ${sinAsignar.length > 0 ? `
+          <div class="bg-zinc-900/60 rounded-xl p-3 space-y-2">
+            <p class="text-[11px] text-amber-300">${sinAsignar.length} venta(s) por ${pesos(montoSin)} sin vendedor asignado. Asignalas acá:</p>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto">
+              ${sinAsignar.slice(0, 40).map(o => `
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] text-zinc-300 flex-1 truncate">${esc(o.soldDate || o.date)} · ${esc(o.articleName)} · ${esc(o.client || "Cliente")} · ${pesos(n(o.total))}</span>
+                  <select data-o="${esc(o.id)}" onchange="anandaAsignarVendedor(this.dataset.o, this.value)"
+                    class="input-dark px-2 py-1 rounded-lg text-[11px]">
+                    <option value="">Asignar a…</option>
+                    ${vendedores().map(v => `<option value="${esc(v.id)}">${esc(v.nombre)}</option>`).join("")}
+                  </select>
+                </div>`).join("")}
+            </div>
+          </div>` : ""}
+      </div>`;
+  }
+
+  /* ======================= compartir artículos ======================= */
+
+  const IG_USER = "creacionesananda.uy";
+
+  function enlaceArticulo(art) {
+    try {
+      return location.origin + location.pathname + "?art=" + encodeURIComponent(String(art.code || art.id));
+    } catch (e) { return ""; }
+  }
+
+  function coloresDisponibles() {
+    try {
+      const vistos = new Set();
+      return (availableColors() || []).filter(f => {
+        const k = sinAc(f.color);
+        if (!k || vistos.has(k)) return false;
+        vistos.add(k);
+        return true;
+      });
+    } catch (e) { return []; }
+  }
+
+  function textoArticulo(art, conPrecio) {
+    const cols = coloresDisponibles().map(f => f.color);
+    const stock = n(art.stock);
+    const L = [];
+    L.push(`🖨️ *${art.name}* — Creaciones Ananda.uy`);
+    if (art.category) L.push(`Categoría: ${art.category}`);
+    if (art.dimensions) L.push(`Medidas: ${art.dimensions}`);
+    const mat = materialDe(art);
+    if (mat) L.push(`Material: ${mat}`);
+    L.push(conPrecio && art.priceMode !== "quote"
+      ? `Precio: $${Math.round(n(art.retailPrice))} UYU`
+      : `Precio: te paso presupuesto sin compromiso`);
+    L.push(stock > 0
+      ? `Disponible: ${stock} unidad(es) para entrega inmediata`
+      : `Sin stock momentáneamente — lo imprimo a pedido`);
+    if (cols.length) L.push(`Colores disponibles: ${cols.slice(0, 12).join(", ")}`);
+    if (art.notes) L.push(String(art.notes).slice(0, 300));
+    L.push("");
+    L.push(`Mirá la ficha y pedilo acá: ${enlaceArticulo(art)}`);
+    L.push(`Instagram: @${IG_USER}`);
+    return L.join("\n");
+  }
+
+  function textoPlano(t) { return String(t).replace(/\*/g, ""); }
+
+  window.anandaCompartir = function (artId) {
+    window.__compArt = artId;
+    window.__compPrecio = true;
+    dibujarCompartir();
+  };
+
+  window.anandaCompPrecio = function (v) {
+    window.__compPrecio = !!v;
+    dibujarCompartir();
+  };
+
+  function dibujarCompartir() {
+    const art = state.articles.find(a => a.id === window.__compArt);
+    if (!art) return;
+    const conPrecio = window.__compPrecio;
+    const txt = textoArticulo(art, conPrecio);
+    const cols = coloresDisponibles();
+    abrirModal(`Compartir: ${art.name}`, `
+      <div class="flex gap-2">
+        <button onclick="anandaCompPrecio(true)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">Con precio</button>
+        <button onclick="anandaCompPrecio(false)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "bg-zinc-800 text-zinc-300" : "ananda-gradient text-white"}">Pedir presupuesto</button>
+      </div>
+      <textarea id="compTexto" rows="11" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
+      <p class="text-[10px] text-zinc-500">Podés editar el texto antes de mandarlo. Lleva ${cols.length} color(es) en stock, el stock del artículo y el link directo a su ficha.</p>
+      <div>
+        <label class="text-zinc-400 text-xs">WhatsApp del cliente (opcional, con 598)</label>
+        <input id="compTel" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="anandaCompWhats()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">WhatsApp al cliente</button>
+        <button onclick="anandaCompSheet()" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Estado / Instagram / otros</button>
+        <button onclick="anandaCompCorreo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Correo</button>
+        <button onclick="anandaCompCopiar()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Copiar texto</button>
+        <button onclick="anandaCompImagen(false)" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Placa para Instagram</button>
+        <button onclick="anandaQRArticulo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">QR de este artículo</button>
+      </div>
+      <p class="text-[10px] text-zinc-500">Instagram no deja publicar desde una página web: la placa se baja (o se comparte con el botón de arriba) y la subís desde la app con el texto ya copiado.</p>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  }
+
+  const leerTexto = () => ((el("compTexto") || {}).value || "");
+
+  window.anandaCompWhats = function () {
+    const tel = String((el("compTel") || {}).value || "").replace(/[^0-9]/g, "");
+    const url = "https://wa.me/" + tel + "?text=" + encodeURIComponent(leerTexto());
+    window.open(url, "_blank", "noopener");
+  };
+
+  window.anandaCompCorreo = function () {
+    const art = state.articles.find(a => a.id === window.__compArt) || {};
+    const asunto = `${art.name || "Artículo"} — Creaciones Ananda.uy`;
+    window.open("mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoPlano(leerTexto())), "_blank");
+  };
+
+  window.anandaCompCopiar = async function () {
+    const t = leerTexto();
+    try {
+      await navigator.clipboard.writeText(t);
+      aviso("Texto copiado.", "📋");
+    } catch (e) {
+      const c = el("compTexto");
+      if (c) { c.focus(); c.select(); }
+      aviso("Copialo con Ctrl+C (o mantené apretado y 'Copiar').", "ℹ️");
+    }
+  };
+
+  window.anandaCompSheet = async function () {
+    const art = state.articles.find(a => a.id === window.__compArt) || {};
+    const t = leerTexto();
+    if (!navigator.share) {
+      await window.anandaCompCopiar();
+      aviso("Este navegador no abre el menú de compartir. Texto copiado: pegalo en tu estado o en Instagram.", "ℹ️");
+      return;
+    }
+    try {
+      await navigator.share({ title: art.name || "Creaciones Ananda.uy", text: t });
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      await window.anandaCompCopiar();
+    }
+  };
+
+  /* --- placa cuadrada 1080x1080 --- */
+
+  function cargarFoto(url) {
+    return new Promise(res => {
+      if (!url) return res(null);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => res(img);
+      img.onerror = () => res(null);
+      img.src = url;
+      setTimeout(() => res(null), 6000);
+    });
+  }
+
+  function recortar(ctx, texto, max, px) {
+    ctx.font = `700 ${px}px system-ui, -apple-system, Segoe UI, sans-serif`;
+    let t = String(texto);
+    while (t.length > 4 && ctx.measureText(t).width > max) t = t.slice(0, -1);
+    return t === String(texto) ? t : t.trim() + "…";
+  }
+
+  window.anandaCompImagen = async function (compartirla) {
+    const art = state.articles.find(a => a.id === window.__compArt);
+    if (!art) return;
+    const conPrecio = window.__compPrecio;
+    aviso("Armando la placa…", "🎨");
+    const S = 1080;
+    const c = document.createElement("canvas");
+    c.width = S; c.height = S;
+    const g = c.getContext("2d");
+
+    const fondo = g.createLinearGradient(0, 0, S, S);
+    fondo.addColorStop(0, "#1a0b2e");
+    fondo.addColorStop(1, "#09090b");
+    g.fillStyle = fondo;
+    g.fillRect(0, 0, S, S);
+
+    let foto = null;
+    try { foto = await cargarFoto(typeof safeUrl === "function" ? safeUrl(art.mediaUrl) : art.mediaUrl); } catch (e) {}
+    if (foto) {
+      const lado = Math.min(foto.width, foto.height);
+      g.save();
+      g.beginPath();
+      g.roundRect ? g.roundRect(60, 60, S - 120, 520, 36) : g.rect(60, 60, S - 120, 520);
+      g.clip();
+      g.drawImage(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado, 60, 60, S - 120, 520);
+      g.restore();
+    } else {
+      g.fillStyle = "rgba(168,85,247,0.12)";
+      g.roundRect ? (g.beginPath(), g.roundRect(60, 60, S - 120, 520, 36), g.fill()) : g.fillRect(60, 60, S - 120, 520);
+      g.fillStyle = "rgba(216,180,254,0.55)";
+      g.textAlign = "center";
+      g.font = "600 40px system-ui, sans-serif";
+      g.fillText("Creaciones Ananda.uy", S / 2, 330);
+      g.textAlign = "left";
+    }
+
+    let y = 660;
+    g.fillStyle = "#ffffff";
+    g.font = "800 62px system-ui, -apple-system, Segoe UI, sans-serif";
+    g.fillText(recortar(g, art.name, S - 120, 62), 60, y);
+
+    y += 54;
+    g.fillStyle = "#a1a1aa";
+    g.font = "500 32px system-ui, sans-serif";
+    const sub = [art.category, art.dimensions].filter(Boolean).join(" · ");
+    if (sub) g.fillText(recortar(g, sub, S - 120, 32), 60, y);
+
+    y += 76;
+    if (conPrecio && art.priceMode !== "quote") {
+      g.fillStyle = "#34d399";
+      g.font = "800 72px system-ui, sans-serif";
+      g.fillText("$" + Math.round(n(art.retailPrice)) + " UYU", 60, y);
+    } else {
+      g.fillStyle = "#fbbf24";
+      g.font = "800 52px system-ui, sans-serif";
+      g.fillText("Pedí tu presupuesto", 60, y);
+    }
+
+    y += 60;
+    const stock = n(art.stock);
+    g.fillStyle = stock > 0 ? "#86efac" : "#fcd34d";
+    g.font = "600 34px system-ui, sans-serif";
+    g.fillText(stock > 0 ? `${stock} disponible(s) ya` : "Sin stock momentáneamente · lo hago a pedido", 60, y);
+
+    const cols = coloresDisponibles().slice(0, 14);
+    if (cols.length) {
+      y += 62;
+      g.fillStyle = "#a1a1aa";
+      g.font = "600 28px system-ui, sans-serif";
+      g.fillText("Colores disponibles:", 60, y);
+      y += 44;
+      let x = 62;
+      cols.forEach(f => {
+        g.beginPath();
+        g.arc(x, y, 20, 0, Math.PI * 2);
+        g.fillStyle = f.hex || "#52525b";
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeStyle = "rgba(255,255,255,0.35)";
+        g.stroke();
+        x += 52;
+      });
+    }
+
+    g.fillStyle = "#d8b4fe";
+    g.font = "700 34px system-ui, sans-serif";
+    g.textAlign = "right";
+    g.fillText("@" + IG_USER, S - 60, S - 60);
+    g.textAlign = "left";
+
+    const nombre = `${String(art.code || art.name).replace(/[^A-Za-z0-9_-]/g, "_")}_instagram.png`;
+    const blob = await new Promise(r => c.toBlob(r, "image/png", 0.95));
+    if (!blob) return aviso("No pude armar la imagen en este navegador.", "⚠️");
+
+    if (compartirla && navigator.canShare) {
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      if (navigator.canShare({ files: [archivo] })) {
+        try {
+          await navigator.share({ files: [archivo], text: leerTexto() });
+          return;
+        } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    try { await navigator.clipboard.writeText(leerTexto()); } catch (e) {}
+    aviso(foto ? "Placa descargada y texto copiado." : "Placa descargada (sin la foto: Drive no permite incrustarla) y texto copiado.", "📸");
+  };
+
+  // botón Compartir en cada ficha del catálogo del taller
+  function botonesCompartir() {
+    const grid = el("adminCatalogGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaComp) return;
+      const vender = card.querySelector('[onclick^="quickSellArticle"]');
+      if (!vender || !vender.parentElement) return;
+      const id = vender.dataset.a;
+      card.dataset.anandaComp = "1";
+      vender.parentElement.insertAdjacentHTML("afterend", `
+        <button data-a="${esc(id)}" onclick="anandaCompartir(this.dataset.a)"
+          class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Compartir por WhatsApp, correo, estado o Instagram
+        </button>`);
+    });
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ======================= código QR (propio, sin librerías) ======================= */
+  // Modo byte, nivel de corrección M, versiones 1 a 6 (hasta 108 bytes).
+
+  const QR_TABLA = {
+    1: { ecc: 10, bloques: [[1, 16]] },
+    2: { ecc: 16, bloques: [[1, 28]] },
+    3: { ecc: 26, bloques: [[1, 44]] },
+    4: { ecc: 18, bloques: [[2, 32]] },
+    5: { ecc: 24, bloques: [[2, 43]] },
+    6: { ecc: 16, bloques: [[4, 27]] }
+  };
+
+  let QR_EXP = null, QR_LOG = null;
+  function qrGF() {
+    if (QR_EXP) return;
+    QR_EXP = new Uint8Array(512); QR_LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      QR_EXP[i] = x; QR_LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) QR_EXP[i] = QR_EXP[i - 255];
+  }
+  const qrMul = (a, b) => (a === 0 || b === 0) ? 0 : QR_EXP[QR_LOG[a] + QR_LOG[b]];
+
+  function qrGenPoly(grado) {
+    qrGF();
+    let p = [1];
+    for (let i = 0; i < grado; i++) {
+      const q = [1, QR_EXP[i]], r = new Array(p.length + 1).fill(0);
+      for (let a = 0; a < p.length; a++)
+        for (let b = 0; b < 2; b++) r[a + b] ^= qrMul(p[a], q[b]);
+      p = r;
+    }
+    return p;
+  }
+
+  function qrECC(datos, cant) {
+    const gen = qrGenPoly(cant);
+    const res = new Array(cant).fill(0);
+    for (let i = 0; i < datos.length; i++) {
+      const factor = datos[i] ^ res[0];
+      res.shift(); res.push(0);
+      if (factor !== 0) for (let j = 0; j < cant; j++) res[j] ^= qrMul(gen[j + 1], factor);
+    }
+    return res;
+  }
+
+  function qrBytes(texto) {
+    const b = [];
+    for (const car of String(texto)) {
+      const c = car.codePointAt(0);
+      if (c < 0x80) b.push(c);
+      else if (c < 0x800) b.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) b.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else b.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return b;
+  }
+
+  function qrVersion(largo) {
+    for (let v = 1; v <= 6; v++) {
+      const t = QR_TABLA[v];
+      const cap = t.bloques.reduce((a, [cb, cd]) => a + cb * cd, 0);
+      const cabecera = 2 + (v < 10 ? 1 : 2);
+      if (largo + cabecera <= cap) return v;
+    }
+    return 0;
+  }
+
+  function qrCodewords(texto, v) {
+    const bytes = qrBytes(texto);
+    const t = QR_TABLA[v];
+    const totalDatos = t.bloques.reduce((a, [cb, cd]) => a + cb * cd, 0);
+    const bits = [];
+    const push = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    push(0b0100, 4);
+    push(bytes.length, v < 10 ? 8 : 16);
+    bytes.forEach(x => push(x, 8));
+    const maxBits = totalDatos * 8;
+    for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const datos = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let x = 0;
+      for (let j = 0; j < 8; j++) x = (x << 1) | bits[i + j];
+      datos.push(x);
+    }
+    const relleno = [0xec, 0x11];
+    let k = 0;
+    while (datos.length < totalDatos) datos.push(relleno[k++ % 2]);
+
+    const bloquesDatos = [], bloquesEcc = [];
+    let p = 0;
+    t.bloques.forEach(([cb, cd]) => {
+      for (let i = 0; i < cb; i++) {
+        const d = datos.slice(p, p + cd); p += cd;
+        bloquesDatos.push(d);
+        bloquesEcc.push(qrECC(d, t.ecc));
+      }
+    });
+    const salida = [];
+    const maxD = Math.max(...bloquesDatos.map(b => b.length));
+    for (let i = 0; i < maxD; i++) bloquesDatos.forEach(b => { if (i < b.length) salida.push(b[i]); });
+    for (let i = 0; i < t.ecc; i++) bloquesEcc.forEach(b => salida.push(b[i]));
+    return salida;
+  }
+
+  const QR_MASCARAS = [
+    (i, j) => (i + j) % 2 === 0,
+    (i, j) => i % 2 === 0,
+    (i, j) => j % 3 === 0,
+    (i, j) => (i + j) % 3 === 0,
+    (i, j) => (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0,
+    (i, j) => ((i * j) % 2) + ((i * j) % 3) === 0,
+    (i, j) => (((i * j) % 2) + ((i * j) % 3)) % 2 === 0,
+    (i, j) => (((i + j) % 2) + ((i * j) % 3)) % 2 === 0
+  ];
+
+  function qrBase(v) {
+    const n = 17 + 4 * v;
+    const m = Array.from({ length: n }, () => new Array(n).fill(null));
+    const finder = (fy, fx) => {
+      for (let y = -1; y <= 7; y++) for (let x = -1; x <= 7; x++) {
+        const py = fy + y, px = fx + x;
+        if (py < 0 || px < 0 || py >= n || px >= n) continue;
+        const borde = (y === 0 || y === 6) && x >= 0 && x <= 6;
+        const lado = (x === 0 || x === 6) && y >= 0 && y <= 6;
+        const centro = y >= 2 && y <= 4 && x >= 2 && x <= 4;
+        m[py][px] = (borde || lado || centro) ? 1 : 0;
+      }
+    };
+    finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+    for (let i = 8; i < n - 8; i++) {
+      m[6][i] = i % 2 === 0 ? 1 : 0;
+      m[i][6] = i % 2 === 0 ? 1 : 0;
+    }
+    if (v > 1) {
+      const c = 4 * v + 10;
+      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+        const anillo = Math.max(Math.abs(y), Math.abs(x));
+        m[c + y][c + x] = (anillo === 1) ? 0 : 1;
+      }
+    }
+    m[n - 8][8] = 1; // módulo oscuro
+    for (let i = 0; i < 9; i++) {
+      if (m[8][i] === null) m[8][i] = 0;
+      if (m[i][8] === null) m[i][8] = 0;
+    }
+    for (let i = n - 8; i < n; i++) {
+      if (m[8][i] === null) m[8][i] = 0;
+      if (m[i][8] === null) m[i][8] = 0;
+    }
+    return m;
+  }
+
+  function qrFormato(mascara) {
+    let datos = mascara; // nivel M = 00
+    let v = datos << 10;
+    const g = 0b10100110111;
+    for (let i = 4; i >= 0; i--) if (v & (1 << (i + 10))) v ^= g << i;
+    return ((datos << 10) | v) ^ 0b101010000010010;
+  }
+
+  function qrPonerFormato(m, mascara) {
+    const n = m.length, f = qrFormato(mascara);
+    const bit = i => (f >> (14 - i)) & 1;
+    for (let i = 0; i <= 5; i++) m[8][i] = bit(i);
+    m[8][7] = bit(6); m[8][8] = bit(7); m[7][8] = bit(8);
+    for (let i = 9; i <= 14; i++) m[14 - i][8] = bit(i);
+    for (let i = 0; i <= 6; i++) m[n - 1 - i][8] = bit(i);
+    for (let i = 7; i <= 14; i++) m[8][n - 15 + i] = bit(i);
+  }
+
+  function qrPenaliza(m) {
+    const n = m.length;
+    let p = 0;
+    const corrida = linea => {
+      let total = 0, largo = 1;
+      for (let i = 1; i < n; i++) {
+        if (linea[i] === linea[i - 1]) largo++;
+        else { if (largo >= 5) total += 3 + (largo - 5); largo = 1; }
+      }
+      if (largo >= 5) total += 3 + (largo - 5);
+      return total;
+    };
+    for (let i = 0; i < n; i++) {
+      p += corrida(m[i]);
+      p += corrida(m.map(f => f[i]));
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1; j++)
+      if (m[i][j] === m[i][j + 1] && m[i][j] === m[i + 1][j] && m[i][j] === m[i + 1][j + 1]) p += 3;
+    const patron = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+    const buscar = linea => {
+      let c = 0;
+      for (let i = 0; i + 11 <= n; i++) {
+        let ok1 = true, ok2 = true;
+        for (let k = 0; k < 11; k++) {
+          if (linea[i + k] !== patron[k]) ok1 = false;
+          if (linea[i + k] !== patron[10 - k]) ok2 = false;
+        }
+        if (ok1) c++;
+        if (ok2) c++;
+      }
+      return c * 40;
+    };
+    for (let i = 0; i < n; i++) {
+      p += buscar(m[i]);
+      p += buscar(m.map(f => f[i]));
+    }
+    let oscuros = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][j]) oscuros++;
+    const porc = (oscuros * 100) / (n * n);
+    p += Math.floor(Math.abs(porc - 50) / 5) * 10;
+    return p;
+  }
+
+  function qrMatriz(texto) {
+    const bytes = qrBytes(texto);
+    const v = qrVersion(bytes.length);
+    if (!v) return null;
+    const cw = qrCodewords(texto, v);
+    const base = qrBase(v), n = base.length;
+    const bits = [];
+    cw.forEach(x => { for (let i = 7; i >= 0; i--) bits.push((x >> i) & 1); });
+
+    let mejor = null, mejorP = Infinity;
+    for (let mk = 0; mk < 8; mk++) {
+      const m = base.map(f => f.slice());
+      let b = 0, arriba = true;
+      for (let col = n - 1; col > 0; col -= 2) {
+        const c = col <= 6 ? col - 1 : col;
+        for (let paso = 0; paso < n; paso++) {
+          const fila = arriba ? n - 1 - paso : paso;
+          for (const cc of [c, c - 1]) {
+            if (m[fila][cc] !== null) continue;
+            let bit = b < bits.length ? bits[b++] : 0;
+            if (QR_MASCARAS[mk](fila, cc)) bit ^= 1;
+            m[fila][cc] = bit;
+          }
+        }
+        arriba = !arriba;
+      }
+      qrPonerFormato(m, mk);
+      const p = qrPenaliza(m);
+      if (p < mejorP) { mejorP = p; mejor = m; }
+    }
+    return mejor;
+  }
+
+  function qrSVG(texto, lado) {
+    const m = qrMatriz(texto);
+    if (!m) return null;
+    const n = m.length, borde = 4, total = n + borde * 2;
+    let d = "";
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++)
+      if (m[i][j]) d += `M${j + borde} ${i + borde}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges">`
+      + `<rect width="${total}" height="${total}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+  }
+
+  async function qrPNG(texto, px) {
+    const m = qrMatriz(texto);
+    if (!m) return null;
+    const n = m.length, borde = 4, total = n + borde * 2;
+    const esc = Math.max(4, Math.floor(px / total));
+    const c = document.createElement("canvas");
+    c.width = c.height = total * esc;
+    const g = c.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#000000";
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++)
+      if (m[i][j]) g.fillRect((j + borde) * esc, (i + borde) * esc, esc, esc);
+    return await new Promise(r => c.toBlob(r, "image/png"));
+  }
+
+  const urlTienda = () => {
+    try { return location.origin + location.pathname; } catch (e) { return ""; }
+  };
+
+  window.anandaQR = function (destino, titulo) {
+    const url = destino || urlTienda();
+    const svg = qrSVG(url, 260);
+    window.__qrUrl = url;
+    window.__qrTitulo = titulo || "Creaciones Ananda.uy";
+    abrirModal(titulo || "QR de la tienda", `
+      <div class="flex flex-col items-center gap-3">
+        ${svg ? `<div class="bg-white p-2 rounded-xl">${svg}</div>`
+              : `<p class="text-rose-400">El link es demasiado largo para este QR.</p>`}
+        <p class="text-[11px] text-zinc-400 text-center break-all">${esc(url)}</p>
+        <p class="text-[11px] text-zinc-500 text-center">Quien lo escanee entra directo al catálogo público, con los precios, el stock y los colores disponibles.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="anandaQRBajar('png')" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Bajar PNG</button>
+        <button onclick="anandaQRBajar('svg')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Bajar SVG (para imprimir)</button>
+        <button onclick="anandaQRCompartir()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Compartir QR</button>
+        <button onclick="anandaQRLink()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Copiar link</button>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  const qrNombre = ext => "QR_" + String(window.__qrTitulo || "ananda").replace(/[^A-Za-z0-9_-]/g, "_") + "." + ext;
+
+  function bajarBlob(blob, nombre) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  window.anandaQRBajar = async function (tipo) {
+    if (tipo === "svg") {
+      const svg = qrSVG(window.__qrUrl, 1024);
+      if (!svg) return aviso("No pude armar el QR.", "⚠️");
+      bajarBlob(new Blob([svg], { type: "image/svg+xml" }), qrNombre("svg"));
+      return aviso("QR en SVG descargado: se imprime nítido a cualquier tamaño.", "📥");
+    }
+    const blob = await qrPNG(window.__qrUrl, 1024);
+    if (!blob) return aviso("No pude armar el QR.", "⚠️");
+    bajarBlob(blob, qrNombre("png"));
+    aviso("QR en PNG descargado.", "📥");
+  };
+
+  window.anandaQRLink = async function () {
+    try {
+      await navigator.clipboard.writeText(window.__qrUrl);
+      aviso("Link copiado.", "📋");
+    } catch (e) { aviso("Copialo del texto que está arriba del QR.", "ℹ️"); }
+  };
+
+  window.anandaQRCompartir = async function () {
+    const blob = await qrPNG(window.__qrUrl, 1024);
+    const texto = `Mirá el catálogo de Creaciones Ananda.uy: ${window.__qrUrl}`;
+    if (blob && navigator.canShare) {
+      const archivo = new File([blob], qrNombre("png"), { type: "image/png" });
+      if (navigator.canShare({ files: [archivo] })) {
+        try { return await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) { if (e && e.name === "AbortError") return; }
+      }
+    }
+    if (navigator.share) {
+      try { return await navigator.share({ text: texto, url: window.__qrUrl }); }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    if (blob) bajarBlob(blob, qrNombre("png"));
+    aviso("Te bajé el QR para que lo compartas.", "📥");
+  };
+
+  window.anandaQRArticulo = function () {
+    const art = state.articles.find(a => a.id === window.__compArt);
+    if (!art) return;
+    anandaQR(enlaceArticulo(art), "QR de " + art.name);
+  };
+
+  function botonQRTienda() {
+    const caja = el("anandaBtnPrecios");
+    if (!caja || !caja.parentElement || el("anandaBtnQR")) return;
+    caja.insertAdjacentHTML("afterend", `
+      <button type="button" id="anandaBtnQR" onclick="anandaQR()"
+        class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center gap-1.5">
+        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR de la tienda
+      </button>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ======================= parámetros de impresión en el stock ======================= */
+
+  const BD = () => window.ANANDA_DB || { lineas: [] };
+  const limpio = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+
+  function lineaDeBobina(f) {
+    const ls = BD().lineas || [];
+    if (!ls.length) return null;
+    const m = limpio(f.brand), t = limpio(f.type), v = limpio(f.variant);
+    return ls.find(L => limpio(L.m) === m && limpio(L.mat) === t && limpio(L.l) === v)
+        || ls.find(L => limpio(L.m) === m && limpio(L.mat) === t)
+        || ls.find(L => limpio(L.mat) === t)
+        || null;
+  }
+
+  // lo guardado en la bobina manda; la base completa lo que falte
+  function paramsBobina(f) {
+    const L = lineaDeBobina(f);
+    const p = (L && L.p) || {};
+    const rango = (a, u) => Array.isArray(a) ? (a[1] && a[1] !== a[0] ? `${a[0]}–${a[1]} ${u}` : `${a[0]} ${u}`) : "";
+    return {
+      boquilla: f.nozzleTemp || rango(p.n, "°C"),
+      cama: f.bedTemp || rango(p.c, "°C"),
+      velocidad: f.speed || (p.vel && p.vel[1] ? `${Math.round((p.vel[0] + p.vel[1]) / 2)} mm/s` : ""),
+      flujo: f.flow || "",
+      retraccion: f.retraction || "",
+      volumetrico: f.volumetric || (p.v ? p.v + " mm³/s" : ""),
+      ventilador: p.vent != null ? p.vent + " %" : "",
+      secado: (p.sec && p.sec[0]) ? `${p.sec[0]} °C / ${p.sec[1]} h` : "",
+      densidad: p.d ? p.d + " g/cm³" : "",
+      camara: p.cam ? p.cam + " °C" : "",
+      rangoBoquilla: rango(p.n, "°C"),
+      rangoCama: rango(p.c, "°C"),
+      deBase: !!L
+    };
+  }
+
+  function chip(etiqueta, valor, color) {
+    if (!valor) return "";
+    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900/80 border border-zinc-700/60 text-[11px] whitespace-nowrap">
+      <span class="text-zinc-500">${etiqueta}</span><strong class="${color || "text-zinc-100"}">${esc(valor)}</strong></span>`;
+  }
+
+  function chipsParametros(f, todos) {
+    const p = paramsBobina(f);
+    let h = chip("Boquilla", p.boquilla, "text-orange-300")
+          + chip("Cama", p.cama, "text-sky-300")
+          + chip("Velocidad", p.velocidad, "text-emerald-300");
+    if (todos) {
+      h += chip("Flujo", p.flujo) + chip("Retracción", p.retraccion) + chip("Volumétrico", p.volumetrico)
+         + chip("Ventilador", p.ventilador) + chip("Secado", p.secado, "text-amber-300")
+         + chip("Densidad", p.densidad) + chip("Cámara", p.camara);
+    }
+    return h;
+  }
+
+  window.anandaVerParametros = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const p = paramsBobina(f);
+    const fila = (k, v, nota) => v
+      ? `<div class="flex items-start justify-between gap-3 py-2 border-b border-zinc-800/70">
+           <span class="text-zinc-400 text-xs">${k}</span>
+           <div class="text-right"><strong class="text-white text-xs">${esc(v)}</strong>
+           ${nota ? `<div class="text-[10px] text-zinc-500">${esc(nota)}</div>` : ""}</div>
+         </div>` : "";
+    abrirModal(`Parámetros: ${f.brand} ${f.type} ${f.variant}`, `
+      <div class="flex items-center gap-2 pb-2">
+        <span class="w-6 h-6 rounded-full border border-white/30" style="background:${esc(f.hex || "#52525b")}"></span>
+        <div><p class="text-white text-xs font-bold">${esc(f.color)}</p>
+        <p class="text-[10px] text-zinc-500">${esc(f.code)} · quedan ${n(f.remainingGrams)} g</p></div>
+      </div>
+      ${fila("Temperatura de boquilla", p.boquilla, p.rangoBoquilla && p.rangoBoquilla !== p.boquilla ? "Rango del fabricante: " + p.rangoBoquilla : "")}
+      ${fila("Temperatura de cama", p.cama, p.rangoCama && p.rangoCama !== p.cama ? "Rango del fabricante: " + p.rangoCama : "")}
+      ${fila("Velocidad", p.velocidad)}
+      ${fila("Caudal volumétrico máximo", p.volumetrico)}
+      ${fila("Flujo", p.flujo)}
+      ${fila("Retracción", p.retraccion)}
+      ${fila("Ventilador", p.ventilador)}
+      ${fila("Secado antes de imprimir", p.secado)}
+      ${fila("Temperatura de cámara", p.camara)}
+      ${fila("Densidad", p.densidad)}
+      <p class="text-[10px] text-zinc-500 pt-2">${p.deBase
+        ? "Valores del catálogo del fabricante. Son un punto de partida: ajustalos a tu impresora."
+        : "Esta marca y línea no están en la base, así que muestro solo lo que cargaste a mano."}</p>`,
+      `<button onclick="anandaCopiarParametros('${esc(id)}')" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">Copiar</button>
+       <button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
+  };
+
+  window.anandaCopiarParametros = async function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const p = paramsBobina(f);
+    const L = [`${f.brand} ${f.type} ${f.variant} — ${f.color}`];
+    const add = (k, v) => { if (v) L.push(`${k}: ${v}`); };
+    add("Boquilla", p.boquilla); add("Cama", p.cama); add("Velocidad", p.velocidad);
+    add("Volumétrico", p.volumetrico); add("Flujo", p.flujo); add("Retracción", p.retraccion);
+    add("Ventilador", p.ventilador); add("Secado", p.secado); add("Cámara", p.camara); add("Densidad", p.densidad);
+    try { await navigator.clipboard.writeText(L.join("\n")); aviso("Parámetros copiados.", "📋"); }
+    catch (e) { aviso("No pude copiar en este navegador.", "⚠️"); }
+  };
+
+  // chips en cada ficha del stock
+  function parametrosEnStock() {
+    const grid = el("filamentsGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaParam) return;
+      const ref = card.querySelector("[data-id]");
+      if (!ref) return;
+      const f = state.filaments.find(x => x.id === ref.dataset.id);
+      if (!f) return;
+      card.dataset.anandaParam = "1";
+      const chips = chipsParametros(f, false);
+      if (!chips) return;
+      card.insertAdjacentHTML("beforeend", `
+        <div class="pt-2 border-t border-zinc-800/70 space-y-2">
+          <div class="flex flex-wrap gap-1.5">${chips}</div>
+          <button data-id="${esc(f.id)}" onclick="anandaVerParametros(this.dataset.id)"
+            class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1.5">
+            <i data-lucide="thermometer" class="w-3.5 h-3.5"></i> Ver todos los parámetros
+          </button>
+        </div>`);
+    });
+    try { safeIcons(); } catch (e) {}
+  }
+
+  // panel en vivo mientras se carga una bobina nueva
+  function cajaParamsFormulario() {
+    if (el("anandaParamsNueva")) return;
+    const ref = el("filRetraction") || el("filSpeed") || el("filGrams");
+    if (!ref) return;
+    let caja = ref.closest(".grid") || ref.parentElement;
+    if (!caja || !caja.parentElement) return;
+    caja.insertAdjacentHTML("afterend", `
+      <div id="anandaParamsNueva" class="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 space-y-2">
+        <p class="text-[11px] text-zinc-400 font-semibold flex items-center gap-1.5">
+          <i data-lucide="thermometer" class="w-3.5 h-3.5 text-orange-400"></i> Parámetros de impresión de esta bobina
+        </p>
+        <div id="anandaParamsChips" class="flex flex-wrap gap-1.5"></div>
+        <p id="anandaParamsNota" class="text-[10px] text-zinc-500"></p>
+      </div>`);
+    ["filBrand", "filType", "filVariant", "filNozzleTemp", "filBedTemp", "filSpeed",
+     "filFlow", "filRetraction", "filVolumetric"].forEach(k => {
+      const e = el(k);
+      if (e) { e.addEventListener("change", pintarParamsFormulario); e.addEventListener("input", pintarParamsFormulario); }
+    });
+    pintarParamsFormulario();
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function pintarParamsFormulario() {
+    const caja = el("anandaParamsChips"), nota = el("anandaParamsNota");
+    if (!caja) return;
+    const v = k => ((el(k) || {}).value || "").trim();
+    const falso = {
+      brand: v("filBrand"), type: v("filType"), variant: v("filVariant"),
+      nozzleTemp: v("filNozzleTemp"), bedTemp: v("filBedTemp"), speed: v("filSpeed"),
+      flow: v("filFlow"), retraction: v("filRetraction"), volumetric: v("filVolumetric")
+    };
+    const p = paramsBobina(falso);
+    const h = chipsParametros(falso, true);
+    caja.innerHTML = h || `<span class="text-[11px] text-zinc-500">Elegí marca, material y línea y los completo solo.</span>`;
+    if (nota) nota.textContent = p.deBase
+      ? "Salen del catálogo del fabricante. Podés pisarlos a mano antes de guardar."
+      : (falso.type ? "Esa combinación no está en la base: cargalos a mano si los sabés." : "");
+  }
+
+  /* ======================= vista grande y navegación de app ======================= */
+
+  const PESTANAS = [
+    { id: "calc",     icono: "calculator",   corto: "Calcular" },
+    { id: "catalog",  icono: "package",      corto: "Catálogo" },
+    { id: "stock",    icono: "layers",       corto: "Stock" },
+    { id: "ventas",   icono: "receipt",      corto: "Ventas" },
+    { id: "orders",   icono: "clipboard-list", corto: "Pedidos" },
+    { id: "balance",  icono: "trending-up",  corto: "Balance" },
+    { id: "workshop", icono: "wrench",       corto: "Taller" }
+  ];
+  const ABAJO = ["calc", "catalog", "stock", "ventas"];
+
+  function estiloGrande() {
+    if (el("anandaEstiloGrande")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloGrande";
+    s.textContent = `
+      /* Tailwind mide en rem, así que subir la raíz agranda todo de forma pareja */
+      html { font-size: 17.5px; }
+      @media (min-width: 1280px) { html { font-size: 18.5px; } }
+      @media (max-width: 640px)  { html { font-size: 19px; } }
+
+      /* zonas de toque cómodas */
+      @media (max-width: 768px) {
+        button, .admin-tab, select, a[role="button"] { min-height: 2.6rem; }
+        input, select, textarea { min-height: 2.6rem; font-size: 1rem !important; }
+        input[type="checkbox"], input[type="radio"] { min-height: 0; width: 1.15rem; height: 1.15rem; }
+        .text-\\[10px\\] { font-size: 0.72rem !important; }
+        .text-\\[11px\\] { font-size: 0.78rem !important; }
+      }
+
+      /* que no quede angosto en pantalla grande */
+      @media (min-width: 1024px) { .max-w-md, .max-w-lg, .max-w-xl { max-width: 72rem !important; } }
+
+      /* barra de abajo */
+      #anandaNavAbajo { display: none; }
+      @media (max-width: 768px) {
+        #anandaNavAbajo {
+          display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+          grid-template-columns: repeat(5, 1fr);
+          background: rgba(9,9,11,0.97); backdrop-filter: blur(12px);
+          border-top: 1px solid rgb(39,39,42);
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        #anandaNavAbajo button {
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 0.15rem; padding: 0.55rem 0.2rem; color: rgb(161,161,170);
+          font-size: 0.68rem; font-weight: 600; line-height: 1.1; min-height: 3.5rem;
+        }
+        #anandaNavAbajo button.activo { color: rgb(216,180,254); }
+        #anandaNavAbajo button.activo i, #anandaNavAbajo button.activo svg { color: rgb(192,132,252); }
+        body.ananda-con-nav main { padding-bottom: 5.5rem !important; }
+        body.ananda-con-nav { padding-bottom: 0.5rem; }
+        body.ananda-tienda #anandaNavAbajo { display: none !important; }
+        body.ananda-tienda main { padding-bottom: 1.5rem !important; }
+        body.ananda-con-nav #anandaTabsArriba { display: none !important; }
+      }
+      @media (display-mode: standalone) {
+        body { padding-top: env(safe-area-inset-top, 0px); }
+      }
+      #anandaMasHoja { z-index: 60; }
+      body.ananda-modal #anandaNavAbajo { display: none !important; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  function barraAbajo() {
+    if (el("anandaNavAbajo")) return;
+    const tira = document.querySelector("#tab-calc") && document.querySelector("#tab-calc").parentElement;
+    if (tira && !tira.id) tira.id = "anandaTabsArriba";
+    const botones = ABAJO.map(id => {
+      const p = PESTANAS.find(x => x.id === id);
+      return `<button data-t="${p.id}" onclick="anandaIrA(this.dataset.t)">
+        <i data-lucide="${p.icono}" class="w-5 h-5"></i><span>${p.corto}</span></button>`;
+    }).join("");
+    document.body.insertAdjacentHTML("beforeend", `
+      <nav id="anandaNavAbajo">
+        ${botones}
+        <button data-t="__mas" onclick="anandaMas()"><i data-lucide="more-horizontal" class="w-5 h-5"></i><span>Más</span></button>
+      </nav>`);
+    document.body.classList.add("ananda-con-nav");
+    vigilarModales();
+    marcarNav();
+    try { safeIcons(); } catch (e) {}
+  }
+
+  // si hay un modal abierto, la barra se esconde para no tapar sus botones
+  function hayModal() {
+    return [...document.querySelectorAll('.fixed.inset-0')].some(m => {
+      if (m.id === "anandaNavAbajo" || m.id === "anandaMasHoja") return false;
+      if (m.classList.contains("hidden")) return false;
+      const e = getComputedStyle(m);
+      return e.display !== "none" && e.visibility !== "hidden" && m.getBoundingClientRect().height > 0;
+    });
+  }
+
+  function tiendaVisible() {
+    const v = el("publicStoreView");
+    return !!v && !v.classList.contains("hidden") && getComputedStyle(v).display !== "none";
+  }
+
+  function revisarModales() {
+    document.body.classList.toggle("ananda-modal", hayModal());
+    document.body.classList.toggle("ananda-tienda", tiendaVisible());
+  }
+  window.anandaRevisarModales = revisarModales;
+
+  function vigilarModales() {
+    revisarModales();
+    try {
+      new MutationObserver(revisarModales).observe(document.body, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"]
+      });
+    } catch (e) {}
+  }
+
+  function marcarNav() {
+    const nav = el("anandaNavAbajo");
+    if (!nav) return;
+    const act = (window.__anandaTab || "calc");
+    nav.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.t === act));
+  }
+
+  window.anandaIrA = function (id) {
+    cerrarMas();
+    window.__anandaTab = id;
+    try { setAdminTab(id); } catch (e) {}
+    marcarNav();
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  };
+
+  function cerrarMas() {
+    const h = el("anandaMasHoja");
+    if (h) h.remove();
+  }
+  window.anandaCerrarMas = cerrarMas;
+
+  window.anandaMas = function () {
+    if (el("anandaMasHoja")) return cerrarMas();
+    const resto = PESTANAS.filter(p => !ABAJO.includes(p.id));
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaMasHoja" class="fixed inset-0 bg-black/70 flex items-end" onclick="if(event.target===this)anandaCerrarMas()">
+        <div class="w-full rounded-t-3xl bg-zinc-950 border-t border-zinc-800 p-4 space-y-2" style="padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px))">
+          <div class="w-10 h-1 rounded-full bg-zinc-700 mx-auto mb-2"></div>
+          ${resto.map(p => `
+            <button data-t="${p.id}" onclick="anandaIrA(this.dataset.t)"
+              class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100 text-sm font-semibold">
+              <i data-lucide="${p.icono}" class="w-5 h-5 text-purple-400"></i> ${p.corto}
+            </button>`).join("")}
+          <button onclick="anandaQR()" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100 text-sm font-semibold">
+            <i data-lucide="qr-code" class="w-5 h-5 text-purple-400"></i> QR de la tienda
+          </button>
+          <button onclick="anandaCompartirCatalogo()" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100 text-sm font-semibold">
+            <i data-lucide="share-2" class="w-5 h-5 text-purple-400"></i> Compartir el catálogo
+          </button>
+          <button onclick="anandaCerrarMas()" class="w-full py-3 rounded-2xl bg-zinc-800 text-zinc-400 text-sm font-bold">Cerrar</button>
+        </div>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+  };
+
+  /* ======================= compartir el catálogo completo ======================= */
+
+  function materialDe(art) {
+    if (art.material) return String(art.material);
+    const f = art.costFilamentId && state.filaments.find(x => x.id === art.costFilamentId);
+    if (f) return [f.type, f.variant].filter(Boolean).join(" ").trim();
+    const tipos = [...new Set(state.filaments.map(x => x.type).filter(Boolean))];
+    return tipos.length ? tipos.join(" / ") : "";
+  }
+
+  function campoMaterial() {
+    if (el("editArtMaterial")) return;
+    const ref = el("editArtDimensions") || el("editArtCost");
+    if (!ref || !ref.parentElement) return;
+    const art = state.articles.find(a => a.id === window.__editArtId) || {};
+    ref.parentElement.insertAdjacentHTML("afterend", `
+      <div>
+        <label class="text-zinc-400 text-xs">Material (sale en lo que compartís)</label>
+        <input id="editArtMaterial" value="${esc(art.material || materialDe(art))}" placeholder="Ej: PLA+ mate"
+          class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      </div>`);
+  }
+
+  function publicados() {
+    return state.articles.filter(a => a.inStockCatalog || a.inGallery);
+  }
+
+  function lineaCatalogo(art, conPrecio) {
+    const mat = materialDe(art);
+    const st = n(art.stock);
+    const trozos = [];
+    if (art.dimensions) trozos.push(art.dimensions);
+    if (mat) trozos.push(mat);
+    trozos.push(conPrecio && art.priceMode !== "quote"
+      ? `$${Math.round(n(art.retailPrice))}`
+      : "a presupuesto");
+    trozos.push(st > 0 ? `${st} en stock` : "a pedido");
+    return `• *${art.name}* — ${trozos.join(" · ")}`;
+  }
+
+  function textoCatalogo(conPrecio) {
+    const arts = publicados();
+    const cols = coloresDisponibles().map(f => f.color);
+    const mats = [...new Set(state.filaments.map(f => [f.type, f.variant].filter(Boolean).join(" ")).filter(Boolean))];
+    const porCat = {};
+    arts.forEach(a => { const c = a.category || "Varios"; (porCat[c] = porCat[c] || []).push(a); });
+    const L = ["🖨️ *Catálogo de Creaciones Ananda.uy* — impresión 3D en Montevideo", ""];
+    Object.keys(porCat).sort((a, b) => a.localeCompare(b, "es")).forEach(c => {
+      L.push(`*${c}*`);
+      porCat[c].forEach(a => L.push(lineaCatalogo(a, conPrecio)));
+      L.push("");
+    });
+    if (mats.length) L.push(`Materiales: ${mats.slice(0, 10).join(", ")}`);
+    if (cols.length) L.push(`Colores disponibles: ${cols.slice(0, 14).join(", ")}`);
+    L.push("Hacemos piezas a medida y por encargo.");
+    L.push("");
+    L.push(`Catálogo completo con fotos: ${urlTienda()}`);
+    L.push(`Instagram: @${IG_USER}`);
+    return L.join("\n");
+  }
+
+  window.anandaCompartirCatalogo = function () {
+    window.__catPrecio = true;
+    dibujarCatalogo();
+  };
+
+  window.anandaCatPrecio = function (v) {
+    window.__catPrecio = !!v;
+    dibujarCatalogo();
+  };
+
+  function dibujarCatalogo() {
+    const conPrecio = window.__catPrecio;
+    const arts = publicados();
+    if (!arts.length) return aviso("Todavía no hay artículos publicados en el catálogo.", "ℹ️");
+    const txt = textoCatalogo(conPrecio);
+    abrirModal("Compartir el catálogo", `
+      <div class="flex gap-2">
+        <button onclick="anandaCatPrecio(true)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">Con precios</button>
+        <button onclick="anandaCatPrecio(false)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "bg-zinc-800 text-zinc-300" : "ananda-gradient text-white"}">Sin precios</button>
+      </div>
+      <textarea id="catTexto" rows="13" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
+      <p class="text-[10px] text-zinc-500">${arts.length} artículo(s), agrupados por categoría, con medidas, material, precio y stock. Editalo antes de mandarlo si querés.</p>
+      <div>
+        <label class="text-zinc-400 text-xs">WhatsApp del cliente (opcional, con 598)</label>
+        <input id="catTel" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="anandaCatWhats()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">WhatsApp</button>
+        <button onclick="anandaCatSheet()" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Estado / redes</button>
+        <button onclick="anandaCatCorreo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Correo</button>
+        <button onclick="anandaCatCopiar()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Copiar</button>
+        <button onclick="anandaQR()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold col-span-2">QR del catálogo</button>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  }
+
+  const leerCat = () => ((el("catTexto") || {}).value || "");
+
+  window.anandaCatWhats = function () {
+    const tel = String((el("catTel") || {}).value || "").replace(/[^0-9]/g, "");
+    window.open("https://wa.me/" + tel + "?text=" + encodeURIComponent(leerCat()), "_blank", "noopener");
+  };
+
+  window.anandaCatCorreo = function () {
+    window.open("mailto:?subject=" + encodeURIComponent("Catálogo de Creaciones Ananda.uy")
+      + "&body=" + encodeURIComponent(textoPlano(leerCat())), "_blank");
+  };
+
+  window.anandaCatCopiar = async function () {
+    try { await navigator.clipboard.writeText(leerCat()); aviso("Catálogo copiado.", "📋"); }
+    catch (e) {
+      const c = el("catTexto");
+      if (c) { c.focus(); c.select(); }
+      aviso("Copialo con Ctrl+C.", "ℹ️");
+    }
+  };
+
+  window.anandaCatSheet = async function () {
+    const t = leerCat();
+    if (!navigator.share) { await window.anandaCatCopiar(); return; }
+    try { await navigator.share({ title: "Catálogo de Creaciones Ananda.uy", text: t, url: urlTienda() }); }
+    catch (e) { if (!e || e.name !== "AbortError") await window.anandaCatCopiar(); }
+  };
+
+  function botonCatalogoCompleto() {
+    const ref = el("anandaBtnQR");
+    if (!ref || !ref.parentElement || el("anandaBtnCat")) return;
+    ref.insertAdjacentHTML("afterend", `
+      <button type="button" id="anandaBtnCat" onclick="anandaCompartirCatalogo()"
+        class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5">
+        <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Compartir catálogo
+      </button>`);
+    try { safeIcons(); } catch (e) {}
   }
 
   /* ======================= arranque ======================= */
@@ -668,6 +2303,12 @@
       const tocados = completarCostos();
       campoTipoGasto();
       camposPedido();
+      campoDescuento();
+      crearPestanaVentas();
+      vendedores();
+      campoVendedorPedido();
+      estiloGrande();
+      barraAbajo();
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -679,5 +2320,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, materialDe, textoCatalogo };
 })();
