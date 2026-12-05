@@ -147,6 +147,7 @@
     setVal("filVolumetric", p.vol); setVal("filSpeed", p.speed); setVal("filRetraction", p.ret);
     if (C.f) fotoBase = C.f;
     try { refrescarListas(); } catch (e) {}
+    try { if (window.anandaPintarParams) window.anandaPintarParams(); } catch (e) {}
     return { L, C, p, fmt: f };
   }
 
@@ -179,6 +180,16 @@
       ? `<span class="w-14 h-14 rounded-lg shrink-0 border border-zinc-700" style="background:${esc(C.h)}"></span>` : "";
     const foto = C.f
       ? `<img src="${esc(C.f)}" referrerpolicy="no-referrer" class="w-14 h-14 object-cover rounded-lg bg-zinc-800 shrink-0" />` : muestra;
+    const td = (() => {
+      try {
+        const T = window.anandaTaller;
+        const t = T && T.tdDeBase ? T.tdDeBase({ brand: L.m, type: L.mat, variant: L.l, color: C.n }) : null;
+        if (!t) return `<p class="text-zinc-500 mt-1">Sin TD publicado para este color: medilo con la regleta de HueForge.</p>`;
+        const hf = t.origen === "hueforge";
+        return `<p class="mt-1 ${hf ? "text-emerald-300" : "text-amber-300"}">TD para HueForge: <strong>${t.td} mm</strong>
+          <span class="text-zinc-500">(${hf ? "medido por HueForge" : "medido por la comunidad"})</span></p>`;
+      } catch (e) { return ""; }
+    })();
     const otros = (it.fmts || []).filter(i => i !== fmt);
     const chips = otros.length ? `
       <div class="mt-1.5">
@@ -193,6 +204,7 @@
           <p class="text-zinc-400 mt-0.5">${esc(origen)}</p>
           <p class="text-zinc-300 mt-1">${esc(L.mat)} · ${esc(fmtTexto(fmt))}${C.cod ? " · código de color " + esc(C.cod) : ""}</p>
           <p class="text-zinc-400 mt-1">Boquilla ${esc(p.rangoNozzle || p.nozzle)} · cama ${esc(p.rangoCama || p.bed)}${p.secado ? " · secado " + esc(p.secado) : ""}</p>
+          ${td}
           ${chips}
           <p class="text-zinc-500 mt-1.5">Revisá los datos y tocá “+ Ingresar Bobina”. Los parámetros son el punto medio del rango del fabricante.</p>
         </div>
@@ -482,6 +494,14 @@
       const e = el(id); if (e) e.addEventListener("change", auto);
     });
   }
+
+  // cada vez que se completan datos desde la base, se repinta el TD del formulario
+  const completarOriginal = window.anandaCompletarDesdeBase;
+  window.anandaCompletarDesdeBase = function () {
+    const r = completarOriginal.apply(this, arguments);
+    try { if (window.anandaPintarParams) window.anandaPintarParams(); } catch (e) {}
+    return r;
+  };
 
   /* ---------- al ingresar la bobina ---------- */
 
