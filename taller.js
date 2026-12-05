@@ -85,10 +85,11 @@
     const fallas = (state.settings.fallas || []).filter(f => delMes(f.fecha, m));
     const mermaPesos = fallas.reduce((a, f) => a + n(f.costo), 0);
     const comisiones = resumenVendedores(vs).reduce((a, v) => a + v.comision, 0);
+    const env = resumenEnvios(vs);
     return {
       ventas, costo, margen: ventas - costo, operativos, materiales,
-      comisiones, comisionesPagadas,
-      neto: ventas - costo - operativos - mermaPesos - comisiones, mermaPesos,
+      comisiones, comisionesPagadas, envios: env,
+      neto: ventas - costo - operativos - mermaPesos - comisiones + env.neto, mermaPesos,
       fallas: fallas.length, pedidos: vs.length
     };
   }
@@ -151,7 +152,12 @@
             ? (r.comisionesPagadas > 0 ? pesos(r.comisionesPagadas) + " ya pagadas" : "todavía sin pagar")
             : "sin comisiones este mes")}
         ${tarjeta("Merma por fallas", "-" + pesos(r.mermaPesos), "text-rose-400", r.fallas + " impresión(es)")}
-        ${tarjeta("Ganancia real", pesos(r.neto), r.neto >= 0 ? "text-white" : "text-rose-400", "margen - gastos - comisiones - merma")}
+        ${tarjeta("Envíos", (r.envios.neto >= 0 ? "" : "-") + pesos(Math.abs(r.envios.neto)),
+          r.envios.neto >= 0 ? "text-emerald-400" : "text-rose-400",
+          r.envios.cantidad
+            ? `${r.envios.cantidad} envío(s): cobraste ${pesos(r.envios.cobrado)}, pagaste ${pesos(r.envios.costo)}`
+            : `${r.envios.retiros} retiro(s) en el taller`)}
+        ${tarjeta("Ganancia real", pesos(r.neto), r.neto >= 0 ? "text-white" : "text-rose-400", "margen - gastos - comisiones - merma + envíos")}
       </div>
 
       <div class="card-dark rounded-2xl p-4 space-y-2">
@@ -247,14 +253,16 @@
   window.anandaExportar = function (que) {
     const m = mesElegido();
     if (que === "ventas") {
-      const f = [["Fecha", "Pedido", "Cliente", "Artículo", "Cantidad", "Precio de lista", "Descuento", "Descuento %", "Cobrado", "Costo", "Margen", "Estado", "Vendedor", "Nota"]];
+      const f = [["Fecha", "Pedido", "Cliente", "Artículo", "Cantidad", "Precio de lista", "Descuento", "Descuento %", "Cobrado", "Costo", "Margen", "Estado", "Vendedor", "Entrega", "Costo del envío", "Envío cobrado", "Nota"]];
       state.orders.forEach(o => {
         const cob = n(o.total), lis = n(o.listTotal) || cob + n(o.discount);
         const des = n(o.discount) || Math.max(0, lis - cob);
         f.push([o.soldDate || o.date, o.id, o.client, o.articleName, o.qty,
           Math.round(lis), Math.round(des), lis > 0 ? Math.round(des * 100 / lis) : 0,
           Math.round(cob), Math.round(costoDeVenta(o)), Math.round(cob - costoDeVenta(o)), o.status,
-          o.vendedorId ? nombreVendedor(o.vendedorId) : "", o.nota || ""]);
+          o.vendedorId ? nombreVendedor(o.vendedorId) : "",
+          modoEntrega(o) === "envio" ? "Envío" : "Retira en el taller",
+          Math.round(n(o.envioCosto)), Math.round(n(o.envioCobrado)), o.nota || ""]);
       });
       return bajarCSV(`ventas_${m}.csv`, f);
     }
@@ -369,7 +377,8 @@
       const f = o.soldDate || o.date || "";
       if (f > c.ultimo) c.ultimo = f;
     });
-    return Object.entries(map).map(([k, c]) => ({ ...c, k, tel: (fichas[k] || {}).tel || "", nota: (fichas[k] || {}).nota || "" }))
+    return Object.entries(map).map(([k, c]) => ({ ...c, k, tel: (fichas[k] || {}).tel || "", nota: (fichas[k] || {}).nota || "",
+        entrega: (fichas[k] || {}).entrega || "", direccion: (fichas[k] || {}).direccion || "" }))
       .sort((a, b) => b.gastado - a.gastado);
   }
 
@@ -401,6 +410,13 @@
     abrirModal(`Datos de ${c.nombre}`, `
       <label class="block"><span class="text-zinc-400">Teléfono (con 598, sin espacios)</span>
         <input id="cliTel" type="tel" value="${esc(c.tel)}" placeholder="59899123456" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <label class="block"><span class="text-zinc-400">Cómo recibe habitualmente</span>
+        <select id="cliEntrega" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5">
+          <option value="local" ${entregaHabitual(k) !== "envio" ? "selected" : ""}>Retira en el taller</option>
+          <option value="envio" ${entregaHabitual(k) === "envio" ? "selected" : ""}>Se lo envío</option>
+        </select></label>
+      <label class="block"><span class="text-zinc-400">Dirección de envío</span>
+        <input id="cliDir" type="text" value="${esc(c.direccion || "")}" placeholder="Calle, número, apto, barrio" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
       <label class="block"><span class="text-zinc-400">Nota</span>
         <input id="cliNota" type="text" value="${esc(c.nota)}" placeholder="Ej: prefiere retirar los sábados" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>`, `
       <button type="button" onclick="anandaGuardarCliente('${esc(k)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar</button>`);
@@ -410,7 +426,9 @@
     state.settings.clientes = state.settings.clientes || {};
     state.settings.clientes[k] = {
       tel: String((el("cliTel") || {}).value || "").replace(/\D/g, ""),
-      nota: String((el("cliNota") || {}).value || "").trim()
+      nota: String((el("cliNota") || {}).value || "").trim(),
+      entrega: (el("cliEntrega") || {}).value === "envio" ? "envio" : "local",
+      direccion: String((el("cliDir") || {}).value || "").trim()
     };
     persistState();
     window.anandaClientes();
@@ -568,6 +586,7 @@
         if (art) o.unitCost = Math.round(costoUnit(art) * 100) / 100;
         if (senia > 0) o.deposit = senia;
         if (entrega) o.dueDate = entrega;
+        aplicarEntrega(o, leerEntrega("ordEntrega"));
         const s = el("ordSenia"); if (s) s.value = "";
         persistState();
         try { renderOrders(); } catch (e) {}
@@ -759,6 +778,7 @@
             class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
         </div>
         <div class="col-span-2">${selectVendedor("vrVendedor")}</div>
+        ${selectEntrega("vrEnvio", "local")}
         <div class="col-span-2">
           <label class="text-zinc-400 text-xs">Cliente</label>
           <input id="vrCliente" list="anandaClientesLista" placeholder="Venta Taller"
@@ -813,6 +833,7 @@
       nota, status: "Vendido",
       vendedorId: ((el("vrVendedor") || {}).value || "") || undefined
     });
+    aplicarEntrega(state.orders[0], leerEntrega("vrEnvio"));
     persistState();
     cerrarModalT();
     try { refreshAllUI(); } catch (e) {}
@@ -868,10 +889,14 @@
   if (typeof tabOriginal === "function") {
     window.setAdminTab = function (id) {
       if (id === "ventas") crearPestanaVentas();
+      if (id === "inicio") crearPestanaInicio();
       tabOriginal.apply(this, arguments);
       window.__anandaTab = id;
       try { marcarNav(); } catch (e) {}
       if (id === "ventas") pintarVentas();
+      if (id === "workshop") { try { cajaRespaldo(); } catch (e) {} }
+      if (id === "inicio") { try { pintarInicio(); } catch (e) {} }
+      if (id === "orders") { try { cajaPresus(); } catch (e) {} }
     };
   }
 
@@ -919,6 +944,7 @@
           </td>
           <td class="py-2 pr-2 text-zinc-200">${esc(o.client || "Cliente")}</td>
           <td class="py-2 pr-2 text-zinc-400">${o.vendedorId ? esc(nombreVendedor(o.vendedorId)) : '<span class="text-zinc-600">&mdash;</span>'}</td>
+          <td class="py-2 pr-2">${chipEntrega(o)}</td>
           <td class="py-2 pr-2 text-right text-zinc-400 whitespace-nowrap">${pesos(lista)}</td>
           <td class="py-2 pr-2 text-right whitespace-nowrap">${desc > 0
             ? `<span class="text-amber-300 font-semibold">− ${pesos(desc)}</span> <span class="text-[10px] text-amber-500/80">${dp}%</span>`
@@ -976,6 +1002,7 @@
                     <th class="text-left font-semibold pb-2 pr-2">Artículo</th>
                     <th class="text-left font-semibold pb-2 pr-2">Cliente</th>
                     <th class="text-left font-semibold pb-2 pr-2">Vendedor</th>
+                    <th class="text-left font-semibold pb-2 pr-2">Entrega</th>
                     <th class="text-right font-semibold pb-2 pr-2">Lista</th>
                     <th class="text-right font-semibold pb-2 pr-2">Descuento</th>
                     <th class="text-right font-semibold pb-2 pr-2">Cobrado</th>
@@ -2071,6 +2098,7 @@
   /* ======================= vista grande y navegación de app ======================= */
 
   const PESTANAS = [
+    { id: "inicio",   icono: "home",         corto: "Inicio" },
     { id: "calc",     icono: "calculator",   corto: "Calcular" },
     { id: "catalog",  icono: "package",      corto: "Catálogo" },
     { id: "stock",    icono: "layers",       corto: "Stock" },
@@ -2079,7 +2107,7 @@
     { id: "balance",  icono: "trending-up",  corto: "Balance" },
     { id: "workshop", icono: "wrench",       corto: "Taller" }
   ];
-  const ABAJO = ["calc", "catalog", "stock", "ventas"];
+  const ABAJO = ["inicio", "catalog", "stock", "ventas"];
 
   function estiloGrande() {
     if (el("anandaEstiloGrande")) return;
@@ -2521,6 +2549,828 @@
         class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Paleta para HueForge</button>`);
   }
 
+  /* ======================= envío o retiro en local ======================= */
+
+  const ENTREGA = { local: "Retira en el taller", envio: "Se lo envío" };
+  const modoEntrega = o => (o && o.entrega === "envio") ? "envio" : "local";
+
+  function selectEntrega(idBase, elegido, costo, cobrado) {
+    return `
+      <div>
+        <label class="text-zinc-400 text-xs">Entrega</label>
+        <select id="${idBase}Modo" onchange="anandaMostrarEnvio('${idBase}')"
+          class="input-dark w-full px-2.5 py-2 rounded-xl mt-1">
+          <option value="local" ${elegido !== "envio" ? "selected" : ""}>Retira en el taller</option>
+          <option value="envio" ${elegido === "envio" ? "selected" : ""}>Se lo envío</option>
+        </select>
+      </div>
+      <div id="${idBase}Caja" class="${elegido === "envio" ? "" : "hidden"} grid grid-cols-2 gap-2 col-span-2">
+        <div>
+          <label class="text-zinc-400 text-xs">Me cuesta el envío</label>
+          <input id="${idBase}Costo" type="number" min="0" step="1" value="${costo != null ? costo : ""}"
+            placeholder="0" oninput="anandaMostrarEnvio('${idBase}')" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+        </div>
+        <div>
+          <label class="text-zinc-400 text-xs">Se lo cobro al cliente</label>
+          <input id="${idBase}Cobro" type="number" min="0" step="1" value="${cobrado != null ? cobrado : ""}"
+            placeholder="0" oninput="anandaMostrarEnvio('${idBase}')" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
+        </div>
+        <p id="${idBase}Aviso" class="col-span-2 text-[10px] text-zinc-500"></p>
+      </div>`;
+  }
+
+  window.anandaMostrarEnvio = function (idBase) {
+    const modo = (el(idBase + "Modo") || {}).value;
+    const caja = el(idBase + "Caja");
+    if (caja) caja.classList.toggle("hidden", modo !== "envio");
+    const avi = el(idBase + "Aviso");
+    if (!avi) return;
+    const c = n((el(idBase + "Costo") || {}).value), k = n((el(idBase + "Cobro") || {}).value);
+    const dif = k - c;
+    avi.innerHTML = (!c && !k) ? "Si lo dejás en cero no toca el balance."
+      : dif === 0 ? `Lo cobrás igual que lo que te cuesta: el envío no te deja ni te saca nada.`
+      : dif > 0 ? `<span class="text-emerald-400">Te quedan ${pesos(dif)} del envío.</span>`
+      : `<span class="text-rose-400">Ponés ${pesos(-dif)} de tu bolsillo en el envío.</span>`;
+  };
+
+  function leerEntrega(idBase) {
+    const modo = (el(idBase + "Modo") || {}).value === "envio" ? "envio" : "local";
+    if (modo !== "envio") return { entrega: "local" };
+    return {
+      entrega: "envio",
+      envioCosto: Math.max(0, n((el(idBase + "Costo") || {}).value)),
+      envioCobrado: Math.max(0, n((el(idBase + "Cobro") || {}).value))
+    };
+  }
+
+  function aplicarEntrega(o, datos) {
+    o.entrega = datos.entrega;
+    if (datos.entrega === "envio") {
+      o.envioCosto = datos.envioCosto;
+      o.envioCobrado = datos.envioCobrado;
+    } else {
+      delete o.envioCosto; delete o.envioCobrado;
+    }
+  }
+
+  // lo que el envío te deja (positivo) o te saca (negativo) en el mes
+  function resumenEnvios(vs) {
+    const envios = vs.filter(o => modoEntrega(o) === "envio");
+    const costo = envios.reduce((a, o) => a + n(o.envioCosto), 0);
+    const cobrado = envios.reduce((a, o) => a + n(o.envioCobrado), 0);
+    return { cantidad: envios.length, costo, cobrado, neto: cobrado - costo,
+             retiros: vs.length - envios.length };
+  }
+
+  function campoEntregaPedido() {
+    if (el("ordEntregaModo")) return;
+    const ref = el("ordEntrega");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("afterend", selectEntrega("ordEntrega"));
+  }
+
+  function chipEntrega(o) {
+    const envio = modoEntrega(o) === "envio";
+    const dif = envio ? n(o.envioCobrado) - n(o.envioCosto) : 0;
+    return `<span class="px-1.5 py-0.5 rounded text-[10px] ${envio
+      ? (dif < 0 ? "bg-rose-500/15 text-rose-300" : "bg-sky-500/15 text-sky-300")
+      : "bg-zinc-700/40 text-zinc-300"}">${envio
+        ? "Envío" + (n(o.envioCosto) ? " " + pesos(n(o.envioCosto)) : "")
+        : "Retira"}</span>`;
+  }
+
+  // la ficha del cliente guarda cómo prefiere recibir
+  function entregaHabitual(k) {
+    const f = (state.settings.clientes || {})[k] || {};
+    if (f.entrega) return f.entrega;
+    const suyos = state.orders.filter(o => sinAc(String(o.client || "").trim() || "Cliente") === k);
+    const env = suyos.filter(o => modoEntrega(o) === "envio").length;
+    return env > suyos.length / 2 ? "envio" : "local";
+  }
+
+  /* ======================= respaldo y restauración ======================= */
+
+  const VERSION_RESPALDO = 1;
+
+  function armarRespaldo() {
+    return {
+      ananda: "respaldo", version: VERSION_RESPALDO,
+      fecha: new Date().toISOString(),
+      resumen: {
+        articulos: (state.articles || []).length,
+        bobinas: (state.filaments || []).length,
+        insumos: (state.supplies || []).length,
+        pedidos: (state.orders || []).length,
+        gastos: (state.expenses || []).length
+      },
+      state: state
+    };
+  }
+
+  window.anandaBajarRespaldo = function () {
+    const r = armarRespaldo();
+    const hoy = localDateStr();
+    const blob = new Blob([JSON.stringify(r)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `respaldo_ananda_${hoy}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    state.settings.ultimoRespaldo = hoy;
+    persistState();
+    try { pintarRespaldo(); } catch (e) {}
+    aviso(`Respaldo bajado: ${r.resumen.articulos} artículos, ${r.resumen.bobinas} bobinas, ${r.resumen.pedidos} pedidos.`, "💾");
+  };
+
+  window.anandaElegirRespaldo = function () {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "application/json,.json";
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const lec = new FileReader();
+      lec.onload = () => {
+        let r;
+        try { r = JSON.parse(lec.result); }
+        catch (e) { return aviso("Ese archivo no se puede leer: no es un respaldo válido.", "⚠️"); }
+        if (!r || r.ananda !== "respaldo" || !r.state || !Array.isArray(r.state.articles))
+          return aviso("Ese archivo no es un respaldo de esta app.", "⚠️");
+        window.__respaldo = r;
+        confirmarRestauracion(r, f.name);
+      };
+      lec.readAsText(f);
+    };
+    inp.click();
+  };
+
+  function confirmarRestauracion(r, nombre) {
+    const hoy = {
+      articulos: (state.articles || []).length, bobinas: (state.filaments || []).length,
+      insumos: (state.supplies || []).length, pedidos: (state.orders || []).length,
+      gastos: (state.expenses || []).length
+    };
+    const q = r.resumen || {};
+    const fila = (k, a, b) => `
+      <tr class="border-b border-zinc-800/70">
+        <td class="py-1.5 text-zinc-400">${k}</td>
+        <td class="py-1.5 text-right text-zinc-300">${a}</td>
+        <td class="py-1.5 text-right font-bold ${b === a ? "text-zinc-300" : (b > a ? "text-emerald-400" : "text-rose-400")}">${b}</td>
+      </tr>`;
+    abrirModal("Restaurar un respaldo", `
+      <p class="text-[11px] text-zinc-400">Archivo: <strong class="text-zinc-200">${esc(nombre)}</strong><br>
+        Hecho el ${esc(String(r.fecha || "").slice(0, 10))}</p>
+      <table class="w-full text-xs">
+        <thead><tr class="text-zinc-500 border-b border-zinc-800">
+          <th class="text-left font-semibold pb-2">&nbsp;</th>
+          <th class="text-right font-semibold pb-2">Ahora</th>
+          <th class="text-right font-semibold pb-2">Quedaría</th>
+        </tr></thead>
+        <tbody>
+          ${fila("Artículos", hoy.articulos, q.articulos != null ? q.articulos : "?")}
+          ${fila("Bobinas", hoy.bobinas, q.bobinas != null ? q.bobinas : "?")}
+          ${fila("Insumos", hoy.insumos, q.insumos != null ? q.insumos : "?")}
+          ${fila("Pedidos", hoy.pedidos, q.pedidos != null ? q.pedidos : "?")}
+          ${fila("Gastos", hoy.gastos, q.gastos != null ? q.gastos : "?")}
+        </tbody>
+      </table>
+      <div class="p-2.5 rounded-xl bg-rose-950/40 border border-rose-800/50">
+        <p class="text-[11px] text-rose-300">Esto reemplaza <strong>todo</strong> lo que tenés cargado ahora por lo que hay en el archivo. Lo de hoy se pierde.</p>
+        <p class="text-[11px] text-rose-200 mt-1">Antes de seguir te bajo un respaldo de lo actual, por las dudas.</p>
+      </div>
+      <label class="flex items-start gap-2 text-[11px] text-zinc-300">
+        <input id="respOk" type="checkbox" class="mt-0.5" />
+        <span>Entiendo que se reemplazan todos los datos de ahora.</span>
+      </label>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaRestaurar()" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold">Restaurar</button>`);
+  }
+
+  window.anandaRestaurar = function () {
+    const ok = el("respOk");
+    if (!ok || !ok.checked) return aviso("Marcá la casilla para confirmar.", "⚠️");
+    const r = window.__respaldo;
+    if (!r || !r.state) return aviso("Se perdió el archivo, volvé a elegirlo.", "⚠️");
+    window.anandaBajarRespaldo();           // red de seguridad antes de pisar nada
+    setTimeout(() => {
+      try {
+        const nuevo = r.state;
+        Object.keys(state).forEach(k => { delete state[k]; });
+        Object.keys(nuevo).forEach(k => { state[k] = nuevo[k]; });
+        if (typeof normalizeState === "function") {
+          const limpio = normalizeState(JSON.parse(JSON.stringify(state)));
+          Object.keys(state).forEach(k => { delete state[k]; });
+          Object.keys(limpio).forEach(k => { state[k] = limpio[k]; });
+        }
+        persistState();
+        cerrarModalT();
+        try { refreshAllUI(); } catch (e) {}
+        aviso(`Restaurado el respaldo del ${String(r.fecha || "").slice(0, 10)}.`, "✅");
+      } catch (e) {
+        aviso("No pude restaurar: " + e.message, "⚠️");
+      }
+    }, 1200);
+  };
+
+  function diasSinRespaldo() {
+    const u = state.settings && state.settings.ultimoRespaldo;
+    if (!u) return null;
+    const d = Math.floor((Date.now() - new Date(u + "T12:00:00").getTime()) / 86400000);
+    return isNaN(d) ? null : d;
+  }
+
+  function pintarRespaldo() {
+    const caja = el("anandaRespaldo");
+    if (!caja) return;
+    const d = diasSinRespaldo();
+    const u = state.settings && state.settings.ultimoRespaldo;
+    const alerta = d == null || d >= 14;
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="hard-drive" class="w-4 h-4 text-sky-400"></i> Respaldo de tus datos
+          </h3>
+          <p class="text-[11px] text-zinc-400 mt-1">Baja un archivo con todo: artículos, bobinas, insumos, pedidos, clientes, gastos, vendedores y los TD que midas. Guardalo en otro lado, no solo en esta computadora.</p>
+        </div>
+        <p class="text-[11px] ${alerta ? "text-amber-300" : "text-emerald-300"}">
+          ${u ? `Último respaldo: ${esc(u)}${d != null ? ` (hace ${d} día(s))` : ""}` : "Todavía no bajaste ningún respaldo."}
+          ${alerta ? " — conviene bajar uno ahora." : ""}
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="anandaBajarRespaldo()" class="py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar respaldo</button>
+          <button onclick="anandaElegirRespaldo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Restaurar</button>
+        </div>
+      </div>`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function cajaRespaldo() {
+    if (el("anandaRespaldo")) return pintarRespaldo();
+    const panel = el("panel-workshop");
+    if (!panel) return;
+    panel.insertAdjacentHTML("afterbegin", `<div id="anandaRespaldo" class="lg:col-span-2"></div>`);
+    pintarRespaldo();
+  }
+
+  /* ======================= inicio: qué hay que hacer hoy ======================= */
+
+  const BAJO = () => (typeof LOW_STOCK_GRAMS === "number" ? LOW_STOCK_GRAMS : 150);
+  const hoyStr = () => localDateStr();
+  const diasHasta = f => {
+    if (!f) return null;
+    const d = Math.round((new Date(f + "T12:00:00") - new Date(hoyStr() + "T12:00:00")) / 86400000);
+    return isNaN(d) ? null : d;
+  };
+
+  function pendientes() {
+    const mes = hoyStr().slice(0, 7);
+    const vivos = state.orders.filter(o => o.status === "En Producción" || o.status === "Listo");
+    const atrasados = vivos.filter(o => o.dueDate && diasHasta(o.dueDate) < 0);
+    const hoyMismo = vivos.filter(o => o.dueDate && diasHasta(o.dueDate) === 0);
+    const prontoV = vivos.filter(o => o.dueDate && diasHasta(o.dueDate) > 0 && diasHasta(o.dueDate) <= 3);
+    const debe = state.orders.filter(o => o.status !== "Cancelado" && n(o.total) - n(o.deposit) > 0);
+    const bajos = state.filaments.filter(f => n(f.remainingGrams) < BAJO());
+    const vacios = state.filaments.filter(f => n(f.remainingGrams) <= 0);
+    const r = resumenMes(mes);
+    const comisionDebe = Math.max(0, r.comisiones - r.comisionesPagadas);
+    const sinC = articulosSinCosto();
+    const sinTD = state.filaments.filter(f => n(f.remainingGrams) > 0 && !tdDe(f));
+    const d = diasSinRespaldo();
+    return { vivos, atrasados, hoyMismo, prontoV, debe, bajos, vacios, comisionDebe, sinC, sinTD,
+             respaldoDias: d, r, mes };
+  }
+
+  function alerta(nivel, icono, titulo, detalle, accion, etiqueta) {
+    const col = { alto: "border-rose-700/60 bg-rose-950/30", medio: "border-amber-700/50 bg-amber-950/25",
+                  bajo: "border-zinc-700/60 bg-zinc-900/60" }[nivel];
+    const txt = { alto: "text-rose-300", medio: "text-amber-300", bajo: "text-zinc-300" }[nivel];
+    return `
+      <div class="p-3 rounded-xl border ${col} flex items-start gap-3">
+        <span class="text-base leading-none mt-0.5">${icono}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-bold ${txt}">${titulo}</p>
+          <p class="text-[11px] text-zinc-400 mt-0.5">${detalle}</p>
+        </div>
+        ${accion ? `<button onclick="${accion}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">${etiqueta || "Ver"}</button>` : ""}
+      </div>`;
+  }
+
+  function pintarInicio() {
+    const caja = el("panel-inicio");
+    if (!caja) return;
+    const p = pendientes();
+    const A = [];
+    if (p.atrasados.length) A.push(alerta("alto", "⏰", `${p.atrasados.length} pedido(s) atrasado(s)`,
+      p.atrasados.slice(0, 3).map(o => `${esc(o.articleName)} para ${esc(o.client || "cliente")}`).join(" · "),
+      "anandaIrA('orders')", "Pedidos"));
+    if (p.hoyMismo.length) A.push(alerta("alto", "📦", `${p.hoyMismo.length} entrega(s) para hoy`,
+      p.hoyMismo.slice(0, 3).map(o => esc(o.articleName)).join(" · "), "anandaIrA('orders')", "Pedidos"));
+    if (p.prontoV.length) A.push(alerta("medio", "🗓️", `${p.prontoV.length} entrega(s) en los próximos 3 días`,
+      p.prontoV.slice(0, 3).map(o => `${esc(o.articleName)} (${esc(o.dueDate)})`).join(" · "),
+      "anandaIrA('orders')", "Pedidos"));
+    if (p.vacios.length) A.push(alerta("alto", "🧵", `${p.vacios.length} bobina(s) sin material`,
+      p.vacios.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)}`).join(" · "), "anandaIrA('stock')", "Stock"));
+    else if (p.bajos.length) A.push(alerta("medio", "🧵", `${p.bajos.length} bobina(s) por debajo de ${BAJO()} g`,
+      p.bajos.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)} (${Math.round(n(f.remainingGrams))} g)`).join(" · "),
+      "anandaIrA('stock')", "Stock"));
+    if (p.debe.length) {
+      const total = p.debe.reduce((a, o) => a + (n(o.total) - n(o.deposit)), 0);
+      A.push(alerta("medio", "💵", `${pesos(total)} sin cobrar`,
+        `${p.debe.length} pedido(s) con saldo pendiente`, "anandaIrA('orders')", "Pedidos"));
+    }
+    if (p.comisionDebe > 0) A.push(alerta("medio", "🤝", `${pesos(p.comisionDebe)} de comisiones sin pagar`,
+      `Del mes en curso, repartido entre tus vendedores`, "anandaIrA('ventas')", "Ventas"));
+    if (p.sinC.length) A.push(alerta("bajo", "🏷️", `${p.sinC.length} artículo(s) sin costo`,
+      `Valen $0 en el inventario hasta que les pongas el costo`, "anandaCargarCostos()", "Cargar"));
+    if (p.sinTD.length) A.push(alerta("bajo", "🎨", `${p.sinTD.length} bobina(s) sin TD`,
+      `Sin TD no las podés usar bien en HueForge`, "anandaIrA('stock')", "Stock"));
+    if (p.respaldoDias == null) A.push(alerta("alto", "💾", "Nunca bajaste un respaldo",
+      "Si se pierden los datos no hay vuelta atrás", "anandaBajarRespaldo()", "Bajar"));
+    else if (p.respaldoDias >= 14) A.push(alerta("medio", "💾", `Hace ${p.respaldoDias} días que no respaldás`,
+      "Bajá una copia y guardala en otro lado", "anandaBajarRespaldo()", "Bajar"));
+
+    const r = p.r;
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-white">Hoy en el taller</h2>
+          <span class="text-[11px] text-zinc-500">${esc(hoyStr())}</span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          ${tarjeta("Vendido este mes", pesos(r.ventas), "text-emerald-400", `${r.pedidos} venta(s)`)}
+          ${tarjeta("Ganancia real", pesos(r.neto), r.neto >= 0 ? "text-white" : "text-rose-400", "después de todo")}
+          ${tarjeta("En producción", String(p.vivos.length), "text-sky-300", "pedidos abiertos")}
+          ${tarjeta("Plata en el taller", pesos(inventario().total), "text-purple-300", "stock valorizado")}
+        </div>
+      </div>
+
+      <div class="card-dark rounded-2xl p-4 space-y-2">
+        <h3 class="text-sm font-bold text-white">Para resolver</h3>
+        ${A.length ? A.join("") : `<p class="text-xs text-emerald-300 py-3 text-center">No hay nada pendiente. Está todo al día.</p>`}
+      </div>
+
+      <div class="card-dark rounded-2xl p-4 space-y-2">
+        <h3 class="text-sm font-bold text-white">Atajos</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="anandaIrA('calc')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Calcular una pieza</button>
+          <button onclick="anandaIrA('orders')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Cargar un pedido</button>
+          <button onclick="anandaPresupuesto()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Hacer un presupuesto</button>
+          <button onclick="anandaCompartirCatalogo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Compartir el catálogo</button>
+        </div>
+      </div>`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function crearPestanaInicio() {
+    if (el("tab-inicio")) return;
+    const tira = el("tab-calc") && el("tab-calc").parentElement;
+    if (tira) el("tab-calc").insertAdjacentHTML("beforebegin", `
+      <button onclick="setAdminTab('inicio')" id="tab-inicio"
+        class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+        <i data-lucide="home" class="w-3.5 h-3.5"></i> Inicio
+      </button>`);
+    const ref = el("panel-calc");
+    if (ref) ref.insertAdjacentHTML("beforebegin", `<div id="panel-inicio" class="admin-panel hidden space-y-4"></div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ======================= buscador que encuentra todo ======================= */
+
+  function buscarTodo(q) {
+    const t = sinAc(String(q || "").trim());
+    if (t.length < 2) return [];
+    const hay = s => sinAc(String(s || "")).includes(t);
+    const r = [];
+    state.articles.forEach(a => {
+      if (hay(a.name) || hay(a.code) || hay(a.category) || hay(a.material))
+        r.push({ tipo: "Artículo", icono: "📦", titulo: a.name,
+          detalle: `${a.code || ""} · ${n(a.stock)} en stock · ${pesos(n(a.retailPrice))}`,
+          accion: `anandaIrBusqueda('catalog','${esc(a.id)}','art')` });
+    });
+    state.filaments.forEach(f => {
+      if (hay(f.color) || hay(f.brand) || hay(f.code) || hay(f.type) || hay(f.variant))
+        r.push({ tipo: "Bobina", icono: "🧵", titulo: `${f.brand} ${f.type} ${f.color}`,
+          detalle: `${f.code || ""} · ${Math.round(n(f.remainingGrams))} g`,
+          accion: `anandaIrBusqueda('stock','${esc(f.id)}','fil')` });
+    });
+    state.supplies.forEach(s => {
+      if (hay(s.name)) r.push({ tipo: "Insumo", icono: "🔩", titulo: s.name,
+        detalle: `${n(s.qty)} en stock`, accion: `anandaIrA('stock')` });
+    });
+    state.orders.forEach(o => {
+      if (hay(o.client) || hay(o.articleName) || hay(o.id))
+        r.push({ tipo: "Pedido", icono: "🧾", titulo: `${o.articleName} — ${o.client || "Cliente"}`,
+          detalle: `${o.soldDate || o.date} · ${pesos(n(o.total))} · ${o.status}`,
+          accion: `anandaIrA('orders')` });
+    });
+    clientes().forEach(c => {
+      if (hay(c.nombre) || hay(c.tel))
+        r.push({ tipo: "Cliente", icono: "👤", titulo: c.nombre,
+          detalle: `${c.pedidos} pedido(s) · ${pesos(c.gastado)}`,
+          accion: `anandaClientes()` });
+    });
+    const DB = window.ANANDA_DB;
+    if (DB && DB.lineas) {
+      let n2 = 0;
+      for (const L of DB.lineas) {
+        for (const c of L.c) {
+          if (n2 >= 12) break;
+          if (hay(c.n) || hay(c.en)) {
+            r.push({ tipo: "Catálogo", icono: "🎨", titulo: `${L.m} ${L.l} — ${c.n}`,
+              detalle: `${L.mat} · del catálogo de fábrica`, accion: "" });
+            n2++;
+          }
+        }
+        if (n2 >= 12) break;
+      }
+    }
+    return r.slice(0, 40);
+  }
+
+  window.anandaIrBusqueda = function (tab, id, clase) {
+    cerrarModalT();
+    anandaIrA(tab);
+    setTimeout(() => {
+      try {
+        if (clase === "art") openEditArticleModal(id);
+        else if (clase === "fil") anandaEditarBobina(id);
+      } catch (e) {}
+    }, 350);
+  };
+
+  window.anandaBuscarTodo = function () {
+    abrirModal("Buscar en todo el taller", `
+      <input id="busqTodo" type="search" placeholder="Artículo, bobina, color, cliente, pedido…"
+        oninput="anandaPintarBusqueda()" autocomplete="off"
+        class="input-dark w-full px-3 py-2.5 rounded-xl" />
+      <div id="busqRes" class="space-y-1.5 max-h-80 overflow-y-auto"></div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+    setTimeout(() => { const i = el("busqTodo"); if (i) i.focus(); }, 120);
+    anandaPintarBusqueda();
+  };
+
+  window.anandaPintarBusqueda = function () {
+    const caja = el("busqRes");
+    if (!caja) return;
+    const q = (el("busqTodo") || {}).value || "";
+    if (sinAc(q.trim()).length < 2) {
+      caja.innerHTML = `<p class="text-[11px] text-zinc-500 py-2">Escribí al menos dos letras.</p>`;
+      return;
+    }
+    const r = buscarTodo(q);
+    if (!r.length) { caja.innerHTML = `<p class="text-[11px] text-zinc-500 py-2">No encontré nada con “${esc(q)}”.</p>`; return; }
+    caja.innerHTML = r.map(x => `
+      <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-2.5">
+        <span>${x.icono}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs text-white font-semibold truncate">${esc(x.titulo)}</p>
+          <p class="text-[10px] text-zinc-500 truncate">${esc(x.tipo)} · ${esc(x.detalle)}</p>
+        </div>
+        ${x.accion ? `<button onclick="${x.accion}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Abrir</button>` : ""}
+      </div>`).join("");
+  };
+
+  function botonBuscar() {
+    if (el("anandaBtnBuscar")) return;
+    const tira = el("tab-inicio") && el("tab-inicio").parentElement;
+    if (!tira || !tira.parentElement) return;
+    tira.parentElement.insertAdjacentHTML("afterbegin", `
+      <button type="button" id="anandaBtnBuscar" onclick="anandaBuscarTodo()"
+        class="w-full mb-2 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 text-xs flex items-center gap-2 hover:border-zinc-700">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i> Buscar artículo, bobina, cliente o pedido…
+      </button>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ======================= presupuestos ======================= */
+
+  const presus = () => (state.settings.presupuestos = state.settings.presupuestos || []);
+
+  function numeroPresu() {
+    const año = hoyStr().slice(0, 4);
+    const delAño = presus().filter(p => String(p.numero || "").startsWith(año));
+    return `${año}-${String(delAño.length + 1).padStart(3, "0")}`;
+  }
+
+  function totalPresu(p) {
+    const items = (p.items || []).reduce((a, i) => a + n(i.precio) * n(i.cant), 0);
+    const desc = Math.round(items * pct(p.descPct)) / 100;
+    const envio = p.entrega === "envio" ? n(p.envioCobrado) : 0;
+    return { items, desc, envio, total: Math.round(items - desc + envio) };
+  }
+
+  window.anandaPresupuesto = function (id) {
+    const p = id ? presus().find(x => x.id === id) : null;
+    window.__presu = p ? JSON.parse(JSON.stringify(p)) : {
+      id: uid("PRE"), numero: numeroPresu(), fecha: hoyStr(), cliente: "", tel: "",
+      items: [], descPct: 0, validezDias: 15, plazoDias: 7,
+      entrega: "local", envioCobrado: 0, nota: "", estado: "Borrador"
+    };
+    dibujarPresu();
+  };
+
+  function dibujarPresu() {
+    const p = window.__presu;
+    const t = totalPresu(p);
+    const opciones = state.articles.map(a =>
+      `<option value="${esc(a.id)}">${esc(a.name)} — ${pesos(n(a.retailPrice))}</option>`).join("");
+    abrirModal(`Presupuesto ${p.numero}`, `
+      <div class="grid grid-cols-2 gap-2">
+        <div class="col-span-2">
+          <label class="text-zinc-400 text-xs">Cliente</label>
+          <input id="prCliente" value="${esc(p.cliente)}" list="anandaClientesLista2" placeholder="Nombre"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+          <datalist id="anandaClientesLista2">${clientes().map(c => `<option value="${esc(c.nombre)}"></option>`).join("")}</datalist>
+        </div>
+        <div class="col-span-2">
+          <label class="text-zinc-400 text-xs">WhatsApp (con 598)</label>
+          <input id="prTel" value="${esc(p.tel)}" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <p class="text-xs text-zinc-300 font-semibold">Artículos</p>
+        ${(p.items || []).length ? p.items.map((i, k) => `
+          <div class="flex items-center gap-2 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs text-white truncate">${esc(i.nombre)}</p>
+              <p class="text-[10px] text-zinc-500">${n(i.cant)} × ${pesos(n(i.precio))} = ${pesos(n(i.cant) * n(i.precio))}</p>
+            </div>
+            <button onclick="anandaPresuQuitar(${k})" class="px-2 py-1 rounded-lg bg-zinc-800 text-rose-400 text-[11px]">Quitar</button>
+          </div>`).join("")
+          : `<p class="text-[11px] text-zinc-500">Todavía no agregaste nada.</p>`}
+        <div class="grid grid-cols-5 gap-1.5 items-end">
+          <select id="prArt" class="input-dark col-span-3 px-2 py-2 rounded-xl text-xs">
+            <option value="">Elegí un artículo…</option>${opciones}
+          </select>
+          <input id="prCant" type="number" min="1" value="1" class="input-dark px-2 py-2 rounded-xl text-xs" />
+          <button onclick="anandaPresuAgregar()" class="py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+</button>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 items-end">
+          <input id="prLibreNom" placeholder="O algo a medida…" class="input-dark col-span-3 px-2 py-2 rounded-xl text-xs" />
+          <input id="prLibrePre" type="number" min="0" placeholder="$" class="input-dark px-2 py-2 rounded-xl text-xs" />
+          <button onclick="anandaPresuLibre()" class="py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">+</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-zinc-400 text-xs">Descuento %</label>
+          <input id="prDesc" type="number" min="0" max="90" value="${n(p.descPct)}" oninput="anandaPresuRecalcular()"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+        <div>
+          <label class="text-zinc-400 text-xs">Listo en (días)</label>
+          <input id="prPlazo" type="number" min="1" value="${n(p.plazoDias) || 7}" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+        <div>
+          <label class="text-zinc-400 text-xs">Vale por (días)</label>
+          <input id="prValidez" type="number" min="1" value="${n(p.validezDias) || 15}" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+        <div>
+          <label class="text-zinc-400 text-xs">Entrega</label>
+          <select id="prEntrega" onchange="anandaPresuRecalcular()" class="input-dark w-full px-3 py-2 rounded-xl mt-1">
+            <option value="local" ${p.entrega !== "envio" ? "selected" : ""}>Retira en el taller</option>
+            <option value="envio" ${p.entrega === "envio" ? "selected" : ""}>Se lo envío</option>
+          </select>
+        </div>
+        <div id="prEnvioCaja" class="col-span-2 ${p.entrega === "envio" ? "" : "hidden"}">
+          <label class="text-zinc-400 text-xs">Envío que le cobro</label>
+          <input id="prEnvio" type="number" min="0" value="${n(p.envioCobrado)}" oninput="anandaPresuRecalcular()"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+        <div class="col-span-2">
+          <label class="text-zinc-400 text-xs">Nota</label>
+          <input id="prNota" value="${esc(p.nota)}" placeholder="Ej: colores a elección del cliente"
+            class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+        </div>
+      </div>
+
+      <div id="prResumen" class="bg-zinc-900/60 rounded-xl p-3 text-xs space-y-1">
+        <div class="flex justify-between"><span class="text-zinc-400">Artículos</span><span>${pesos(t.items)}</span></div>
+        <div class="flex justify-between text-amber-300"><span>Descuento</span><span>− ${pesos(t.desc)}</span></div>
+        <div class="flex justify-between text-sky-300"><span>Envío</span><span>${pesos(t.envio)}</span></div>
+        <div class="flex justify-between text-emerald-400 text-sm pt-1 border-t border-zinc-800"><span>Total</span><strong>${pesos(t.total)}</strong></div>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>
+       <button onclick="anandaPresuGuardar()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-100 text-xs font-bold">Guardar</button>
+       <button onclick="anandaPresuMandar()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar y mandar</button>`);
+  }
+
+  function leerPresu() {
+    const p = window.__presu;
+    p.cliente = String((el("prCliente") || {}).value || "").trim();
+    p.tel = String((el("prTel") || {}).value || "").replace(/\D/g, "");
+    p.descPct = pct((el("prDesc") || {}).value);
+    p.plazoDias = Math.max(1, n((el("prPlazo") || {}).value) || 7);
+    p.validezDias = Math.max(1, n((el("prValidez") || {}).value) || 15);
+    p.entrega = (el("prEntrega") || {}).value === "envio" ? "envio" : "local";
+    p.envioCobrado = p.entrega === "envio" ? Math.max(0, n((el("prEnvio") || {}).value)) : 0;
+    p.nota = String((el("prNota") || {}).value || "").trim();
+    return p;
+  }
+
+  window.anandaPresuRecalcular = function () {
+    leerPresu();
+    const caja = el("prEnvioCaja");
+    if (caja) caja.classList.toggle("hidden", window.__presu.entrega !== "envio");
+    const t = totalPresu(window.__presu);
+    const r = el("prResumen");
+    if (r) r.innerHTML = `
+      <div class="flex justify-between"><span class="text-zinc-400">Artículos</span><span>${pesos(t.items)}</span></div>
+      <div class="flex justify-between text-amber-300"><span>Descuento</span><span>− ${pesos(t.desc)}</span></div>
+      <div class="flex justify-between text-sky-300"><span>Envío</span><span>${pesos(t.envio)}</span></div>
+      <div class="flex justify-between text-emerald-400 text-sm pt-1 border-t border-zinc-800"><span>Total</span><strong>${pesos(t.total)}</strong></div>`;
+  };
+
+  window.anandaPresuAgregar = function () {
+    leerPresu();
+    const id = (el("prArt") || {}).value;
+    const a = state.articles.find(x => x.id === id);
+    if (!a) return aviso("Elegí un artículo de la lista.", "⚠️");
+    const cant = Math.max(1, parseInt((el("prCant") || {}).value) || 1);
+    window.__presu.items.push({ articleId: a.id, nombre: a.name, cant, precio: getUnitTierPrice(a, cant) });
+    dibujarPresu();
+  };
+
+  window.anandaPresuLibre = function () {
+    leerPresu();
+    const nom = String((el("prLibreNom") || {}).value || "").trim();
+    const pre = n((el("prLibrePre") || {}).value);
+    if (!nom || pre <= 0) return aviso("Poné un nombre y un precio.", "⚠️");
+    window.__presu.items.push({ nombre: nom, cant: 1, precio: pre });
+    dibujarPresu();
+  };
+
+  window.anandaPresuQuitar = function (k) {
+    leerPresu();
+    window.__presu.items.splice(k, 1);
+    dibujarPresu();
+  };
+
+  window.anandaPresuGuardar = function (callado) {
+    const p = leerPresu();
+    if (!p.items.length) { aviso("Agregá al menos un artículo.", "⚠️"); return false; }
+    if (!p.cliente) { aviso("Poné el nombre del cliente.", "⚠️"); return false; }
+    const L = presus();
+    const i = L.findIndex(x => x.id === p.id);
+    const guardado = JSON.parse(JSON.stringify(p));
+    if (i >= 0) L[i] = guardado; else L.unshift(guardado);
+    if (L.length > 200) L.length = 200;
+    persistState();
+    if (!callado) { cerrarModalT(); aviso(`Presupuesto ${p.numero} guardado.`, "📄"); try { pintarPresus(); } catch (e) {} }
+    return true;
+  };
+
+  function textoPresu(p) {
+    const t = totalPresu(p);
+    const vence = new Date(new Date(p.fecha + "T12:00:00").getTime() + n(p.validezDias) * 86400000)
+      .toISOString().slice(0, 10);
+    const L = [`*Presupuesto ${p.numero}* — Creaciones Ananda.uy`, `Para: ${p.cliente}`, `Fecha: ${p.fecha}`, ""];
+    p.items.forEach(i => L.push(`• ${i.nombre} — ${n(i.cant)} × $${Math.round(n(i.precio))} = $${Math.round(n(i.cant) * n(i.precio))}`));
+    L.push("");
+    if (t.desc > 0) L.push(`Descuento: −$${Math.round(t.desc)}`);
+    L.push(p.entrega === "envio" ? `Envío: $${Math.round(t.envio)}` : `Retira en el taller (sin costo de envío)`);
+    L.push(`*TOTAL: $${t.total} UYU*`);
+    L.push("");
+    L.push(`Listo en ${n(p.plazoDias)} día(s) hábiles desde la seña.`);
+    L.push(`Este presupuesto vale hasta el ${vence}.`);
+    if (p.nota) L.push(p.nota);
+    L.push("");
+    L.push(`Catálogo: ${urlTienda()}`);
+    L.push(`Instagram: @${IG_USER}`);
+    return L.join("\n");
+  }
+
+  window.anandaPresuMandar = function () {
+    if (!window.anandaPresuGuardar(true)) return;
+    const p = window.__presu;
+    const txt = textoPresu(p);
+    cerrarModalT();
+    setTimeout(() => {
+      abrirModal(`Mandar el presupuesto ${p.numero}`, `
+        <textarea id="prTexto" rows="14" class="input-dark w-full px-3 py-2 rounded-xl text-[11px] leading-relaxed">${esc(txt)}</textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="anandaPresuWhats('${esc(p.id)}')" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">WhatsApp</button>
+          <button onclick="anandaPresuCorreo()" class="py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">Correo</button>
+          <button onclick="anandaPresuCopiar()" class="py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">Copiar</button>
+          <button onclick="anandaPresuAPedido('${esc(p.id)}')" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Me lo aprobó</button>
+        </div>
+        <p class="text-[10px] text-zinc-500">"Me lo aprobó" lo pasa a pedidos con todo cargado: cliente, cantidades, precio con descuento y la forma de entrega.</p>`,
+        `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+    }, 120);
+  };
+
+  const leerPT = () => ((el("prTexto") || {}).value || "");
+
+  window.anandaPresuWhats = function (id) {
+    const p = presus().find(x => x.id === id) || {};
+    window.open("https://wa.me/" + String(p.tel || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(leerPT()), "_blank", "noopener");
+  };
+  window.anandaPresuCorreo = function () {
+    window.open("mailto:?subject=" + encodeURIComponent("Presupuesto — Creaciones Ananda.uy")
+      + "&body=" + encodeURIComponent(textoPlano(leerPT())), "_blank");
+  };
+  window.anandaPresuCopiar = async function () {
+    try { await navigator.clipboard.writeText(leerPT()); aviso("Presupuesto copiado.", "📋"); }
+    catch (e) { const c = el("prTexto"); if (c) { c.focus(); c.select(); } aviso("Copialo con Ctrl+C.", "ℹ️"); }
+  };
+
+  window.anandaPresuAPedido = function (id) {
+    const p = presus().find(x => x.id === id);
+    if (!p) return;
+    if (p.estado === "Aprobado") return aviso("Ese presupuesto ya se pasó a pedidos.", "ℹ️");
+    const t = totalPresu(p);
+    const factor = t.items > 0 ? (t.items - t.desc) / t.items : 1;
+    const hoy = hoyStr();
+    const entregaEl = new Date(Date.now() + n(p.plazoDias) * 86400000).toISOString().slice(0, 10);
+    p.items.forEach((i, k) => {
+      const bruto = n(i.cant) * n(i.precio);
+      const cobrado = Math.round(bruto * factor);
+      const art = i.articleId ? state.articles.find(a => a.id === i.articleId) : null;
+      const o = {
+        id: uid("PED"), date: hoy, dueDate: entregaEl, client: p.cliente,
+        articleId: i.articleId || "", articleName: i.nombre, qty: n(i.cant),
+        total: cobrado + (k === 0 ? t.envio : 0),
+        listTotal: bruto + (k === 0 ? t.envio : 0),
+        discount: Math.max(0, bruto - cobrado),
+        discountPct: n(p.descPct),
+        unitCost: art ? Math.round(costoUnit(art) * 100) / 100 : 0,
+        status: "En Producción",
+        nota: `Del presupuesto ${p.numero}`, presupuestoId: p.id
+      };
+      aplicarEntrega(o, k === 0
+        ? { entrega: p.entrega, envioCobrado: t.envio, envioCosto: 0 }
+        : { entrega: p.entrega });
+      state.orders.unshift(o);
+      if (art) art.stock = Math.max(0, n(art.stock) - n(i.cant));
+    });
+    p.estado = "Aprobado";
+    p.aprobadoEl = hoy;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    try { pintarPresus(); } catch (e) {}
+    aviso(`${p.items.length} pedido(s) creados desde el presupuesto ${p.numero}. Revisá el costo del envío.`, "✅");
+  };
+
+  window.anandaPresuBorrar = function (id) {
+    const L = presus();
+    const i = L.findIndex(x => x.id === id);
+    if (i < 0) return;
+    if (!confirm(`¿Borrar el presupuesto ${L[i].numero}? No se puede deshacer.`)) return;
+    L.splice(i, 1);
+    persistState();
+    pintarPresus();
+    aviso("Presupuesto borrado.", "🗑️");
+  };
+
+  function pintarPresus() {
+    const caja = el("anandaPresus");
+    if (!caja) return;
+    const L = presus();
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i> Presupuestos
+            </h3>
+            <p class="text-[11px] text-zinc-400 mt-1">Lo que le pasás al cliente antes de que te diga que sí.</p>
+          </div>
+          <button onclick="anandaPresupuesto()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Nuevo</button>
+        </div>
+        ${!L.length ? `<p class="text-[11px] text-zinc-500 py-2">Todavía no hiciste ninguno.</p>`
+          : `<div class="space-y-1.5 max-h-80 overflow-y-auto">${L.map(p => {
+              const t = totalPresu(p);
+              const ap = p.estado === "Aprobado";
+              return `
+              <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs text-white font-semibold truncate">${esc(p.numero)} · ${esc(p.cliente || "Sin cliente")}</p>
+                  <p class="text-[10px] text-zinc-500">${esc(p.fecha)} · ${(p.items || []).length} ítem(s) · ${pesos(t.total)}
+                    <span class="ml-1 px-1.5 py-0.5 rounded ${ap ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-700/40 text-zinc-300"}">${esc(p.estado || "Borrador")}</span></p>
+                </div>
+                <button onclick="anandaPresupuesto('${esc(p.id)}')" class="px-2 py-1 rounded-lg bg-zinc-800 text-zinc-200 text-[11px] font-bold">Abrir</button>
+                <button onclick="anandaPresuBorrar('${esc(p.id)}')" class="px-2 py-1 rounded-lg bg-zinc-800 text-rose-400 text-[11px]">×</button>
+              </div>`; }).join("")}</div>`}
+      </div>`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function cajaPresus() {
+    if (el("anandaPresus")) return pintarPresus();
+    const ref = el("ordersListContainer");
+    const panel = el("panel-orders");
+    if (panel) {
+      panel.insertAdjacentHTML("afterbegin", `<div id="anandaPresus" class="mb-4"></div>`);
+      pintarPresus();
+    } else if (ref && ref.parentElement) {
+      ref.parentElement.insertAdjacentHTML("beforebegin", `<div id="anandaPresus" class="mb-4"></div>`);
+      pintarPresus();
+    }
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -2530,11 +3380,16 @@
       campoTipoGasto();
       camposPedido();
       campoDescuento();
+      campoEntregaPedido();
       crearPestanaVentas();
       vendedores();
       campoVendedorPedido();
+      crearPestanaInicio();
+      botonBuscar();
+      try { cajaPresus(); } catch (e) {}
       estiloGrande();
       barraAbajo();
+      try { cajaRespaldo(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -2546,5 +3401,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo };
 })();
