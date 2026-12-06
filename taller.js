@@ -7801,6 +7801,23 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= el logo de verdad en la cabecera ======================= */
+
+  function logoCabecera() {
+    const viejo = document.querySelector("svg #gGrad");
+    const svg = viejo ? viejo.closest("svg") : null;
+    if (!svg) return;
+    const aro = svg.parentElement;
+    svg.outerHTML = `<img id="anandaLogo" src="logo.png?v=2" alt="Creaciones Ananda"
+      class="w-full h-full rounded-full object-cover bg-black">`;
+    /* el logo ya trae su propio aro de laureles, así que el borde de afuera sobra */
+    if (aro) {
+      aro.classList.remove("ananda-gradient", "p-0.5");
+      aro.classList.add("ring-1", "ring-purple-800/50");
+    }
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -7818,6 +7835,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { crearPestanaYoga(); } catch (e) {}
       try { botonResetCalc(); } catch (e) {}
       try { crearPestanaSeguridad(); campoCodigo(); } catch (e) {}
+      try { logoCabecera(); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
       estiloGrande();
