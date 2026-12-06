@@ -1301,10 +1301,13 @@
     const stock = n(art.stock);
     const L = [];
     L.push(`🖨️ *${art.name}* — Creaciones Ananda.uy`);
+    if (art.descripcion) { L.push(""); L.push(String(art.descripcion).slice(0, 400)); L.push(""); }
     if (art.category) L.push(`Categoría: ${art.category}`);
     if (art.dimensions) L.push(`Medidas: ${art.dimensions}`);
     const mat = materialDe(art);
     if (mat) L.push(`Material: ${mat}`);
+    const llevaIns = insuDe(art).map(x => x.nombre).filter(Boolean);
+    if (llevaIns.length) L.push(`Incluye: ${llevaIns.join(", ")}`);
     L.push(conPrecio && art.priceMode !== "quote"
       ? `Precio: $${Math.round(n(art.retailPrice))} UYU`
       : `Precio: te paso presupuesto sin compromiso`);
@@ -3629,36 +3632,8 @@
 
   /* ---------- 1. calculadora: colores extra ---------- */
 
-  function bloqueReceta() {
-    if (el("anandaReceta")) return;
-    const ref = el("calcFilamentTechPreview");
-    if (!ref) return;
-    ref.insertAdjacentHTML("afterend", `
-      <div id="anandaReceta" class="mt-2 p-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-semibold text-zinc-300">Otros colores de la misma pieza</span>
-          <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar color</button>
-        </div>
-        <div id="anandaRecetaFilas" class="space-y-1.5"></div>
-        <p class="text-[11px] text-zinc-500">Los gramos de arriba son del color principal. Acá sumás los gramos de cada color extra: el costo y el descuento del stock salen de todos juntos.</p>
-      </div>`);
-  }
 
-  window.anandaAgregarColor = function () {
-    if (!state.filaments.length) return aviso("Primero cargá una bobina en Filamentos.", "⚠️");
-    const cont = el("anandaRecetaFilas");
-    if (!cont) return;
-    cont.insertAdjacentHTML("beforeend", filaFil("rc", "recalculate", "", 0, "g"));
-    try { recalculate(); } catch (e) {}
-  };
 
-  function recetaCalc() {
-    const filas = [];
-    const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
-    const gp = n((el("calcGrams") || {}).value);
-    if (prin && gp > 0) filas.push({ filId: prin.id, etiqueta: etiBob(prin), gramos: Math.round(gp * 10) / 10 });
-    return juntarFil(filas.concat(leerFil("rc")));
-  }
 
   function insumosCalc() {
     const out = [];
@@ -3688,34 +3663,6 @@
   }
 
   // suma al cálculo el costo de los colores extra
-  const recalcOriginal = window.recalculate;
-  if (typeof recalcOriginal === "function") {
-    window.recalculate = function () {
-      const r = recalcOriginal.apply(this, arguments) || {};
-      let extraG = 0, extraCosto = 0;
-      try {
-        document.querySelectorAll(".rc-fila").forEach(row => {
-          const f = state.filaments.find(x => x.id === row.querySelector(".rc-fil").value);
-          const g = n(row.querySelector(".rc-g").value);
-          if (f && g > 0) { extraG += g; extraCosto += g * merma() * porGramo(f); }
-        });
-      } catch (e) { return r; }
-      if (extraG <= 0 || !(n(r.totalCost) > 0)) return r;
-      const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
-      const matPrin = n((el("calcGrams") || {}).value) * merma() * (prin ? porGramo(prin) : 0);
-      const total = n(r.totalCost) + extraCosto;
-      const pW = Math.ceil(total * (1 + n((el("calcMarginWholesale") || {}).value) / 100));
-      const pR = Math.ceil(total * (1 + n((el("calcMarginRetail") || {}).value) / 100));
-      const pC = Math.ceil(pR * (1 + n((el("calcCardFee") || {}).value) / 100));
-      const set = (id, v) => { const e2 = el(id); if (e2) e2.textContent = "$" + Math.round(v); };
-      set("resMatCost", matPrin + extraCosto);
-      set("resTotalCost", total);
-      set("priceWholesale", pW); set("profWholesale", pW - total);
-      set("priceRetail", pR); set("profRetail", pR - total);
-      set("priceCard", pC);
-      return { ...r, totalCost: total, pWholesale: pW, pRetail: pR, pCard: pC, rawGrams: n(r.rawGrams) + extraG };
-    };
-  }
 
   // guarda la receta en el artículo nuevo y descuenta sólo si lo pediste
   const guardarCalcOriginal = window.saveArticleFromCalc;
@@ -5023,6 +4970,600 @@
     };
   }
 
+  /* ======================= ajustes de tienda, calculadora y fichas ======================= */
+
+  const IG_URL = "https://instagram.com/" + IG_USER;
+
+  let TARIFA_LUZ = 0;
+  try { if (typeof INTERNAL_ELECTRIC_RATE_PER_HOUR === "number") TARIFA_LUZ = INTERNAL_ELECTRIC_RATE_PER_HOUR; } catch (e) {}
+
+  const esTaller = () => {
+    try { return !!(typeof isAdminView !== "undefined" && isAdminView && typeof currentUser !== "undefined" && currentUser); }
+    catch (e) { return false; }
+  };
+
+  /* ---------- 1. cabecera y pie de la tienda ---------- */
+
+  function botonInstagram() {
+    if (el("anandaIG")) return;
+    const ref = el("headerWhatsappLink");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <a id="anandaIG" href="${IG_URL}" target="_blank" rel="noopener noreferrer"
+        title="Seguinos en Instagram"
+        class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-pink-950/70 hover:bg-pink-900/70 border border-pink-700/60 text-xs font-bold text-pink-300 transition">
+        <i data-lucide="instagram" class="w-3.5 h-3.5 text-pink-400"></i>
+        <span>Instagram</span>
+      </a>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function cabeceraTienda() {
+    const taller = esTaller();
+    botonInstagram();
+
+    const badge = el("cloudStatusBadge");
+    if (badge) badge.style.display = taller ? "" : "none";
+
+    const enc = el("headerWhatsappText");
+    if (enc && !taller) enc.textContent = "WhatsApp";
+
+    const pie = el("footerWhatsappText");
+    if (pie && !taller && pie.parentElement) pie.parentElement.textContent = "Escribinos por WhatsApp";
+
+    const carro = el("cartWaNumber");
+    if (carro && !taller) {
+      const b = carro.closest("button");
+      if (b) b.innerHTML = 'Enviar por WhatsApp<span id="cartWaNumber" class="hidden"></span>';
+      else carro.textContent = "";
+    }
+
+    const pieLink = el("footerWhatsappLink");
+    if (pieLink && !el("anandaIGPie")) {
+      pieLink.insertAdjacentHTML("afterend", `
+        <a id="anandaIGPie" href="${IG_URL}" target="_blank" rel="noopener noreferrer"
+          class="flex items-center gap-1.5 text-pink-400 hover:text-pink-300 font-semibold">
+          <i data-lucide="instagram" class="w-4 h-4"></i><span>@${IG_USER}</span></a>`);
+      try { safeIcons(); } catch (e) {}
+    }
+  }
+
+  const waOriginal = window.updateWhatsAppUI;
+  if (typeof waOriginal === "function") {
+    window.updateWhatsAppUI = function () {
+      waOriginal.apply(this, arguments);
+      try { cabeceraTienda(); } catch (e) {}
+    };
+  }
+
+  const modoOriginal = window.updateModeVisibility;
+  if (typeof modoOriginal === "function") {
+    window.updateModeVisibility = function () {
+      modoOriginal.apply(this, arguments);
+      try { cabeceraTienda(); aplicarRol(); } catch (e) {}
+    };
+  }
+
+  const carritoModalOriginal = window.openCartModal;
+  if (typeof carritoModalOriginal === "function") {
+    window.openCartModal = function () {
+      carritoModalOriginal.apply(this, arguments);
+      try { cabeceraTienda(); } catch (e) {}
+    };
+  }
+
+  /* ---------- 2. calculadora con varios filamentos ---------- */
+
+  // marca · tipo · color · código, que es lo que hace falta para reconocer la bobina
+  function opcionBobina(f, sel) {
+    const partes = [f.brand, f.type, f.variant, f.color].filter(Boolean).join(" · ");
+    const cod = f.code ? " · " + f.code : "";
+    return `<option value="${esc(f.id)}"${f.id === sel ? " selected" : ""}>${esc(partes + cod)} — quedan ${Math.round(n(f.remainingGrams))}g</option>`;
+  }
+  const bobOpts2 = sel => state.filaments.map(f => opcionBobina(f, sel)).join("");
+
+  function filaFilamento(filId, g, h) {
+    return `<div class="flex items-center gap-1.5 rc-fila">
+      <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs rc-fil" onchange="recalculate()">${bobOpts2(filId)}</select>
+      <input type="number" min="0" step="0.1" value="${n(g)}" oninput="recalculate()" class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center rc-g" title="Gramos" />
+      <span class="text-[11px] text-zinc-500">g</span>
+      <input type="number" min="0" step="0.1" value="${n(h)}" oninput="recalculate()" class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center rc-h" title="Horas" />
+      <span class="text-[11px] text-zinc-500">h</span>
+      <button type="button" onclick="this.parentElement.remove(); recalculate();" class="text-rose-400 text-xs px-1">✕</button>
+    </div>`;
+  }
+
+  window.anandaAgregarColor = function () {
+    if (!state.filaments.length) return aviso("Primero cargá una bobina en Filamentos.", "⚠️");
+    const cont = el("anandaRecetaFilas");
+    if (!cont) return;
+    cont.insertAdjacentHTML("beforeend", filaFilamento("", 0, 0));
+    try { recalculate(); } catch (e) {}
+  };
+
+  // todos los filamentos de la pieza: el principal de arriba más los agregados
+  function filamentosCalc() {
+    const out = [];
+    const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
+    const gp = n((el("calcGrams") || {}).value);
+    const hp = n((el("calcHours") || {}).value) + n((el("calcMinutes") || {}).value) / 60;
+    if (prin && gp > 0) out.push({ filId: prin.id, etiqueta: etiBob(prin), gramos: Math.round(gp * 10) / 10, horas: Math.round(hp * 100) / 100, principal: true });
+    document.querySelectorAll(".rc-fila").forEach(r => {
+      const sel = r.querySelector(".rc-fil");
+      const f = state.filaments.find(x => x.id === (sel || {}).value);
+      const g = n((r.querySelector(".rc-g") || {}).value);
+      const h = n((r.querySelector(".rc-h") || {}).value);
+      if (f && (g > 0 || h > 0)) out.push({ filId: f.id, etiqueta: etiBob(f), gramos: Math.round(g * 10) / 10, horas: Math.round(h * 100) / 100 });
+    });
+    return out;
+  }
+
+  // suma los repetidos para la receta guardada
+  function recetaCalc() {
+    const m = {};
+    filamentosCalc().forEach(x => {
+      m[x.filId] = m[x.filId] || { filId: x.filId, etiqueta: x.etiqueta, gramos: 0, horas: 0 };
+      m[x.filId].gramos += n(x.gramos);
+      m[x.filId].horas += n(x.horas);
+    });
+    return Object.keys(m).map(k => ({
+      filId: k, etiqueta: m[k].etiqueta,
+      gramos: Math.round(m[k].gramos * 10) / 10,
+      horas: Math.round(m[k].horas * 100) / 100
+    })).filter(x => x.gramos > 0);
+  }
+
+  function bloqueReceta() {
+    if (el("anandaReceta")) return;
+    const ref = el("calcFilamentTechPreview");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <div id="anandaReceta" class="mt-2 p-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-zinc-300">Otros filamentos de esta pieza</span>
+          <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar filamento</button>
+        </div>
+        <div id="anandaRecetaFilas" class="space-y-1.5"></div>
+        <p class="text-[11px] text-zinc-500">El de arriba es el principal, con los gramos y las horas de más abajo. Acá sumás cada filamento extra con sus propios gramos y horas.</p>
+        <div id="anandaRecetaTotal" class="pt-2 border-t border-zinc-800/80 text-[11px] space-y-1"></div>
+        <button type="button" onclick="anandaDescontarCalc()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Descontar del stock</button>
+      </div>`);
+  }
+
+  function pintarTotalesReceta() {
+    const caja = el("anandaRecetaTotal");
+    if (!caja) return;
+    const fs = filamentosCalc();
+    const ins = insumosCalc();
+    if (!fs.length) {
+      caja.innerHTML = `<p class="text-zinc-500">Cargá los gramos del filamento principal para ver los totales.</p>`;
+      return;
+    }
+    const tipos = new Set(fs.map(x => x.filId)).size;
+    const g = Math.round(fs.reduce((a, x) => a + n(x.gramos), 0) * 10) / 10;
+    const h = Math.round(fs.reduce((a, x) => a + n(x.horas), 0) * 100) / 100;
+    const detalle = fs.map(x => {
+      const f = state.filaments.find(y => y.id === x.filId) || {};
+      return `<div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0" style="background:${esc(f.hex || "#52525b")}"></span>
+        <span class="flex-1 min-w-0 truncate text-zinc-300">${esc([f.brand, f.type, f.variant, f.color].filter(Boolean).join(" · "))}${f.code ? ` <span class="text-zinc-600">${esc(f.code)}</span>` : ""}${x.principal ? ' <span class="text-purple-400">principal</span>' : ""}</span>
+        <span class="text-zinc-400 whitespace-nowrap">${x.gramos}g · ${horasTexto(x.horas)}</span>
+      </div>`;
+    }).join("");
+    caja.innerHTML = detalle + `
+      <div class="flex flex-wrap gap-x-3 gap-y-0.5 pt-1.5 mt-1 border-t border-zinc-800/80 font-semibold">
+        <span class="text-zinc-400">Filamentos: <strong class="text-white">${tipos}</strong></span>
+        <span class="text-zinc-400">Gramos: <strong class="text-white">${g} g</strong></span>
+        <span class="text-zinc-400">Horas: <strong class="text-white">${horasTexto(h)}</strong></span>
+        ${ins.length ? `<span class="text-zinc-400">Insumos: <strong class="text-white">${ins.length}</strong></span>` : ""}
+      </div>`;
+  }
+
+  // el cálculo suma material, luz y máquina de cada filamento extra
+  const recalcLote = window.recalculate;
+  if (typeof recalcLote === "function") {
+    window.recalculate = function () {
+      const r = recalcLote.apply(this, arguments) || {};
+      let xg = 0, xh = 0, xmat = 0;
+      try {
+        document.querySelectorAll(".rc-fila").forEach(row => {
+          const f = state.filaments.find(x => x.id === row.querySelector(".rc-fil").value);
+          const g = n(row.querySelector(".rc-g").value);
+          const h = n((row.querySelector(".rc-h") || {}).value);
+          if (!f) return;
+          if (g > 0) { xg += g; xmat += g * merma() * porGramo(f); }
+          if (h > 0) xh += h;
+        });
+      } catch (e) { return r; }
+      try { pintarTotalesReceta(); } catch (e) {}
+      if ((xg <= 0 && xh <= 0) || !(n(r.totalCost) > 0)) return r;
+
+      const st = state.settings;
+      const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
+      const matPrin = n((el("calcGrams") || {}).value) * merma() * (prin ? porGramo(prin) : 0);
+      const hPrin = n((el("calcHours") || {}).value) + n((el("calcMinutes") || {}).value) / 60;
+      const tarifaMaq = n(st.printersMonthlyCost) / (n(st.monthlyHours) || 160);
+      const horas = hPrin + xh;
+      const luz = horas * TARIFA_LUZ;
+      const maq = horas * tarifaMaq;
+      const total = n(r.totalCost) + xmat + xh * (TARIFA_LUZ + tarifaMaq);
+      const pW = Math.ceil(total * (1 + n((el("calcMarginWholesale") || {}).value) / 100));
+      const pR = Math.ceil(total * (1 + n((el("calcMarginRetail") || {}).value) / 100));
+      const pC = Math.ceil(pR * (1 + n((el("calcCardFee") || {}).value) / 100));
+      const set = (id, v) => { const e2 = el(id); if (e2) e2.textContent = v; };
+      set("resTotalHours", horas.toFixed(2));
+      set("resMatCost", "$" + Math.round(matPrin + xmat));
+      set("resElecCost", "$" + Math.round(luz));
+      set("resMachineCost", "$" + Math.round(maq));
+      set("resTotalCost", "$" + Math.round(total));
+      set("priceWholesale", "$" + pW); set("profWholesale", "$" + Math.round(pW - total));
+      set("priceRetail", "$" + pR); set("profRetail", "$" + Math.round(pR - total));
+      set("priceCard", "$" + pC);
+      return { ...r, totalCost: total, pWholesale: pW, pRetail: pR, pCard: pC,
+               rawGrams: n(r.rawGrams) + xg, totalHours: horas };
+    };
+  }
+
+  // descontar desde la calculadora, sin tener que guardar el artículo
+  window.anandaDescontarCalc = function () {
+    const filas = recetaCalc(), ins = insumosCalc();
+    if (!filas.length && !ins.length) return aviso("Cargá al menos un filamento con sus gramos.", "⚠️");
+    window.__descCalc = { filas, ins };
+    abrirModal("Descontar del stock", `
+      <p class="text-zinc-400">Descuenta los filamentos y los insumos que cargaste acá arriba. No crea ningún artículo ni toca el stock de mercadería.</p>
+      <label class="block"><span class="text-zinc-400">¿Cuántas piezas imprimiste?</span>
+        <input id="dcUnid" type="number" min="1" value="1" oninput="anandaDescCalcPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <div id="dcPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 space-y-0.5"></div>`, `
+      <button type="button" onclick="anandaDescCalcConfirmar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Descontar</button>`);
+    window.anandaDescCalcPreview();
+  };
+
+  window.anandaDescCalcPreview = function () {
+    const caja = el("dcPrev");
+    if (!caja || !window.__descCalc) return;
+    const u = Math.max(1, parseInt((el("dcUnid") || {}).value) || 1);
+    const { filas, ins } = window.__descCalc;
+    const L = [];
+    filas.forEach(x => {
+      const f = state.filaments.find(y => y.id === x.filId);
+      if (!f) return;
+      const g = Math.round(n(x.gramos) * u * 10) / 10;
+      const hay = Math.round(n(f.remainingGrams));
+      L.push(`<p class="${g > hay ? "text-rose-300" : ""}">− ${g}g de ${esc(etiBob(f))} <span class="text-zinc-500">(quedan ${hay}g${g > hay ? ", no alcanza" : ""})</span></p>`);
+    });
+    ins.forEach(x => {
+      const s = state.supplies.find(y => y.id === x.supId);
+      if (!s) return;
+      const c = Math.round(n(x.cant) * u * 100) / 100;
+      L.push(`<p class="${c > n(s.qty) ? "text-rose-300" : ""}">− ${c} de ${esc(s.name)} <span class="text-zinc-500">(quedan ${n(s.qty)}${c > n(s.qty) ? ", no alcanza" : ""})</span></p>`);
+    });
+    caja.innerHTML = (L.join("") || `<p class="text-zinc-500">Nada para descontar.</p>`) +
+      `<p class="pt-1 text-white font-semibold">${pesos(costoReceta(filas, ins) * u)} de material</p>`;
+  };
+
+  window.anandaDescCalcConfirmar = function () {
+    if (!window.__descCalc) return cerrarModalT();
+    const u = Math.max(1, parseInt((el("dcUnid") || {}).value) || 1);
+    const { filas, ins } = window.__descCalc;
+    const nombre = ((el("artName") || {}).value || "").trim() || "Impresión suelta";
+    const r = aplicarConsumo({ id: "", name: nombre, stock: 0 }, u, filas, ins, false);
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    if (r.faltan.length) aviso("Descontado, pero ojo: " + r.faltan[0], "⚠️");
+    else aviso(`Descontado: ${pesos(r.costo)} de material.`, "📦");
+  };
+
+  /* ---------- 3. descripción del artículo ---------- */
+
+  function campoDescripcionCalc() {
+    if (el("artDescripcion")) return;
+    const ref = el("artName");
+    if (!ref || !ref.parentElement) return;
+    ref.parentElement.insertAdjacentHTML("afterend", `
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-zinc-300 mb-1">Descripción para la tienda y las redes</label>
+        <textarea id="artDescripcion" rows="2" placeholder="Ej: Llavero de la luna en relieve, liviano y resistente. Ideal para regalo."
+          class="input-dark w-full px-3 py-2 rounded-xl text-sm"></textarea>
+      </div>`);
+  }
+
+  function campoCodigoDesc() {
+    if (el("editArtCodigo")) return;
+    const ref = el("editArtName");
+    if (!ref || !ref.parentElement) return;
+    const art = state.articles.find(a => a.id === window.__editArtId) || {};
+    ref.parentElement.insertAdjacentHTML("beforebegin", `
+      <div>
+        <label class="text-zinc-400">Número de artículo</label>
+        <input type="text" id="editArtCodigo" value="${esc(art.code || "")}" placeholder="Ej: LLA-001"
+          class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      </div>`);
+    const fin = el("editArtRetail") || el("editArtName");
+    if (fin && fin.parentElement && !el("editArtDescripcion")) {
+      fin.parentElement.insertAdjacentHTML("afterend", `
+        <div class="sm:col-span-2">
+          <label class="text-zinc-400">Descripción para la tienda y las redes</label>
+          <textarea id="editArtDescripcion" rows="2" class="input-dark w-full px-3 py-2 rounded-xl mt-1">${esc(art.descripcion || "")}</textarea>
+        </div>`);
+    }
+  }
+
+  function codigoLibre(cod, propio) {
+    const c = String(cod || "").trim().toUpperCase();
+    if (!c) return "";
+    return state.articles.some(a => a.id !== propio && String(a.code || "").toUpperCase() === c) ? null : c;
+  }
+
+  /* ---------- 4. fichas del taller con foto ---------- */
+
+  function fotosCatalogo() {
+    const grid = el("adminCatalogGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaFoto) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaFoto = "1";
+      const url = typeof safeUrl === "function" ? safeUrl(art.mediaUrl) : "";
+      card.insertAdjacentHTML("afterbegin", url
+        ? `<img src="${url}" loading="lazy" referrerpolicy="no-referrer" alt="${esc(art.name)}"
+             class="w-full h-32 object-cover rounded-xl bg-zinc-900 border border-zinc-800" />`
+        : `<div class="w-full h-32 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-950 border border-zinc-800 flex flex-col items-center justify-center gap-1 text-zinc-600">
+             <i data-lucide="image" class="w-6 h-6"></i><span class="text-[10px]">Sin foto</span></div>`);
+    });
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ---------- 5. ficha del cliente con materiales y descripción ---------- */
+
+  function fichaCliente(art) {
+    const mat = materialDe(art);
+    const ins = insuDe(art).map(x => x.nombre).filter(Boolean);
+    const L = [];
+    if (mat) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="layers" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Material: <strong class="text-white">${esc(mat)}</strong></span></p>`);
+    if (ins.length) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="package" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Incluye: <strong class="text-white">${esc(ins.join(", "))}</strong></span></p>`);
+    if (art.descripcion) L.push(`<p class="text-xs text-zinc-400 leading-relaxed">${esc(art.descripcion)}</p>`);
+    return L.join("");
+  }
+
+  /* ---------- 6. colaborador y rol ---------- */
+
+  const ROL_KEY = "ananda_rol";
+
+  function rolActual() {
+    try { return (window.__anandaRol || localStorage.getItem(ROL_KEY) || "").toLowerCase(); } catch (e) { return ""; }
+  }
+
+  function aplicarRol() {
+    const colab = rolActual() === "colaborador";
+    ["tab-balance", "tab-workshop"].forEach(id => {
+      const t = el(id);
+      if (t) t.style.display = colab ? "none" : "";
+    });
+    document.querySelectorAll('#anandaNavAbajo button[data-t="balance"], #anandaNavAbajo button[data-t="workshop"]')
+      .forEach(b => { b.style.display = colab ? "none" : ""; });
+    if (colab) {
+      try {
+        const act = window.__anandaTab || "";
+        if (act === "balance" || act === "workshop") setAdminTab("inicio");
+      } catch (e) {}
+    }
+  }
+
+  const gasOriginal = window.gas;
+  if (typeof gasOriginal === "function") {
+    window.gas = function (accion) {
+      const p = gasOriginal.apply(this, arguments);
+      if (accion === "iniciarSesion" && p && typeof p.then === "function") {
+        p.then(res => {
+          try {
+            const r = res && res.rol ? String(res.rol).toLowerCase() : "";
+            window.__anandaRol = r;
+            localStorage.setItem(ROL_KEY, r);
+            setTimeout(aplicarRol, 400);
+          } catch (e) {}
+        }).catch(() => {});
+      }
+      return p;
+    };
+  }
+
+  function bloqueUsuarios() {
+    const caja = el("usersListContainer");
+    if (!caja || el("anandaBtnColab")) return;
+    caja.insertAdjacentHTML("beforeend", `
+      <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+        <p class="font-bold text-white">Agregar un colaborador</p>
+        <p class="text-zinc-400">Las contraseñas viven en el archivo <strong class="text-zinc-200">Code.gs</strong> de tu Apps Script, no en la app. Acá te armo el código exacto para pegar.</p>
+        <button type="button" id="anandaBtnColab" onclick="anandaColaborador()"
+          class="w-full py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Generar el código del colaborador</button>
+      </div>`);
+  }
+
+  window.anandaColaborador = function () {
+    abrirModal("Agregar un colaborador", `
+      <p class="text-zinc-400">Escribí los datos y te armo el bloque para pegar en Code.gs. La contraseña se queda en tu máquina: no viaja a ningún lado ni se guarda en la app.</p>
+      <label class="block"><span class="text-zinc-400">Nombre</span>
+        <input id="colNombre" type="text" placeholder="Ej: Sofía" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <label class="block"><span class="text-zinc-400">Correo con el que va a entrar</span>
+        <input id="colMail" type="email" placeholder="sofia@gmail.com" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <label class="block"><span class="text-zinc-400">Contraseña que le vas a dar</span>
+        <input id="colPass" type="text" placeholder="Elegí una que no uses en otro lado" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <label class="block"><span class="text-zinc-400">Qué va a poder ver</span>
+        <select id="colRol" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5">
+          <option value="colaborador" selected>Colaborador: sin balance ni configuración</option>
+          <option value="admin">Todo, igual que vos</option>
+        </select></label>
+      <div id="colSalida" class="hidden space-y-2"></div>`, `
+      <button type="button" onclick="anandaColabGenerar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Armar el código</button>`);
+  };
+
+  window.anandaColabGenerar = function () {
+    const nom = ((el("colNombre") || {}).value || "").trim();
+    const mail = ((el("colMail") || {}).value || "").trim().toLowerCase();
+    const pass = (el("colPass") || {}).value || "";
+    const rol = (el("colRol") || {}).value || "colaborador";
+    if (!nom || !mail || !pass) return aviso("Completá nombre, correo y contraseña.", "⚠️");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return aviso("Ese correo no parece válido.", "⚠️");
+    if (pass.length < 8) return aviso("Poné una contraseña de 8 caracteres o más.", "⚠️");
+    const q = s => String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const codigo =
+      `// --- usuarios de Creaciones Ananda.uy ---\n` +
+      `// Pegá este bloque en Code.gs y borrá la línea vieja de ADMIN_PASS.\n` +
+      `var USUARIOS = [\n` +
+      `  { email: "creacionesananda.uy@gmail.com", pass: ADMIN_PASS, nombre: "Ananda", rol: "admin" },\n` +
+      `  { email: "${q(mail)}", pass: "${q(pass)}", nombre: "${q(nom)}", rol: "${q(rol)}" }\n` +
+      `];\n\n` +
+      `function buscarUsuario(email, pass) {\n` +
+      `  var e = String(email || "").trim().toLowerCase();\n` +
+      `  for (var i = 0; i < USUARIOS.length; i++) {\n` +
+      `    if (USUARIOS[i].email.toLowerCase() === e && USUARIOS[i].pass === pass) return USUARIOS[i];\n` +
+      `  }\n` +
+      `  return null;\n` +
+      `}\n\n` +
+      `// Dentro de iniciarSesion, donde hoy comparás la contraseña, usá esto:\n` +
+      `//   var u = buscarUsuario(email, pass);\n` +
+      `//   if (!u) return { ok: false, error: "Correo o contraseña incorrectos." };\n` +
+      `// y en la respuesta agregá:  nombre: u.nombre, rol: u.rol`;
+    const caja = el("colSalida");
+    if (!caja) return;
+    caja.classList.remove("hidden");
+    caja.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800">
+        <pre id="colCodigo" class="text-[10px] text-zinc-300 whitespace-pre-wrap break-all font-mono">${esc(codigo)}</pre>
+      </div>
+      <button type="button" onclick="anandaColabCopiar()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Copiar el código</button>
+      <ol class="text-[11px] text-zinc-400 list-decimal list-inside space-y-0.5">
+        <li>Abrí tu proyecto en script.google.com y entrá a Code.gs.</li>
+        <li>Pegá el bloque arriba de todo y ajustá iniciarSesion como dicen los comentarios.</li>
+        <li>Implementar → Administrar implementaciones → editar → Nueva versión → Implementar.</li>
+        <li>Listo: ${esc(nom)} entra con su correo y su contraseña.</li>
+      </ol>
+      <p class="text-[11px] text-amber-300">Guardá la contraseña en un lugar seguro: la app no la guarda.</p>`;
+  };
+
+  window.anandaColabCopiar = function () {
+    const e2 = el("colCodigo");
+    if (!e2) return;
+    const t = e2.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(() => aviso("Código copiado.", "📋")).catch(() => aviso("No pude copiar: seleccionalo a mano.", "⚠️"));
+    } else aviso("Seleccioná el texto y copialo a mano.", "ℹ️");
+  };
+
+  /* ---------- enganches ---------- */
+
+  const tiendaLote = window.renderPublicStore;
+  if (typeof tiendaLote === "function") {
+    window.renderPublicStore = function () {
+      tiendaLote.apply(this, arguments);
+      try {
+        cabeceraTienda();
+        const grid = el("publicGrid");
+        if (!grid) return;
+        grid.querySelectorAll(":scope > div").forEach(card => {
+          if (card.dataset.anandaFicha) return;
+          const ref = card.querySelector("[data-a]");
+          if (!ref) return;
+          const art = state.articles.find(a => a.id === ref.dataset.a);
+          if (!art) return;
+          card.dataset.anandaFicha = "1";
+          const h = fichaCliente(art);
+          if (!h) return;
+          const med = card.querySelector('[data-lucide="ruler"]');
+          const destino = med ? med.closest("p") : null;
+          if (destino) destino.insertAdjacentHTML("afterend", h);
+          else {
+            const t = card.querySelector("h3");
+            if (t) t.insertAdjacentHTML("afterend", h);
+          }
+        });
+        try { safeIcons(); } catch (e) {}
+      } catch (e) { console.warn("ficha cliente:", e); }
+    };
+  }
+
+  const catalogoLote = window.renderAdminCatalog;
+  if (typeof catalogoLote === "function") {
+    window.renderAdminCatalog = function () {
+      catalogoLote.apply(this, arguments);
+      try { fotosCatalogo(); } catch (e) {}
+    };
+  }
+
+  const edicionLote = window.openEditArticleModal;
+  if (typeof edicionLote === "function") {
+    window.openEditArticleModal = function () {
+      edicionLote.apply(this, arguments);
+      try { campoCodigoDesc(); } catch (e) {}
+    };
+  }
+
+  const guardarEdLote = window.saveEditedArticle;
+  if (typeof guardarEdLote === "function") {
+    window.saveEditedArticle = function () {
+      const id = (el("editArtId") || {}).value;
+      const cod = (el("editArtCodigo") || {}).value;
+      const desc = (el("editArtDescripcion") || {}).value;
+      if (cod !== undefined && String(cod).trim()) {
+        if (codigoLibre(cod, id) === null) return aviso("Ese número de artículo ya lo usa otro. Poné uno distinto.", "⚠️");
+      }
+      guardarEdLote.apply(this, arguments);
+      const art = state.articles.find(a => a.id === id);
+      if (!art) return;
+      let toco = false;
+      if (cod !== undefined && String(cod).trim()) { art.code = String(cod).trim().toUpperCase(); toco = true; }
+      if (desc !== undefined) {
+        const d = String(desc).trim();
+        if (d) { art.descripcion = d; toco = true; } else if (art.descripcion) { delete art.descripcion; toco = true; }
+      }
+      if (toco) { persistState(); try { refreshAllUI(); } catch (e) {} }
+    };
+  }
+
+  const guardarCalcLote = window.saveArticleFromCalc;
+  if (typeof guardarCalcLote === "function") {
+    window.saveArticleFromCalc = async function () {
+      const d = ((el("artDescripcion") || {}).value || "").trim();
+      const antes = state.articles.length;
+      await guardarCalcLote.apply(this, arguments);
+      if (state.articles.length <= antes) return;
+      const art = state.articles[0];
+      const rec = recetaCalc();
+      if (rec.length) art.receta = rec;
+      if (d) art.descripcion = d;
+      if (d || rec.length) persistState();
+      const c = el("artDescripcion");
+      if (c) c.value = "";
+    };
+  }
+
+  const calcSelectsLote = window.populateCalcSelects;
+  if (typeof calcSelectsLote === "function") {
+    window.populateCalcSelects = function () {
+      calcSelectsLote.apply(this, arguments);
+      try {
+        campoDescripcionCalc();
+        document.querySelectorAll(".rc-fil").forEach(s => {
+          const v = s.value;
+          s.innerHTML = bobOpts2(v);
+          if (v) s.value = v;
+        });
+        pintarTotalesReceta();
+      } catch (e) {}
+    };
+  }
+
+  const tallerLote = window.renderWorkshopTab;
+  if (typeof tallerLote === "function") {
+    window.renderWorkshopTab = function () {
+      tallerLote.apply(this, arguments);
+      try { bloqueUsuarios(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -5043,6 +5584,7 @@
       barraAbajo();
       try { cajaRespaldo(); } catch (e) {}
       try { bloqueReceta(); selectorDescuento(); } catch (e) {}
+      try { cabeceraTienda(); campoDescripcionCalc(); pintarTotalesReceta(); aplicarRol(); bloqueUsuarios(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -5054,5 +5596,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual };
 })();
