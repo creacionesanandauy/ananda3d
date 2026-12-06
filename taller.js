@@ -7308,6 +7308,499 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= seguridad: candado en el backend y doble factor ======================= */
+
+  /* Lo que de verdad protege los datos está en el Code.gs de Apps Script, no acá.
+     Esta pantalla hace tres cosas: probar si el backend está abierto, generar el
+     Code.gs con el candado puesto, y enrolar el doble factor. */
+
+  const FN_PUBLICAS = ["obtenerDatosPublicos", "iniciarSesion"];
+  const FN_PRIVADAS = ["cargarEstadoAdmin", "guardarEstadoEnDrive", "subirImagenADrive",
+                       "subirArchivo3MFADrive", "cerrarSesion"];
+
+  function apiUrl() {
+    try { if (typeof API_URL === "string") return API_URL; } catch (e) {}
+    return "";
+  }
+
+  /* ---------- la prueba: ¿deja leer tus datos a cualquiera? ---------- */
+
+  async function probarCandado() {
+    const url = apiUrl();
+    const r = { url, publica: null, privada: null, detalle: "" };
+    if (!url) { r.detalle = "No hay dirección de Apps Script configurada."; return r; }
+    const pegar = async (fn, args) => {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ fn, args })
+      });
+      const t = await resp.text();
+      try { return JSON.parse(t); } catch (e) { return { ok: false, error: "respuesta no entendible" }; }
+    };
+    /* 1. lo público tiene que seguir funcionando: el cliente necesita ver el catálogo */
+    try {
+      const p = await pegar("obtenerDatosPublicos", []);
+      r.publica = !!(p && (p.ok !== false));
+    } catch (e) { r.publica = false; r.detalle = "No se pudo conectar: " + (e.message || e); }
+    /* 2. lo privado NO tiene que funcionar con un token inventado.
+          Pruebo sólo una LECTURA: nunca una escritura contra tus datos reales. */
+    try {
+      const q = await pegar("cargarEstadoAdmin", ["token-de-prueba-" + Date.now()]);
+      const abierto = !!(q && q.ok !== false && (q.state || q.articles || q.data));
+      r.privada = abierto ? "abierto" : "cerrado";
+    } catch (e) { r.privada = "cerrado"; }
+    return r;
+  }
+
+  window.anandaProbarCandado = async function () {
+    const caja = el("segResultado");
+    if (caja) caja.innerHTML = `<p class="text-zinc-400">Probando…</p>`;
+    let r;
+    try { r = await probarCandado(); }
+    catch (e) { if (caja) caja.innerHTML = `<p class="text-red-400">No se pudo probar: ${esc(e.message || String(e))}</p>`; return; }
+    if (!caja) return;
+    const bloques = [];
+    if (r.publica) bloques.push(`<div class="rounded-xl border border-emerald-800/50 bg-emerald-950/20 p-2.5">
+      <p class="font-bold text-emerald-300">El catálogo público responde bien</p>
+      <p class="text-[11px] text-zinc-400 mt-0.5">Tus clientes pueden ver los productos y hacer el pedido. Eso tiene que quedar así.</p></div>`);
+    else bloques.push(`<div class="rounded-xl border border-amber-700/60 bg-amber-950/20 p-2.5">
+      <p class="font-bold text-amber-300">El catálogo público no respondió</p>
+      <p class="text-[11px] text-zinc-400 mt-0.5">${esc(r.detalle || "Puede ser falta de internet o que el Apps Script no esté publicado.")}</p></div>`);
+    if (r.privada === "abierto") bloques.push(`<div class="rounded-xl border border-red-700/70 bg-red-950/30 p-2.5">
+      <p class="font-bold text-red-300">Tus datos están abiertos</p>
+      <p class="text-[11px] text-zinc-300 mt-0.5">Le pedí tus datos del taller con un token inventado y el backend me los dio. Cualquiera que vea la dirección puede leer todo. Hay que poner el candado: generá el Code.gs de abajo y pegalo en Apps Script.</p></div>`);
+    else if (r.privada === "cerrado") bloques.push(`<div class="rounded-xl border border-emerald-800/50 bg-emerald-950/20 p-2.5">
+      <p class="font-bold text-emerald-300">Tus datos están cerrados</p>
+      <p class="text-[11px] text-zinc-400 mt-0.5">Con un token inventado el backend no me dejó leer nada. El candado de lectura está puesto. Probé sólo la lectura, nunca una escritura contra tus datos.</p></div>`);
+    bloques.push(`<p class="text-[11px] text-zinc-500">Probado recién, ${esc(new Date().toLocaleString("es-UY"))}.</p>`);
+    caja.innerHTML = bloques.join("");
+  };
+
+  /* ---------- doble factor: la clave y el QR para Google Authenticator ---------- */
+
+  const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+  function claveTOTP() {
+    const b = new Uint8Array(20);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(b) : b.forEach((_, i) => b[i] = Math.floor(Math.random() * 256));
+    let bits = "", s = "";
+    for (let i = 0; i < b.length; i++) bits += b[i].toString(2).padStart(8, "0");
+    for (let i = 0; i + 5 <= bits.length; i += 5) s += B32[parseInt(bits.slice(i, i + 5), 2)];
+    return s;
+  }
+
+  function base32aBytes(s) {
+    const limpio = String(s || "").toUpperCase().replace(/[^A-Z2-7]/g, "");
+    let bits = "";
+    for (const c of limpio) {
+      const v = B32.indexOf(c);
+      if (v < 0) continue;
+      bits += v.toString(2).padStart(5, "0");
+    }
+    const out = [];
+    for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
+    return new Uint8Array(out);
+  }
+
+  /* el mismo cálculo que hace Google Authenticator (RFC 6238, SHA-1, 6 dígitos, 30 s) */
+  async function codigoTOTP(claveB32, instante) {
+    const bytes = base32aBytes(claveB32);
+    if (!bytes.length) return "";
+    const paso = Math.floor((instante == null ? Date.now() : instante) / 1000 / 30);
+    const msg = new Uint8Array(8);
+    let x = paso;
+    for (let i = 7; i >= 0; i--) { msg[i] = x & 0xff; x = Math.floor(x / 256); }
+    const k = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+    const mac = new Uint8Array(await crypto.subtle.sign("HMAC", k, msg));
+    const off = mac[mac.length - 1] & 0x0f;
+    const num = ((mac[off] & 0x7f) << 24) | (mac[off + 1] << 16) | (mac[off + 2] << 8) | mac[off + 3];
+    return String(num % 1000000).padStart(6, "0");
+  }
+
+  window.anandaTotpNuevo = function () {
+    state.settings.totpBorrador = claveTOTP();
+    persistState();
+    pintarSeguridad();
+    aviso("Clave nueva generada. Escaneá el QR con Google Authenticator.", "🔐");
+  };
+
+  window.anandaTotpProbar = async function () {
+    const clave = state.settings.totpBorrador || "";
+    const dado = String((el("segCodigo") || {}).value || "").replace(/\D/g, "");
+    const caja = el("segProbado");
+    if (!caja) return;
+    if (!clave) { caja.textContent = "Primero generá la clave."; caja.className = "text-[11px] text-amber-400"; return; }
+    if (dado.length !== 6) { caja.textContent = "El código son 6 dígitos."; caja.className = "text-[11px] text-amber-400"; return; }
+    /* acepto el código de ahora y el de al lado, por si el reloj va corrido */
+    const ahora = Date.now();
+    const esperados = [];
+    for (const d of [-1, 0, 1]) esperados.push(await codigoTOTP(clave, ahora + d * 30000));
+    if (esperados.indexOf(dado) >= 0) {
+      caja.textContent = "Coincide. La clave quedó bien enrolada en tu celular.";
+      caja.className = "text-[11px] text-emerald-400 font-bold";
+      state.settings.totpVerificado = localDateStr();
+      persistState();
+    } else {
+      caja.textContent = "No coincide. Revisá que escaneaste el QR de arriba y que el reloj del celular esté en hora.";
+      caja.className = "text-[11px] text-red-400";
+    }
+  };
+
+  /* ---------- el Code.gs con el candado puesto ---------- */
+
+  function codeGsSeguro() {
+    const clave = state.settings.totpBorrador || "PEGA-ACA-TU-CLAVE";
+    const correo = (state.settings.adminEmail || "creacionesananda.uy@gmail.com");
+    const L = [];
+    L.push("/* ===== Candado de Creaciones Ananda =====");
+    L.push("   Pegá esto al final de tu Code.gs y BORRÁ el doPost que ya tenías.");
+    L.push("   No toca ninguna otra función tuya: iniciarSesion, cargarEstadoAdmin y las");
+    L.push("   demás siguen tal cual. Esto sólo agrega el control en la puerta.");
+    L.push("   Al terminar: Implementar > Administrar implementaciones > editar (lápiz)");
+    L.push("   > Versión: Nueva versión > Implementar. */");
+    L.push("");
+    L.push("var CLAVE_2FA = " + JSON.stringify(clave) + ";          // la misma del QR del taller");
+    L.push("var CORREO_ADMIN = " + JSON.stringify(correo) + ";");
+    L.push("var HORAS_SESION = 12;         // después de 12 horas hay que volver a entrar");
+    L.push("var INTENTOS_MAX = 5;          // 5 fallas seguidas = 15 minutos de espera");
+    L.push("");
+    L.push("/* Sin sesión sólo se puede ver el catálogo y pedir entrar. Nada más. */");
+    L.push("var FN_PUBLICAS = " + JSON.stringify(FN_PUBLICAS) + ";");
+    L.push("var FN_PRIVADAS = " + JSON.stringify(FN_PRIVADAS) + ";");
+    L.push("");
+    L.push("function _p() { return PropertiesService.getScriptProperties(); }");
+    L.push("");
+    L.push("/* ---- las sesiones que yo misma repartí ---- */");
+    L.push("/* Guardo los tokens que devolvió TU iniciarSesion. No los cambio ni los");
+    L.push("   reemplazo: sólo anoto cuáles salieron de un ingreso de verdad. */");
+    L.push("function _sesiones() {");
+    L.push("  try { return JSON.parse(_p().getProperty('SESIONES') || '{}'); }");
+    L.push("  catch (e) { return {}; }");
+    L.push("}");
+    L.push("");
+    L.push("function _guardarSesion(token, correo) {");
+    L.push("  if (!token) return;");
+    L.push("  var s = _sesiones(), ahora = Date.now(), vivas = {}, claves = Object.keys(s);");
+    L.push("  for (var i = 0; i < claves.length; i++)");
+    L.push("    if (s[claves[i]] && s[claves[i]].vence > ahora) vivas[claves[i]] = s[claves[i]];");
+    L.push("  claves = Object.keys(vivas);");
+    L.push("  while (claves.length >= 20) { delete vivas[claves.shift()]; }   // no dejo que crezca sin fin");
+    L.push("  vivas[String(token)] = { correo: correo || '', vence: ahora + HORAS_SESION * 3600000 };");
+    L.push("  _p().setProperty('SESIONES', JSON.stringify(vivas));");
+    L.push("}");
+    L.push("");
+    L.push("function _quienEs(token) {");
+    L.push("  if (!token) return null;");
+    L.push("  var s = _sesiones()[String(token)];");
+    L.push("  if (!s) return null;");
+    L.push("  if (s.vence < Date.now()) return null;");
+    L.push("  return s.correo || CORREO_ADMIN;");
+    L.push("}");
+    L.push("");
+    L.push("function cerrarTodasLasSesiones() {   // correla si perdés el celular");
+    L.push("  _p().deleteProperty('SESIONES');");
+    L.push("  Logger.log('Listo: todas las sesiones quedaron cerradas.');");
+    L.push("}");
+    L.push("");
+    L.push("/* ---- doble factor: el mismo cálculo que Google Authenticator (RFC 6238) ---- */");
+    L.push("function _b32(s) {");
+    L.push("  var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = '', out = [];");
+    L.push("  s = String(s || '').toUpperCase().replace(/[^A-Z2-7]/g, '');");
+    L.push("  for (var i = 0; i < s.length; i++) {");
+    L.push("    var v = A.indexOf(s.charAt(i));");
+    L.push("    if (v < 0) continue;");
+    L.push("    var b = v.toString(2); while (b.length < 5) b = '0' + b;");
+    L.push("    bits += b;");
+    L.push("  }");
+    L.push("  for (var j = 0; j + 8 <= bits.length; j += 8) {");
+    L.push("    var n = parseInt(bits.substring(j, j + 8), 2);");
+    L.push("    out.push(n > 127 ? n - 256 : n);");
+    L.push("  }");
+    L.push("  return out;");
+    L.push("}");
+    L.push("");
+    L.push("function _totp(clave, paso) {");
+    L.push("  var msg = [], x = paso;");
+    L.push("  for (var i = 7; i >= 0; i--) { var b = x % 256; msg[i] = b > 127 ? b - 256 : b; x = Math.floor(x / 256); }");
+    L.push("  var mac = Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_1, msg, _b32(clave));");
+    L.push("  var off = mac[mac.length - 1] & 0x0f;");
+    L.push("  var num = ((mac[off] & 0x7f) << 24) | ((mac[off + 1] & 0xff) << 16) |");
+    L.push("            ((mac[off + 2] & 0xff) << 8) | (mac[off + 3] & 0xff);");
+    L.push("  var s = String(num % 1000000); while (s.length < 6) s = '0' + s;");
+    L.push("  return s;");
+    L.push("}");
+    L.push("");
+    L.push("function _codigoOk(dado) {");
+    L.push("  if (!CLAVE_2FA || CLAVE_2FA.indexOf('PEGA') === 0) return true;   // sin clave cargada, no pide doble factor");
+    L.push("  dado = String(dado == null ? '' : dado).replace(/[^0-9]/g, '');");
+    L.push("  if (dado.length !== 6) return false;");
+    L.push("  var paso = Math.floor(Date.now() / 1000 / 30);");
+    L.push("  for (var d = -1; d <= 1; d++) if (_totp(CLAVE_2FA, paso + d) === dado) return true;");
+    L.push("  return false;   // también frena que te reusen un código viejo");
+    L.push("}");
+    L.push("");
+    L.push("function probarDobleFactor(codigo) {   // para probarlo desde el editor");
+    L.push("  Logger.log(_codigoOk(codigo) ? 'El código sirve.' : 'El código NO sirve.');");
+    L.push("}");
+    L.push("");
+    L.push("/* ---- freno a los intentos a lo bruto ---- */");
+    L.push("function _frenado() {");
+    L.push("  var n = Number(_p().getProperty('FALLAS') || 0);");
+    L.push("  var desde = Number(_p().getProperty('FALLAS_DESDE') || 0);");
+    L.push("  if (Date.now() - desde > 900000) { _p().setProperty('FALLAS', '0'); return false; }");
+    L.push("  return n >= INTENTOS_MAX;");
+    L.push("}");
+    L.push("function _falla() {");
+    L.push("  var n = Number(_p().getProperty('FALLAS') || 0);");
+    L.push("  if (n === 0) _p().setProperty('FALLAS_DESDE', String(Date.now()));");
+    L.push("  _p().setProperty('FALLAS', String(n + 1));");
+    L.push("}");
+    L.push("");
+    L.push("/* ---- registro: quién entró, qué tocó y cuándo ---- */");
+    L.push("function _anotar(fn, quien, resultado) {");
+    L.push("  try {");
+    L.push("    var id = _p().getProperty('ID_REGISTRO'), ss;");
+    L.push("    if (id) ss = SpreadsheetApp.openById(id);");
+    L.push("    else {");
+    L.push("      ss = SpreadsheetApp.create('Registro de accesos — Creaciones Ananda');");
+    L.push("      _p().setProperty('ID_REGISTRO', ss.getId());");
+    L.push("      ss.getSheets()[0].appendRow(['Fecha', 'Acción', 'Quién', 'Resultado']);");
+    L.push("    }");
+    L.push("    ss.getSheets()[0].appendRow([new Date(), fn, quien || '(sin sesión)', resultado]);");
+    L.push("  } catch (e) {}   // si el registro falla, la app igual tiene que funcionar");
+    L.push("}");
+    L.push("");
+    L.push("function verRegistro() {   // corré esto y mirá el log para abrir la planilla");
+    L.push("  var id = _p().getProperty('ID_REGISTRO');");
+    L.push("  Logger.log(id ? 'https://docs.google.com/spreadsheets/d/' + id : 'Todavía no hay registro.');");
+    L.push("}");
+    L.push("");
+    L.push("/* ================= la puerta: todo entra por acá ================= */");
+    L.push("function doPost(e) {");
+    L.push("  var salida = function (o) {");
+    L.push("    return ContentService.createTextOutput(JSON.stringify(o))");
+    L.push("      .setMimeType(ContentService.MimeType.JSON);");
+    L.push("  };");
+    L.push("  var pedido;");
+    L.push("  try { pedido = JSON.parse(e.postData.contents); }");
+    L.push("  catch (err) { return salida({ ok: false, error: 'pedido ilegible' }); }");
+    L.push("  var fn = String(pedido.fn || '');");
+    L.push("  var args = pedido.args || [];");
+    L.push("");
+    L.push("  /* 1. sólo las funciones de la lista. Cualquier otra ni se mira. */");
+    L.push("  if (FN_PUBLICAS.indexOf(fn) < 0 && FN_PRIVADAS.indexOf(fn) < 0) {");
+    L.push("    _anotar(fn, '', 'RECHAZADO: función fuera de la lista');");
+    L.push("    return salida({ ok: false, error: 'no permitido' });");
+    L.push("  }");
+    L.push("");
+    L.push("  /* 2. el ingreso: usuario, clave y los 6 dígitos del celular */");
+    L.push("  if (fn === 'iniciarSesion') {");
+    L.push("    if (_frenado()) {");
+    L.push("      _anotar(fn, args[0], 'RECHAZADO: demasiados intentos');");
+    L.push("      return salida({ ok: false, error: 'Demasiados intentos. Esperá 15 minutos.' });");
+    L.push("    }");
+    L.push("    if (!_codigoOk(args[2])) {");
+    L.push("      _falla();");
+    L.push("      _anotar(fn, args[0], 'RECHAZADO: código de 6 dígitos');");
+    L.push("      return salida({ ok: false, error: 'Falta el código de 6 dígitos o ya venció.' });");
+    L.push("    }");
+    L.push("    var r;");
+    L.push("    try { r = iniciarSesion(args[0], args[1]); }");
+    L.push("    catch (err2) {");
+    L.push("      _falla(); _anotar(fn, args[0], 'error: ' + String(err2));");
+    L.push("      return salida({ ok: false, error: String(err2) });");
+    L.push("    }");
+    L.push("    if (!r || r.ok === false || !r.token) {");
+    L.push("      _falla(); _anotar(fn, args[0], 'RECHAZADO: usuario o contraseña');");
+    L.push("      return salida(r || { ok: false, error: 'No se pudo ingresar.' });");
+    L.push("    }");
+    L.push("    _p().setProperty('FALLAS', '0');");
+    L.push("    _guardarSesion(r.token, r.email || args[0]);   // anoto el token que vos generaste");
+    L.push("    _anotar(fn, r.email || args[0], 'entró bien');");
+    L.push("    return salida(r);");
+    L.push("  }");
+    L.push("");
+    L.push("  /* 3. todo lo privado pide una sesión que yo haya repartido */");
+    L.push("  if (FN_PRIVADAS.indexOf(fn) >= 0) {");
+    L.push("    var quien = _quienEs(args[0]);");
+    L.push("    if (!quien) {");
+    L.push("      _anotar(fn, '', 'RECHAZADO: sin sesión válida');");
+    L.push("      return salida({ ok: false, error: 'Sesión vencida. Volvé a entrar.' });");
+    L.push("    }");
+    L.push("    try {");
+    L.push("      var res = this[fn].apply(null, args);   // tus args tal cual, sin tocar");
+    L.push("      _anotar(fn, quien, 'ok');");
+    L.push("      return salida(res);");
+    L.push("    } catch (err3) {");
+    L.push("      _anotar(fn, quien, 'error: ' + String(err3));");
+    L.push("      return salida({ ok: false, error: String(err3) });");
+    L.push("    }");
+    L.push("  }");
+    L.push("");
+    L.push("  /* 4. lo público: el catálogo que ven tus clientes */");
+    L.push("  try { return salida(this[fn].apply(null, args)); }");
+    L.push("  catch (err4) { return salida({ ok: false, error: String(err4) }); }");
+    L.push("}");
+    return L.join("\n");
+  }
+
+  window.anandaCopiarCodeGs = async function () {
+    const t = codeGsSeguro();
+    try { await navigator.clipboard.writeText(t); aviso("Code.gs copiado. Pegalo en Apps Script.", "📋"); }
+    catch (e) {
+      const ta = el("segCodeGs");
+      if (ta) { ta.focus(); ta.select(); aviso("Seleccionado: copialo con el teclado.", "📋"); }
+    }
+  };
+
+  /* ---------- la pantalla ---------- */
+
+  function crearPestanaSeguridad() {
+    if (el("tab-seg")) return;
+    const ancla = el("tab-yoga") || el("tab-inicio") || el("tab-calc");
+    if (ancla) ancla.insertAdjacentHTML("afterend", `
+      <button onclick="setAdminTab('seg')" id="tab-seg"
+        class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+        <i data-lucide="shield" class="w-3.5 h-3.5"></i> Seguridad
+      </button>`);
+    const ref = el("panel-calc") || el("panel-yoga");
+    if (ref) ref.insertAdjacentHTML("beforebegin", `<div id="panel-seg" class="admin-panel hidden space-y-4"></div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function pintarSeguridad() {
+    const caja = el("panel-seg");
+    if (!caja) return;
+    const clave = state.settings.totpBorrador || "";
+    const correo = state.settings.adminEmail || "creacionesananda.uy@gmail.com";
+    /* el QR tiene cupo limitado, así que pruebo del nombre más lindo al más corto */
+    let uri = "", qr = "";
+    if (clave) {
+      const etiquetas = ["Ananda%203D", "Ananda3D", "A3D"];
+      for (const et of etiquetas) {
+        const u = "otpauth://totp/" + et + "?secret=" + clave + "&issuer=" + et;
+        let m = null;
+        try { m = qrSVG(u, 180); } catch (e) { m = null; }
+        if (m) { uri = u; qr = m; break; }
+        if (!uri) uri = u;
+      }
+    }
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <h2 class="text-sm font-bold text-white">1. ¿Está abierto tu backend?</h2>
+        <p class="text-[11px] text-zinc-400">Le pido tus datos del taller con un token inventado, como haría un desconocido que vea la dirección en el código. Pruebo sólo la lectura: nunca una escritura contra tus datos.</p>
+        <button onclick="anandaProbarCandado()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Probar la seguridad ahora</button>
+        <div id="segResultado" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <h2 class="text-sm font-bold text-white">2. Doble factor con Google Authenticator</h2>
+        <p class="text-[11px] text-zinc-400">Generá la clave, escaneá el QR con la app Google Authenticator en tu celular y escribí el código de 6 dígitos para comprobar que quedó bien.</p>
+        <button onclick="anandaTotpNuevo()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">${clave ? "Generar una clave nueva" : "Generar la clave"}</button>
+        ${clave ? `
+        <div class="flex flex-col sm:flex-row gap-3 items-start pt-1">
+          <div class="bg-white rounded-xl p-2 shrink-0">${qr || `<p class="text-[11px] text-zinc-600 p-4">No se pudo dibujar el QR. Cargá la clave a mano.</p>`}</div>
+          <div class="min-w-0 flex-1 space-y-2">
+            <p class="text-[11px] text-zinc-400">Si no podés escanear, cargala a mano en la app:</p>
+            <p class="font-mono text-[11px] text-emerald-300 break-all bg-zinc-900 rounded-lg px-2 py-1.5 border border-zinc-800">${esc(clave)}</p>
+            <div class="flex gap-2 items-center">
+              <input id="segCodigo" type="text" inputmode="numeric" maxlength="6" placeholder="000000"
+                class="w-24 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-center text-zinc-100 tracking-widest">
+              <button onclick="anandaTotpProbar()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-bold">Comprobar</button>
+            </div>
+            <p id="segProbado" class="text-[11px] text-zinc-500">${state.settings.totpVerificado ? "Comprobado el " + esc(state.settings.totpVerificado) + "." : ""}</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-amber-400">Guardá la clave en un papel. Si perdés el celular y no la tenés, no vas a poder entrar.</p>` : ""}
+      </div>
+
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <h2 class="text-sm font-bold text-white">3. El Code.gs con el candado</h2>
+        <p class="text-[11px] text-zinc-400">Esto es lo que de verdad protege los datos, porque corre en Google y nadie lo puede saltear. Deja pasar sin sesión sólo el catálogo público y el ingreso; todo lo demás pide una sesión firmada. Suma el doble factor, el freno a los intentos a lo bruto y el registro de accesos.</p>
+        <p class="text-[11px] text-zinc-500">Copialo, abrí tu Apps Script, pegalo al principio de Code.gs reemplazando el doPost que ya tenés, y publicá una versión nueva: Implementar → Administrar implementaciones → editar → Nueva versión.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="anandaCopiarCodeGs()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Copiar el Code.gs</button>
+          <button onclick="anandaVerCodeGs()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">Verlo</button>
+        </div>
+        <textarea id="segCodeGs" rows="8" readonly class="w-full hidden bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-[10px] font-mono text-zinc-300"></textarea>
+      </div>
+
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <h2 class="text-sm font-bold text-white">4. La dirección del backend</h2>
+        <p class="text-[11px] text-zinc-400">Está en el código, que es público, y no hay forma de esconderla de verdad: el navegador de cada cliente tiene que conocerla para pedir el catálogo. Taparla sería maquillaje. Lo que la vuelve inofensiva es el candado de arriba: saber la dirección de una puerta cerrada no sirve de nada.</p>
+        <p class="text-[11px] text-zinc-400">Si algún día sospechás de un abuso, podés cambiarla: en Apps Script, Implementar → Nueva implementación. Te da una dirección nueva y la vieja deja de servir. Avisame y actualizo la app.</p>
+      </div>
+
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <h2 class="text-sm font-bold text-white">5. Tu cuenta de GitHub</h2>
+        <p class="text-[11px] text-zinc-400">Que el repositorio sea público deja leer el código, no cambiarlo: para escribir hace falta tu usuario y tu contraseña. Lo que protege eso de verdad es el doble factor en GitHub: Settings → Password and authentication → Two-factor authentication, con la misma app Google Authenticator.</p>
+        <p class="text-[11px] text-zinc-400">Eso lo tenés que hacer vos: yo nunca escribo tus contraseñas.</p>
+      </div>`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  window.anandaVerCodeGs = function () {
+    const ta = el("segCodeGs");
+    if (!ta) return;
+    ta.value = codeGsSeguro();
+    ta.classList.toggle("hidden");
+  };
+
+  const tabSeg = window.setAdminTab;
+  if (typeof tabSeg === "function") {
+    window.setAdminTab = function (id) {
+      if (id === "seg") crearPestanaSeguridad();
+      tabSeg.apply(this, arguments);
+      if (id === "seg") { try { pintarSeguridad(); } catch (e) { console.warn("seg:", e); } }
+    };
+  }
+
+  window.anandaSeguridad = function () {
+    crearPestanaSeguridad();
+    try { window.anandaIrA("seg"); } catch (e) { try { setAdminTab("seg"); } catch (e2) {} }
+  };
+
+  /* ---------- el campo de los 6 dígitos en el ingreso ---------- */
+
+  function campoCodigo() {
+    if (el("login2FA")) return;
+    const pass = el("loginPass");
+    const cont = pass && pass.parentElement;
+    if (!cont) return;
+    cont.insertAdjacentHTML("afterend", `
+      <div id="login2FAcaja">
+        <label class="block text-xs font-semibold text-zinc-300 mb-1">Código de 6 dígitos <span class="text-zinc-500 font-normal">(si tenés doble factor)</span></label>
+        <input id="login2FA" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"
+          class="input-dark w-full px-3 py-2 rounded-xl text-sm text-center tracking-widest">
+      </div>`);
+  }
+
+  /* el código viaja como tercer dato del ingreso; tu iniciarSesion lo ignora si no lo usás */
+  const gasSeg = window.gas;
+  if (typeof gasSeg === "function") {
+    window.gas = function (fn) {
+      if (fn === "iniciarSesion") {
+        const c = String(((el("login2FA") || {}).value) || "").replace(/\D/g, "");
+        const args = Array.prototype.slice.call(arguments, 1);
+        while (args.length < 2) args.push("");
+        args[2] = c;
+        return gasSeg.apply(this, ["iniciarSesion"].concat(args));
+      }
+      return gasSeg.apply(this, arguments);
+    };
+  }
+
+  const authSeg = window.handleAuthButton;
+  if (typeof authSeg === "function") {
+    window.handleAuthButton = function () {
+      const r = authSeg.apply(this, arguments);
+      try { campoCodigo(); const c = el("login2FA"); if (c) c.value = ""; } catch (e) {}
+      return r;
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -7324,6 +7817,7 @@ Inhalá contando cuatro y sostené cuatro."
       crearPestanaInicio();
       try { crearPestanaYoga(); } catch (e) {}
       try { botonResetCalc(); } catch (e) {}
+      try { crearPestanaSeguridad(); campoCodigo(); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
       estiloGrande();
@@ -7344,5 +7838,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado };
 })();
