@@ -6891,6 +6891,423 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= citas verificables y sorteo al azar ======================= */
+
+  /* Cada cita lleva autor y obra con el libro y el pasaje, para que cualquiera
+     pueda ir al texto y comprobarla. El castellano es mi versión del original
+     (que es de dominio público), no la copia de ninguna edición moderna.
+     Dejé afuera a propósito las frases famosas mal atribuidas, por ejemplo
+     "tenés poder sobre tu mente, no sobre los hechos de afuera" (no está en
+     Marco Aurelio), "somos lo que hacemos repetidamente" (es de Will Durant
+     resumiendo a Aristóteles) y "sé el cambio que querés ver en el mundo"
+     (no hay registro de que Gandhi lo haya dicho). */
+
+  const CITAS = [
+    ["Tal como sean tus pensamientos de cada día, así será tu mente.", "Marco Aurelio", "Meditaciones V, 16"],
+    ["Si algo de afuera te angustia, no es la cosa: es tu juicio sobre ella.", "Marco Aurelio", "Meditaciones VIII, 47"],
+    ["Quitá el juicio y queda quitada la queja.", "Marco Aurelio", "Meditaciones IV, 7"],
+    ["No hay retiro más tranquilo que el alma de uno mismo.", "Marco Aurelio", "Meditaciones IV, 3"],
+    ["Nacimos para colaborar, como los pies, las manos y los párpados.", "Marco Aurelio", "Meditaciones II, 1"],
+    ["Hacé cada cosa como si fuera la última de tu vida.", "Marco Aurelio", "Meditaciones II, 5"],
+    ["La mejor venganza es no parecerte a quien te hizo daño.", "Marco Aurelio", "Meditaciones VI, 6"],
+    ["Mirá adentro: ahí está la fuente del bien, y nunca se agota.", "Marco Aurelio", "Meditaciones VII, 59"],
+    ["Pensá menos en lo que te falta y más en lo que tenés.", "Marco Aurelio", "Meditaciones VII, 27"],
+    ["Te alcanza con esto: tu juicio, tu acción y tu voluntad de ahora.", "Marco Aurelio", "Meditaciones IX, 6"],
+    ["Dejá de discutir cómo debe ser un hombre bueno. Sé uno.", "Marco Aurelio", "Meditaciones X, 16"],
+    ["Al amanecer, cuando te cueste levantarte: nací para el trabajo.", "Marco Aurelio", "Meditaciones V, 1"],
+
+    ["Hay cosas que dependen de nosotros y otras que no.", "Epicteto", "Enquiridión 1"],
+    ["No nos perturban las cosas, sino las opiniones que tenemos de ellas.", "Epicteto", "Enquiridión 5"],
+    ["No quieras que las cosas pasen como querés: querelas como pasan.", "Epicteto", "Enquiridión 8"],
+    ["No te lastima quien te insulta, sino lo que creés de ese insulto.", "Epicteto", "Enquiridión 20"],
+    ["Nadie puede aprender lo que ya cree saber.", "Epicteto", "Discursos II, 17"],
+    ["Mostrá tus avances con hechos, no contando lo que sabés.", "Epicteto", "Enquiridión 46"],
+
+    ["Mientras se posterga, la vida pasa.", "Séneca", "Cartas a Lucilio 1"],
+    ["Estar en todas partes es no estar en ninguna.", "Séneca", "Cartas a Lucilio 2"],
+    ["Sufrimos más en la imaginación que en la realidad.", "Séneca", "Cartas a Lucilio 13"],
+    ["Si no sabés a qué puerto vas, ningún viento te sirve.", "Séneca", "Cartas a Lucilio 71"],
+    ["Mientras vivas, seguí aprendiendo a vivir.", "Séneca", "Cartas a Lucilio 76"],
+    ["Somos partes de un cuerpo grande: por eso nos debemos ayuda.", "Séneca", "Cartas a Lucilio 95"],
+    ["No es que tengamos poco tiempo: es que perdemos mucho.", "Séneca", "Sobre la brevedad de la vida 1"],
+    ["Quien recibe un favor con gratitud ya devolvió la primera cuota.", "Séneca", "Sobre los beneficios II, 22"],
+
+    ["Una vida sin examen no vale la pena vivirla.", "Platón", "Apología de Sócrates 38a"],
+    ["Educar es dar vuelta los ojos hacia la luz, no meterles vista.", "Platón", "República VII, 518"],
+
+    ["Nos volvemos justos haciendo cosas justas.", "Aristóteles", "Ética a Nicómaco II, 1"],
+    ["El amigo es otro uno mismo.", "Aristóteles", "Ética a Nicómaco IX, 9"],
+
+    ["La mente no es un frasco para llenar, sino leña para encender.", "Plutarco", "Sobre cómo escuchar 18"],
+    ["Aprendé a escuchar y vas a aprovechar hasta a quien habla mal.", "Plutarco", "Sobre cómo escuchar 6"],
+
+    ["Me busqué a mí mismo.", "Heráclito", "Fragmento 101"],
+    ["No se puede entrar dos veces en el mismo río.", "Heráclito", "Fragmento 91"],
+    ["El carácter de cada uno es su destino.", "Heráclito", "Fragmento 119"],
+
+    ["Conocer a otros es sabiduría; conocerse a uno mismo es claridad.", "Lao Tsé", "Tao Te King 33"],
+    ["El viaje de mil leguas empieza bajo tus pies.", "Lao Tsé", "Tao Te King 64"],
+    ["El agua da provecho a todo y con nada compite.", "Lao Tsé", "Tao Te King 8"],
+    ["Lo blando y lo vivo vencen a lo duro y lo rígido.", "Lao Tsé", "Tao Te King 76"],
+
+    ["La mente va primero: en lo que pensás, en eso te convertís.", "Buda", "Dhammapada 1"],
+    ["El odio no se apaga con odio: se apaga con amor.", "Buda", "Dhammapada 5"],
+    ["Vencerse a uno mismo es la mayor de las victorias.", "Buda", "Dhammapada 103"],
+    ["Vencé a la ira con la calma y a la mentira con la verdad.", "Buda", "Dhammapada 223"],
+
+    ["Yoga es aquietar los movimientos de la mente.", "Patanjali", "Yoga Sutras I, 2"],
+    ["La quietud llega con la práctica sostenida y el desapego.", "Patanjali", "Yoga Sutras I, 12"],
+    ["La práctica se afirma cuando se sostiene mucho tiempo y con cuidado.", "Patanjali", "Yoga Sutras I, 14"],
+    ["El dolor que todavía no llegó se puede evitar.", "Patanjali", "Yoga Sutras II, 16"],
+    ["Cuando vienen pensamientos que estorban, cultivá el contrario.", "Patanjali", "Yoga Sutras II, 33"],
+    ["La postura tiene que ser firme y cómoda.", "Patanjali", "Yoga Sutras II, 46"],
+
+    ["Hacé tu trabajo sin apegarte al resultado.", "Bhagavad Gita", "II, 47"],
+    ["Mejor el propio deber con fallas que el ajeno hecho perfecto.", "Bhagavad Gita", "III, 35"],
+    ["Uno mismo es su mejor amigo y su peor enemigo.", "Bhagavad Gita", "VI, 5"],
+    ["El yoga no es para el que come demasiado ni para el que se priva.", "Bhagavad Gita", "VI, 16"],
+
+    ["Eso que buscás afuera, eso sos vos.", "Chandogya Upanishad", "VI, 8, 7"],
+    ["De la oscuridad, llevame a la luz.", "Brihadaranyaka Upanishad", "I, 3, 28"],
+    ["Levantate, despertá, y no te detengas hasta llegar.", "Katha Upanishad", "I, 3, 14"],
+
+    ["Toda la fuerza que buscás afuera ya estaba adentro.", "Vivekananda", "Raja Yoga, 1896"],
+    ["Ayudando a otro es a uno mismo a quien se ayuda.", "Vivekananda", "Karma Yoga, 1896"],
+
+    ["No le hagas a otro lo que no querés para vos.", "Confucio", "Analectas XV, 23"],
+    ["Al ver a alguien bueno, pensá en parecerte; al ver lo contrario, mirate.", "Confucio", "Analectas IV, 17"],
+
+    ["La gratitud no es sólo la mayor virtud: es la madre de las demás.", "Cicerón", "Discurso en defensa de Plancio 80"],
+    ["La amistad hace más brillante lo bueno y más liviano lo malo.", "Cicerón", "Sobre la amistad VI, 22"],
+
+    ["La amistad baila alrededor del mundo avisándonos que despertemos.", "Epicuro", "Sentencias vaticanas 52"],
+
+    ["Hombre soy; nada de lo humano me resulta ajeno.", "Terencio", "El atormentador de sí mismo, 77"],
+
+    ["Si no soy para mí, ¿quién? Y si sólo soy para mí, ¿qué soy?", "Hillel", "Pirkei Avot I, 14"],
+
+    ["Nada es desgraciado si no lo pensás así.", "Boecio", "Consolación de la filosofía II, 4"],
+
+    ["El hombre libre piensa en la vida, no en la muerte.", "Spinoza", "Ética IV, proposición 67"],
+
+    ["Casi todo el malestar viene de no saber quedarse quieto en un cuarto.", "Pascal", "Pensamientos 139"],
+
+    ["Fui al bosque porque quería vivir a conciencia.", "Thoreau", "Walden, 1854"],
+
+    ["Nada te puede traer paz más que vos mismo.", "Emerson", "Confianza en uno mismo, 1841"],
+
+    ["Lo que no me mata me hace más fuerte.", "Nietzsche", "Crepúsculo de los ídolos, Máximas 8"],
+    ["Quien tiene un porqué para vivir soporta casi cualquier cómo.", "Nietzsche", "Crepúsculo de los ídolos, Máximas 12"],
+
+    ["Nada te turbe, nada te espante.", "Teresa de Ávila", "Poesías"],
+
+    ["Caminante, no hay camino: se hace camino al andar.", "Antonio Machado", "Campos de Castilla, 1912"],
+
+    ["El que quiere hacer el bien golpea la puerta; el que ama la encuentra abierta.", "Tagore", "Pájaros perdidos, 1916"],
+    ["No puedo elegir lo mejor: lo mejor me elige a mí.", "Tagore", "Pájaros perdidos, 1916"],
+
+    ["El trabajo es amor hecho visible.", "Khalil Gibran", "El profeta, 1923"],
+    ["Das poco cuando das de lo que tenés; das de verdad cuando das de vos.", "Khalil Gibran", "El profeta, 1923"]
+  ];
+
+  function frasesBase() {
+    return CITAS.map((c, i) => ({ id: "cb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] }));
+  }
+
+  function frasesLista() {
+    const g = state.settings.frases;
+    if (Array.isArray(g)) return g;
+    return frasesBase();
+  }
+
+  function frasesGuardar(lista) {
+    state.settings.frases = lista;
+    persistState();
+  }
+
+  /* ---------- sorteo al azar: orden mezclado, sin repetir hasta dar la vuelta ---------- */
+
+  function azar(semilla) {
+    let a = semilla >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* una baraja distinta en cada vuelta, igual para todos los que entren ese día */
+  function barajada(total, vuelta, sal) {
+    const idx = [];
+    for (let i = 0; i < total; i++) idx.push(i);
+    const r = azar((Math.imul(vuelta + 1, 2654435761) + Math.imul(sal, 40503) + total) >>> 0);
+    for (let i = total - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      const t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    return idx;
+  }
+
+  function diaDe(fecha) {
+    const ms = Date.parse(String(fecha || localDateStr()) + "T12:00:00");
+    return Math.floor((isNaN(ms) ? Date.now() : ms) / 86400000);
+  }
+
+  /* al cambiar de vuelta, que la primera no sea la misma que cerró la anterior */
+  function barajadaSeguida(total, vuelta, sal) {
+    const b = barajada(total, vuelta, sal);
+    if (total > 1) {
+      const antes = barajada(total, vuelta - 1, sal);
+      if (b[0] === antes[total - 1]) { const t = b[0]; b[0] = b[1]; b[1] = t; }
+    }
+    return b;
+  }
+
+  function sorteoDelDia(total, fecha, sal) {
+    if (!(total > 0)) return -1;
+    const dia = diaDe(fecha);
+    const vuelta = Math.floor(dia / total);
+    const pos = ((dia % total) + total) % total;
+    return barajadaSeguida(total, vuelta, sal)[pos];
+  }
+
+  /* el primer día de la vuelta en curso, para saber cuándo arranca de nuevo */
+  function arranqueVuelta(total, fecha) {
+    if (!(total > 0)) return null;
+    const dia = diaDe(fecha);
+    return Math.floor(dia / total) * total;
+  }
+
+  /* ---------- las dos del día, ahora barajadas ---------- */
+
+  fraseDelDia = function (fecha) {
+    const L = frasesLista().filter(f => f && String(f.texto || "").trim());
+    const i = sorteoDelDia(L.length, fecha, 7);
+    if (i < 0) return null;
+    const f = L[i];
+    return { texto: f.texto, autor: f.autor || "", obra: f.obra || "", i, total: L.length };
+  };
+
+  practicaDelDia = function (fecha) {
+    const L = practicas().filter(p => p && String(p.titulo || "").trim());
+    const i = sorteoDelDia(L.length, fecha, 23);
+    if (i < 0) return null;
+    const p = L[i];
+    return { titulo: p.titulo, min: n(p.min) || 0, tipo: p.tipo || "",
+             pasos: Array.isArray(p.pasos) ? p.pasos.filter(x => String(x || "").trim()) : [],
+             i, total: L.length };
+  };
+
+  /* ---------- la tarjeta de la tienda muestra autor y obra ---------- */
+
+  cajaFrase = function () {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    const f = fraseDelDia();
+    const ya = el("anandaFrase");
+    if (!f) { if (ya) ya.remove(); return; }
+    const firma = [f.autor, f.obra].filter(Boolean).join(" · ");
+    const html = `
+      <div id="anandaFrase" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-purple-950/50 via-zinc-900/80 to-zinc-950 border border-purple-800/40 flex items-start gap-3">
+        <i data-lucide="quote" class="w-5 h-5 text-purple-400 shrink-0 mt-0.5"></i>
+        <div class="min-w-0">
+          <p class="text-sm sm:text-base text-zinc-100 leading-snug font-medium">${esc(f.texto)}</p>
+          ${firma ? `<p class="text-[11px] text-purple-300/80 mt-1">${esc(firma)}</p>` : ""}
+        </div>
+      </div>`;
+    if (ya) { ya.outerHTML = html; try { safeIcons(); } catch (e) {} return; }
+    const banner = el("directLinkBanner");
+    if (banner) banner.insertAdjacentHTML("beforebegin", html);
+    else sec.insertAdjacentHTML("afterbegin", html);
+    try { safeIcons(); } catch (e) {}
+  };
+
+  function textoFrase(f) {
+    if (!f) return "";
+    const firma = [f.autor, f.obra].filter(Boolean).join(", ");
+    return "“" + f.texto + "”" + (firma ? "\n— " + firma : "");
+  }
+
+  /* ---------- cargar y editar frases desde el taller ---------- */
+
+  window.anandaFraseEditar = function (id) {
+    const L = frasesLista();
+    const f = L.find(x => x.id === id) || { id: "", texto: "", autor: "", obra: "" };
+    window.__fraseId = f.id || "";
+    abrirModal(f.id ? "Editar la frase" : "Nueva frase", `
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Frase</label>
+        <textarea id="frTexto" rows="3" placeholder="No nos perturban las cosas, sino las opiniones que tenemos de ellas."
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100 leading-snug">${esc(f.texto || "")}</textarea>
+        <p id="frLargo" class="text-[11px] text-zinc-500 mt-1"></p>
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Autor</label>
+        <input id="frAutor" type="text" value="${esc(f.autor || "")}" placeholder="Epicteto"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Obra y pasaje</label>
+        <input id="frObra" type="text" value="${esc(f.obra || "")}" placeholder="Enquiridión 5"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+        <p class="text-[11px] text-zinc-500 mt-1">Poné el libro y el pasaje para que cualquiera la pueda comprobar.</p>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaFraseGuardar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+    const t = el("frTexto");
+    if (t) { t.addEventListener("input", window.anandaFraseLargo); t.focus(); }
+    window.anandaFraseLargo();
+  };
+
+  window.anandaFraseLargo = function () {
+    const t = el("frTexto"), p = el("frLargo");
+    if (!t || !p) return;
+    const q = t.value.trim().length;
+    p.textContent = q === 0 ? "Dos líneas como máximo." : `${q} caracteres${q > 110 ? " — va a ocupar más de dos líneas en el celular" : ""}`;
+    p.className = "text-[11px] mt-1 " + (q > 110 ? "text-amber-400" : "text-zinc-500");
+  };
+
+  window.anandaFraseGuardar = function () {
+    const texto = ((el("frTexto") || {}).value || "").trim();
+    if (!texto) return aviso("Escribí la frase.", "✏️");
+    const autor = ((el("frAutor") || {}).value || "").trim();
+    const obra = ((el("frObra") || {}).value || "").trim();
+    const L = frasesLista().slice();
+    const act = L.find(x => x.id === window.__fraseId);
+    if (act) { act.texto = texto; act.autor = autor; act.obra = obra; }
+    else {
+      let k = 1;
+      while (L.some(x => x.id === "fr" + k)) k++;
+      L.push({ id: "fr" + k, texto, autor, obra });
+    }
+    frasesGuardar(L);
+    aviso(act ? "Frase actualizada." : "Frase agregada.", "📜");
+    cerrarModalT();
+    try { pintarYoga(); } catch (e) {}
+    try { cajaFrase(); } catch (e) {}
+  };
+
+  window.anandaFraseBorrar = function (id) {
+    frasesGuardar(frasesLista().filter(x => x.id !== id));
+    aviso("Frase borrada.", "🗑️");
+    try { pintarYoga(); } catch (e) {}
+  };
+
+  window.anandaFrasesRestaurar = function () {
+    frasesGuardar(frasesBase());
+    aviso("Volvieron las citas de la base.", "📜");
+    try { pintarYoga(); } catch (e) {}
+  };
+
+  window.anandaCompartirFrase = function () {
+    const f = fraseDelDia();
+    if (!f) return;
+    const t = textoFrase(f) + "\n\n" + MARCA + "\n" + PIE_IG;
+    try {
+      if (navigator.share) { navigator.share({ text: t }).catch(() => {}); return; }
+    } catch (e) {}
+    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  };
+
+
+  /* ======================= frases en la pestaña, y resetear la calculadora ======================= */
+
+  function fichaFrasePanel(f, esHoy) {
+    const firma = [f.autor, f.obra].filter(Boolean).join(" · ");
+    return `
+      <div class="rounded-xl border ${esHoy ? "border-purple-600/70 bg-purple-950/20" : "border-zinc-800 bg-zinc-900/50"} p-2.5">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="text-zinc-100 leading-snug">${esc(f.texto || "")}</p>
+            <p class="text-[11px] mt-0.5 ${firma ? "text-purple-300/80" : "text-amber-400"}">${esc(firma || "sin autor ni obra")}${esHoy ? ` · <span class="text-purple-300 font-bold">es la de hoy</span>` : ""}</p>
+          </div>
+          <button onclick="anandaFraseEditar('${esc(f.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
+          <button onclick="anandaFraseBorrar('${esc(f.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-300 text-[11px] font-bold">Borrar</button>
+        </div>
+      </div>`;
+  }
+
+  function seccionFrases() {
+    const caja = el("panel-yoga");
+    if (!caja || el("anandaFrasesPanel")) return;
+    const L = frasesLista();
+    const vivas = L.filter(f => f && String(f.texto || "").trim());
+    const hoyF = fraseDelDia();
+    const idHoy = hoyF && vivas[hoyF.i] ? vivas[hoyF.i].id : "";
+    const verTodas = !!window.__frasesTodas;
+    const propias = L.filter(f => !/^cb\d+$/.test(String(f.id || "")));
+    const orden = propias.concat(L.filter(f => /^cb\d+$/.test(String(f.id || ""))));
+    const mostrar = verTodas ? orden : orden.slice(0, 12);
+    const sinFuente = L.filter(f => !String(f.autor || "").trim()).length;
+    caja.insertAdjacentHTML("beforeend", `
+      <div id="anandaFrasesPanel" class="space-y-2">
+        <div class="card-dark rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <h2 class="text-sm font-bold text-white">Frases del día</h2>
+              <p class="text-[11px] text-zinc-400 mt-0.5">Citas de filósofos y maestros, cada una con el libro y el pasaje para que se pueda comprobar. Salen barajadas, una por día.</p>
+            </div>
+            <button onclick="anandaFraseEditar('')" class="shrink-0 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Cargar frase</button>
+          </div>
+          ${hoyF ? `
+          <div class="rounded-2xl border border-purple-800/50 bg-purple-950/30 p-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="quote" class="w-4 h-4 text-purple-400 shrink-0"></i>
+              <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">La frase de hoy</span>
+            </div>
+            <p class="text-sm text-zinc-100 mt-1.5 leading-snug">${esc(hoyF.texto)}</p>
+            <p class="text-[11px] text-purple-300/80 mt-1">${esc([hoyF.autor, hoyF.obra].filter(Boolean).join(" · "))}</p>
+            <button onclick="anandaCompartirFrase()" class="mt-2 px-3 py-1.5 rounded-xl bg-purple-900/40 border border-purple-700/60 text-purple-200 text-[11px] font-bold hover:bg-purple-900/70">Compartir la frase</button>
+          </div>` : `<p class="text-xs text-amber-400">No hay frases cargadas, así que la tienda no muestra la tarjeta.</p>`}
+          <p class="text-[11px] text-zinc-500">${L.length} frase(s) cargada(s)${sinFuente ? ` · ${sinFuente} sin autor` : ""}.</p>
+        </div>
+        <div class="space-y-2">${mostrar.map(f => fichaFrasePanel(f, f.id === idHoy)).join("")}</div>
+        ${L.length > 12 ? `<button onclick="anandaFrasesTodas()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">${verTodas ? "Mostrar sólo las primeras 12" : `Ver las ${L.length}`}</button>` : ""}
+        <button onclick="anandaFrasesRestaurar()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">Volver a las citas de la base</button>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  window.anandaFrasesTodas = function () {
+    window.__frasesTodas = !window.__frasesTodas;
+    pintarYoga();
+  };
+
+  const yogaPrev = pintarYoga;
+  pintarYoga = function () {
+    yogaPrev.apply(this, arguments);
+    try { seccionFrases(); } catch (e) { console.warn("frases:", e); }
+  };
+
+  /* ---------- el botón grande de resetear, arriba en la calculadora ---------- */
+
+  function botonResetCalc() {
+    if (el("anandaResetArriba")) return;
+    const caja = el("panel-calc");
+    if (!caja) return;
+    const h = caja.querySelector("h2");
+    const fila = h && h.parentElement;
+    if (!fila) return;
+    fila.insertAdjacentHTML("beforeend", `
+      <button type="button" id="anandaResetArriba" onclick="anandaResetCalc()"
+        class="shrink-0 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-[11px] font-bold flex items-center gap-1.5"
+        title="Dejar la calculadora en cero para el próximo producto">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Resetear calculadora
+      </button>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  const tabReset = window.setAdminTab;
+  if (typeof tabReset === "function") {
+    window.setAdminTab = function (id) {
+      tabReset.apply(this, arguments);
+      if (id === "calc") { try { botonResetCalc(); } catch (e) {} }
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -6906,6 +7323,7 @@ Inhalá contando cuatro y sostené cuatro."
       campoVendedorPedido();
       crearPestanaInicio();
       try { crearPestanaYoga(); } catch (e) {}
+      try { botonResetCalc(); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
       estiloGrande();
@@ -6926,5 +7344,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta };
 })();
