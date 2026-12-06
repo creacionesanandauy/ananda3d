@@ -7818,6 +7818,95 @@ Inhalá contando cuatro y sostené cuatro."
     }
   }
 
+
+  /* ======================= semáforo del doble factor ======================= */
+
+  /* El código de 6 dígitos lo verifica el Code.gs, no la app. Así que la única
+     forma honesta de saber si está activo es preguntárselo al backend. */
+
+  async function estadoDobleFactor() {
+    const url = apiUrl();
+    if (!url) return { estado: "sin-conexion", detalle: "No hay dirección de Apps Script configurada." };
+    let r;
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        /* a propósito con un correo que no existe y sin código: no es un intento
+           de entrar, es preguntarle al backend qué controla primero */
+        body: JSON.stringify({ fn: "iniciarSesion", args: ["prueba-candado@ananda.local", "x", ""] })
+      });
+      r = JSON.parse(await resp.text());
+    } catch (e) {
+      return { estado: "sin-conexion", detalle: "No se pudo conectar con Apps Script." };
+    }
+    const err = String((r && r.error) || "");
+    if (/6 d[ií]gitos/i.test(err)) return { estado: "activo", detalle: err };
+    if (/Demasiados intentos/i.test(err)) return { estado: "activo", detalle: err };
+    if (/no permitido/i.test(err)) return { estado: "parcial", detalle: err };
+    return { estado: "inactivo", detalle: err || "El backend no pidió el código." };
+  }
+
+  window.anandaEstado2FA = async function () {
+    const caja = el("seg2FAEstado");
+    if (caja) caja.innerHTML = `<p class="text-zinc-400 text-xs">Preguntándole al backend…</p>`;
+    const r = await estadoDobleFactor();
+    if (!caja) return;
+    const clave = state.settings.totpBorrador || "";
+    if (r.estado === "activo") {
+      caja.innerHTML = `
+        <div class="rounded-xl border border-emerald-700/60 bg-emerald-950/25 p-3">
+          <p class="font-bold text-emerald-300 text-sm">El doble factor está activo</p>
+          <p class="text-[11px] text-zinc-300 mt-1">El backend pidió el código de 6 dígitos antes de mirar siquiera la contraseña. Sin el celular no entra nadie, ni vos.</p>
+        </div>`;
+      return;
+    }
+    if (r.estado === "sin-conexion") {
+      caja.innerHTML = `
+        <div class="rounded-xl border border-amber-700/60 bg-amber-950/25 p-3">
+          <p class="font-bold text-amber-300 text-sm">No pude preguntarle al backend</p>
+          <p class="text-[11px] text-zinc-300 mt-1">${esc(r.detalle)}</p>
+        </div>`;
+      return;
+    }
+    const faltaClave = !clave || /^PEGA/.test(clave);
+    caja.innerHTML = `
+      <div class="rounded-xl border border-red-700/70 bg-red-950/30 p-3 space-y-2">
+        <p class="font-bold text-red-300 text-sm">El doble factor todavía NO está activo</p>
+        <p class="text-[11px] text-zinc-300">Por eso entrás sin el código: no hay nada roto, falta instalarlo. El código lo verifica Google en tu Apps Script, no la app, porque si lo controlara la app cualquiera lo saltearía desde el navegador.</p>
+        <p class="text-[11px] text-zinc-400 font-bold pt-1">Lo que falta hacer, en este orden:</p>
+        <ol class="list-decimal ml-4 space-y-1 text-[11px] text-zinc-300">
+          <li>${faltaClave ? `<span class="text-amber-300 font-bold">Generá la clave acá abajo y escaneá el QR</span> con Google Authenticator.` : `Ya generaste la clave y escaneaste el QR. ✔`}</li>
+          <li>Tocá <strong>Copiar el Code.gs</strong> más abajo.</li>
+          <li>Abrí tu proyecto de Apps Script, borrá el <code class="text-purple-300">doPost</code> que tenés y pegá lo copiado al final.</li>
+          <li><strong class="text-amber-300">Implementar → Administrar implementaciones → el lápiz → Versión: Nueva versión → Implementar.</strong> Este paso es el que más se olvida: si no publicás una versión nueva, Google sigue sirviendo la vieja y nada cambia.</li>
+          <li>Volvé acá y tocá Comprobar de nuevo.</li>
+        </ol>
+        ${r.detalle ? `<p class="text-[10px] text-zinc-500 pt-1">El backend contestó: “${esc(r.detalle)}”</p>` : ""}
+      </div>`;
+  };
+
+  /* el semáforo arriba de todo en la pestaña */
+  const pintarSegPrev = pintarSeguridad;
+  pintarSeguridad = function () {
+    pintarSegPrev.apply(this, arguments);
+    const caja = el("panel-seg");
+    if (!caja || el("seg2FAcaja")) return;
+    caja.insertAdjacentHTML("afterbegin", `
+      <div id="seg2FAcaja" class="card-dark rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-sm font-bold text-white">¿Está pidiendo el código de 6 dígitos?</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Le pregunto al backend con un usuario que no existe, para ver qué controla primero. No es un intento de entrar a tu cuenta.</p>
+          </div>
+          <button onclick="anandaEstado2FA()" class="shrink-0 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Comprobar</button>
+        </div>
+        <div id="seg2FAEstado"></div>
+      </div>`);
+    try { window.anandaEstado2FA(); } catch (e) {}
+    try { safeIcons(); } catch (e) {}
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -7856,5 +7945,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor };
 })();
