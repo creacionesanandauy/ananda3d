@@ -940,6 +940,7 @@
           <td class="py-2 pr-2">
             ${o.ventaNum ? `<span class="inline-block px-1.5 py-0.5 rounded bg-purple-950/70 text-purple-300 text-[10px] font-bold mr-1" title="Parte de una venta con varios artículos">#${n(o.ventaNum)}</span>` : ""}
             <span class="text-white font-semibold">${esc(o.articleName)}</span>
+            ${o.color ? `<span class="text-zinc-400"> · ${esc(o.color)}</span>` : ""}
             <span class="text-zinc-500"> ×${n(o.qty)}</span>
             ${o.nota ? `<div class="text-[10px] text-zinc-500">${esc(o.nota)}</div>` : ""}
           </td>
@@ -1276,7 +1277,7 @@
 
   /* ======================= compartir artículos ======================= */
 
-  const IG_USER = "creacionesananda.uy";
+  const IG_USER = "creaciones_ananda.uy";
 
   function enlaceArticulo(art) {
     try {
@@ -1314,7 +1315,9 @@
     L.push(stock > 0
       ? `Disponible: ${stock} unidad(es) para entrega inmediata`
       : `Sin stock momentáneamente — lo imprimo a pedido`);
-    if (cols.length) L.push(`Colores disponibles: ${cols.slice(0, 12).join(", ")}`);
+    const colsArt = textoColores(art);
+    if (colsArt) L.push(`Colores: ${colsArt}`);
+    else if (cols.length) L.push(`Colores disponibles: ${cols.slice(0, 12).join(", ")}`);
     if (art.notes) L.push(String(art.notes).slice(0, 300));
     L.push("");
     L.push(`Mirá la ficha y pedilo acá: ${enlaceArticulo(art)}`);
@@ -5564,6 +5567,323 @@
     };
   }
 
+  /* ======================= colores por artículo =======================
+     art.colores = [{ color, hex, filId, stock }]
+     Son los colores en los que ofrecés ESE artículo, con cuántas unidades
+     terminadas tenés de cada uno. El total sigue siendo art.stock.        */
+
+  const coloresArt = a => (Array.isArray(a && a.colores) ? a.colores : []).filter(c => c && c.color);
+  const sumaColores = a => Math.round(coloresArt(a).reduce((s, c) => s + n(c.stock), 0) * 100) / 100;
+  const buscaColor = (a, nombre) => coloresArt(a).find(c => sinAc(c.color) === sinAc(nombre));
+
+  function hexDeColor(nombre) {
+    const f = state.filaments.find(x => sinAc(x.color) === sinAc(nombre));
+    return f ? (f.hex || "#52525b") : "#52525b";
+  }
+
+  // los colores que se le muestran al cliente para ese artículo
+  function coloresOfrecidos(art) {
+    const propios = coloresArt(art);
+    if (propios.length) return propios.map(c => ({
+      color: c.color, hex: c.hex || hexDeColor(c.color), stock: n(c.stock), propio: true
+    }));
+    return coloresDisponibles().map(f => ({ color: f.color, hex: f.hex || "#52525b", stock: null, propio: false }));
+  }
+
+  function textoColores(art) {
+    const cs = coloresArt(art);
+    if (!cs.length) return "";
+    return cs.map(c => `${c.color}${n(c.stock) > 0 ? ` (${n(c.stock)})` : " (a pedido)"}`).join(", ");
+  }
+
+  /* ---------- editor en el taller ---------- */
+
+  function filaColor(c) {
+    const col = c || { color: "", hex: "#52525b", filId: "", stock: 0 };
+    return `<div class="flex items-center gap-1.5 col-fila">
+      <input type="color" value="${esc(col.hex || "#52525b")}" class="col-hex w-9 h-9 rounded-lg bg-transparent border border-zinc-700 shrink-0 p-0.5" title="Color" />
+      <input type="text" value="${esc(col.color || "")}" placeholder="Nombre del color"
+        oninput="anandaColoresPreview()" class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs col-nom" />
+      <input type="number" min="0" step="1" value="${n(col.stock)}" oninput="anandaColoresPreview()"
+        class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center col-stock" title="Unidades hechas en este color" />
+      <span class="text-[11px] text-zinc-500">u</span>
+      <input type="hidden" class="col-fil" value="${esc(col.filId || "")}" />
+      <button type="button" onclick="this.parentElement.remove(); anandaColoresPreview();" class="text-rose-400 text-xs px-1">✕</button>
+    </div>`;
+  }
+
+  window.anandaColoresArt = function (artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    window.__colArt = artId;
+    const filas = coloresArt(art).map(filaColor).join("");
+    const bobinas = coloresDisponibles();
+    abrirModal(`Colores de ${art.name}`, `
+      <p class="text-zinc-400">Elegí en qué colores ofrecés este artículo y cuántas unidades terminadas tenés de cada uno. El cliente va a poder pedir sólo estos colores.</p>
+      ${bobinas.length ? `
+        <div class="flex flex-wrap gap-1.5">
+          ${bobinas.map(f => `<button type="button" onclick="anandaColorDeBobina('${esc(f.color)}','${esc(f.hex || "#52525b")}','${esc(f.id)}')"
+            class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-semibold">
+            <span class="w-3 h-3 rounded-full border border-white/30" style="background:${esc(f.hex || "#52525b")}"></span>${esc(f.color)}</button>`).join("")}
+        </div>
+        <p class="text-[11px] text-zinc-500">Tocá una bobina para sumarla, o agregá un color a mano.</p>`
+        : `<p class="text-[11px] text-amber-300">No tenés bobinas con stock. Podés cargar los colores a mano igual.</p>`}
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold text-zinc-300">Colores de este artículo</span>
+        <button type="button" onclick="anandaColorFila()" class="text-[11px] text-purple-400 font-semibold">+ Color a mano</button>
+      </div>
+      <div id="colFilas" class="space-y-1.5">${filas}</div>
+      <div id="colPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] space-y-1"></div>`, `
+      <button type="button" onclick="anandaColoresGuardar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar colores</button>`);
+    window.anandaColoresPreview();
+  };
+
+  window.anandaColorFila = function () {
+    const c = el("colFilas");
+    if (c) { c.insertAdjacentHTML("beforeend", filaColor(null)); window.anandaColoresPreview(); }
+  };
+
+  window.anandaColorDeBobina = function (color, hex, filId) {
+    const c = el("colFilas");
+    if (!c) return;
+    const ya = [...c.querySelectorAll(".col-nom")].some(i => sinAc(i.value) === sinAc(color));
+    if (ya) return aviso("Ese color ya está en la lista.", "ℹ️");
+    c.insertAdjacentHTML("beforeend", filaColor({ color, hex, filId, stock: 0 }));
+    window.anandaColoresPreview();
+  };
+
+  function leerColores() {
+    const out = [];
+    document.querySelectorAll(".col-fila").forEach(f => {
+      const nom = (f.querySelector(".col-nom").value || "").trim();
+      if (!nom) return;
+      out.push({
+        color: nom,
+        hex: f.querySelector(".col-hex").value || "#52525b",
+        filId: f.querySelector(".col-fil").value || "",
+        stock: Math.max(0, Math.round(n(f.querySelector(".col-stock").value)))
+      });
+    });
+    return out;
+  }
+
+  window.anandaColoresPreview = function () {
+    const caja = el("colPrev");
+    const art = state.articles.find(a => a.id === window.__colArt);
+    if (!caja || !art) return;
+    const cs = leerColores();
+    const suma = cs.reduce((s, c) => s + n(c.stock), 0);
+    const tot = n(art.stock);
+    caja.innerHTML = cs.length
+      ? `<div class="flex justify-between"><span class="text-zinc-400">Suma por color</span><strong class="text-white">${suma} unid.</strong></div>
+         <div class="flex justify-between"><span class="text-zinc-400">Stock del artículo</span><strong class="text-white">${tot} unid.</strong></div>
+         ${suma !== tot ? `<p class="text-amber-300 pt-1">No coinciden. Si los colores son la cuenta buena, igualá el stock.</p>
+            <button type="button" onclick="anandaIgualarStock()" class="w-full mt-1 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold">Poner el stock del artículo en ${suma}</button>`
+          : `<p class="text-emerald-300 pt-1">Coinciden.</p>`}`
+      : `<p class="text-zinc-500">Sin colores: el cliente va a ver todos los colores que tengas en stock.</p>`;
+  };
+
+  window.anandaIgualarStock = function () {
+    const art = state.articles.find(a => a.id === window.__colArt);
+    if (!art) return;
+    art.stock = leerColores().reduce((s, c) => s + n(c.stock), 0);
+    persistState();
+    window.anandaColoresPreview();
+    aviso(`Stock del artículo en ${n(art.stock)}.`, "✅");
+  };
+
+  window.anandaColoresGuardar = function () {
+    const art = state.articles.find(a => a.id === window.__colArt);
+    if (!art) return;
+    const cs = leerColores();
+    if (cs.length) art.colores = cs; else delete art.colores;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso(cs.length ? `${cs.length} color(es) guardados.` : "Quedó sin colores propios.", "🎨");
+  };
+
+  /* ---------- botones para abrirlo ---------- */
+
+  function botonColores() {
+    const grid = el("adminCatalogGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaCol) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaCol = "1";
+      const cs = coloresArt(art);
+      const chips = cs.length
+        ? cs.map(c => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950/80 border border-zinc-800 text-[10px] text-zinc-300">
+             <span class="w-2.5 h-2.5 rounded-full border border-white/30" style="background:${esc(c.hex || "#52525b")}"></span>${esc(c.color)} ${n(c.stock)}</span>`).join(" ")
+        : `<span class="text-[10px] text-zinc-500">Sin colores propios: se ofrecen todos los del stock</span>`;
+      const pie = card.querySelector(".flex.gap-2.pt-2");
+      const html = `<div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-zinc-300">Colores:</span>
+            <button data-a="${esc(art.id)}" onclick="anandaColoresArt(this.dataset.a)" class="text-purple-400 hover:text-purple-300 text-[11px] font-semibold">+ Gestionar Colores</button>
+          </div>
+          <div class="flex flex-wrap gap-1">${chips}</div>
+          ${cs.length && sumaColores(art) !== n(art.stock) ? `<p class="text-[10px] text-amber-400">Los colores suman ${sumaColores(art)} y el stock dice ${n(art.stock)}.</p>` : ""}
+        </div>`;
+      if (pie) pie.insertAdjacentHTML("beforebegin", html);
+      else card.insertAdjacentHTML("beforeend", html);
+    });
+  }
+
+  /* ---------- la tienda muestra sólo esos colores ---------- */
+
+  function bloqueColoresCliente(art) {
+    const cs = coloresOfrecidos(art);
+    if (!cs.length) return `<p class="text-[11px] text-amber-400">Sin filamentos disponibles en stock actualmente.</p>`;
+    const actual = selectedArticleColors[art.id] || cs[0].color;
+    if (!selectedArticleColors[art.id]) selectedArticleColors[art.id] = cs[0].color;
+    const chips = cs.map(c => {
+      const sel = sinAc(c.color) === sinAc(actual);
+      const hay = c.stock === null ? "" : (c.stock > 0
+        ? `<span class="text-[10px] text-emerald-400 font-bold">${c.stock}</span>`
+        : `<span class="text-[10px] text-amber-400">a pedido</span>`);
+      return `<button type="button" data-a="${esc(art.id)}" data-c="${esc(c.color)}"
+        onclick="selectArticleColor(this.dataset.a, this.dataset.c)" title="${esc(c.color)}"
+        class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] font-semibold whitespace-nowrap shrink-0 transition
+          ${sel ? "border-purple-400 bg-purple-950/50 text-white" : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500"}">
+        <span class="w-3.5 h-3.5 rounded-full border border-white/30" style="background:${esc(c.hex)}"></span>
+        <span>${esc(c.color)}</span>${hay}
+      </button>`;
+    }).join("");
+    const propios = cs.some(c => c.propio);
+    return `<div class="space-y-1.5 pt-1">
+      <div class="text-[11px] text-zinc-400">Color elegido: <strong class="text-white">${esc(actual)}</strong></div>
+      <div class="flex items-center gap-1.5 overflow-x-auto py-1">${chips}</div>
+      ${propios ? `<p class="text-[10px] text-zinc-500">El número es cuánto hay hecho de ese color. "A pedido" se imprime para vos.</p>` : ""}
+    </div>`;
+  }
+
+  function stockPorColor(art) {
+    const cs = coloresArt(art).filter(c => n(c.stock) > 0);
+    if (!cs.length) return "";
+    return `<p class="text-[11px] text-zinc-400 mt-1">Hechos y listos: ${esc(cs.map(c => `${n(c.stock)} ${c.color}`).join(" · "))}</p>`;
+  }
+
+  /* ---------- vender y producir eligiendo el color ---------- */
+
+  function selectColor(id, art, etiqueta) {
+    const cs = coloresArt(art);
+    if (!cs.length) return "";
+    return `<div class="col-span-2">
+      <label class="text-zinc-400 text-xs">${esc(etiqueta)}</label>
+      <select id="${id}" class="input-dark w-full px-3 py-2 rounded-xl mt-1">
+        ${cs.map(c => `<option value="${esc(c.color)}">${esc(c.color)} — ${n(c.stock)} hechas</option>`).join("")}
+      </select></div>`;
+  }
+
+  function moverColor(art, nombre, delta) {
+    const c = buscaColor(art, nombre);
+    if (!c) return;
+    c.stock = Math.max(0, Math.round(n(c.stock) + delta));
+  }
+
+  /* ---------- enganches ---------- */
+
+  const catalogoCol = window.renderAdminCatalog;
+  if (typeof catalogoCol === "function") {
+    window.renderAdminCatalog = function () {
+      catalogoCol.apply(this, arguments);
+      try { botonColores(); } catch (e) { console.warn("colores:", e); }
+    };
+  }
+
+  const tiendaCol = window.renderPublicStore;
+  if (typeof tiendaCol === "function") {
+    window.renderPublicStore = function () {
+      tiendaCol.apply(this, arguments);
+      try {
+        const grid = el("publicGrid");
+        if (!grid) return;
+        grid.querySelectorAll(":scope > div").forEach(card => {
+          if (card.dataset.anandaColores) return;
+          const ref = card.querySelector("[data-a]");
+          if (!ref) return;
+          const art = state.articles.find(a => a.id === ref.dataset.a);
+          if (!art) return;
+          card.dataset.anandaColores = "1";
+          const boton = card.querySelector('[onclick^="selectArticleColor"]');
+          let cont = boton ? (boton.closest("div.space-y-1\\.5") || (boton.parentElement && boton.parentElement.parentElement)) : null;
+          if (!cont) cont = [...card.querySelectorAll("p")].find(p => /Sin filamentos disponibles/.test(p.textContent)) || null;
+          if (cont) cont.outerHTML = bloqueColoresCliente(art);
+          const chip = card.querySelector(".flex.justify-end");
+          const extra = stockPorColor(art);
+          if (chip && extra) chip.insertAdjacentHTML("afterend", extra);
+        });
+        try { safeIcons(); } catch (e) {}
+      } catch (e) { console.warn("colores tienda:", e); }
+    };
+  }
+
+  // venta rápida: elegir el color que sale
+  const vrCol = window.quickSellArticle;
+  if (typeof vrCol === "function") {
+    window.quickSellArticle = function (artId) {
+      vrCol.apply(this, arguments);
+      try {
+        const art = state.articles.find(a => a.id === artId);
+        if (!art || !coloresArt(art).length || el("vrColor")) return;
+        const ref = el("vrQty");
+        if (ref && ref.parentElement) ref.parentElement.insertAdjacentHTML("afterend", selectColor("vrColor", art, "Color que sale"));
+      } catch (e) {}
+    };
+  }
+
+  const confirmarCol = window.anandaConfirmarVenta;
+  if (typeof confirmarCol === "function") {
+    window.anandaConfirmarVenta = function (artId) {
+      const col = ((el("vrColor") || {}).value || "").trim();
+      const qty = Math.max(1, parseInt((el("vrQty") || {}).value) || 1);
+      const antes = state.orders.length;
+      confirmarCol.apply(this, arguments);
+      if (state.orders.length <= antes || !col) return;
+      const art = state.articles.find(a => a.id === artId);
+      if (art) moverColor(art, col, -qty);
+      state.orders[0].color = col;
+      persistState();
+      try { refreshAllUI(); } catch (e) {}
+    };
+  }
+
+  // producir: sumar las unidades al color que imprimiste
+  const prodCol = window.anandaProducir;
+  if (typeof prodCol === "function") {
+    window.anandaProducir = function (artId) {
+      prodCol.apply(this, arguments);
+      try {
+        const art = state.articles.find(a => a.id === artId);
+        if (!art || !coloresArt(art).length || el("prodColor")) return;
+        const ref = el("prodUnid");
+        if (ref && ref.parentElement) ref.parentElement.insertAdjacentHTML("afterend",
+          selectColor("prodColor", art, "¿En qué color salieron?"));
+      } catch (e) {}
+    };
+  }
+
+  const prodConfCol = window.anandaConfirmarProd;
+  if (typeof prodConfCol === "function") {
+    window.anandaConfirmarProd = function () {
+      const col = ((el("prodColor") || {}).value || "").trim();
+      const u = Math.max(1, parseInt((el("prodUnid") || {}).value) || 1);
+      const artId = window.__prodArt;
+      prodConfCol.apply(this, arguments);
+      if (!col) return;
+      const art = state.articles.find(a => a.id === artId);
+      if (!art) return;
+      moverColor(art, col, u);
+      persistState();
+      try { refreshAllUI(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -5596,5 +5916,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores };
 })();
