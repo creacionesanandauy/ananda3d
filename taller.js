@@ -8012,6 +8012,665 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= el pedido de WhatsApp, cargado solo ======================= */
+
+  /* El mensaje lo arma esta misma app, así que el formato lo conocemos:
+       Hola *Creaciones Ananda*! Soy *Juan*:
+       • 2x Llavero Luna (Color: Rojo) = $600
+       *Total: $600 UYU*
+     También entiende el de cotización. */
+
+  function leerMensajeWA(txt) {
+    const t = String(txt || "").replace(/\r/g, "");
+    const r = { cliente: "", lineas: [], total: 0, tipo: "", crudo: t };
+    const mc = t.match(/Soy\s*\*?([^*\n:]+)\*?/i);
+    if (mc) r.cliente = mc[1].trim().replace(/[:.]+$/, "");
+
+    /* carrito: una línea por artículo */
+    const re = /^[•\-*]\s*(\d+)\s*x\s*(.+?)\s*\(\s*Color\s*:\s*([^)]*)\)\s*=\s*\$\s*([\d.,]+)/gim;
+    let m;
+    while ((m = re.exec(t)) !== null) {
+      r.lineas.push({
+        qty: Math.max(1, parseInt(m[1], 10) || 1),
+        nombre: m[2].trim().replace(/\*/g, ""),
+        color: m[3].trim(),
+        importe: n(String(m[4]).replace(/\./g, "").replace(",", "."))
+      });
+    }
+    /* por las dudas, la misma línea sin color */
+    if (!r.lineas.length) {
+      const re2 = /^[•\-*]\s*(\d+)\s*x\s*(.+?)\s*=\s*\$\s*([\d.,]+)/gim;
+      while ((m = re2.exec(t)) !== null) {
+        r.lineas.push({
+          qty: Math.max(1, parseInt(m[1], 10) || 1),
+          nombre: m[2].trim().replace(/\*/g, ""), color: "",
+          importe: n(String(m[3]).replace(/\./g, "").replace(",", "."))
+        });
+      }
+    }
+    if (r.lineas.length) r.tipo = "carrito";
+
+    /* cotización */
+    if (!r.lineas.length) {
+      const mq = t.match(/cotizar\s*:?\s*\n?\s*\*?([^\n*]+)\*?/i);
+      const mn = t.match(/Cantidad\s*:\s*(\d+)/i);
+      if (mq) {
+        r.tipo = "cotizacion";
+        r.lineas.push({ qty: Math.max(1, parseInt((mn && mn[1]) || "1", 10)),
+                        nombre: mq[1].trim().replace(/\*/g, ""), color: "", importe: 0 });
+        const md = t.match(/Detalles\s*:\s*([\s\S]*?)(?:\n\s*\n|$)/i);
+        if (md) r.nota = md[1].trim();
+      }
+    }
+
+    const mt = t.match(/Total\s*:\s*\$\s*([\d.,]+)/i);
+    if (mt) r.total = n(String(mt[1]).replace(/\./g, "").replace(",", "."));
+    return r;
+  }
+
+  /* busca el artículo por nombre: igual, sin acentos, y por último parecido */
+  function buscarArt(nombre) {
+    const q = sinAc(String(nombre || "").trim());
+    if (!q) return null;
+    let a = state.articles.find(x => sinAc(x.name) === q);
+    if (a) return a;
+    a = state.articles.find(x => sinAc(x.name).replace(/\s+/g, "") === q.replace(/\s+/g, ""));
+    if (a) return a;
+    const cand = state.articles.filter(x => sinAc(x.name).includes(q) || q.includes(sinAc(x.name)));
+    return cand.length === 1 ? cand[0] : null;
+  }
+
+  window.anandaPegarPedido = function () {
+    abrirModal("Cargar el pedido que te llegó por WhatsApp", `
+      <p class="text-[11px] text-zinc-400">Copiá el mensaje del cliente en WhatsApp (mantené apretado sobre el mensaje → Copiar) y pegalo acá. Entiende el pedido del carrito y también el de cotización.</p>
+      <textarea id="waTexto" rows="7" placeholder="Hola *Creaciones Ananda*! Soy *Juan*:&#10;&#10;• 2x Llavero Luna (Color: Rojo) = $600&#10;&#10;*Total: $600 UYU*"
+        class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100 leading-snug"></textarea>
+      <div id="waPrevio" class="space-y-2"></div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaLeerPedido()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Leer el mensaje</button>`);
+    const t = el("waTexto");
+    if (t) t.focus();
+  };
+
+  window.anandaLeerPedido = function () {
+    const caja = el("waPrevio");
+    if (!caja) return;
+    const r = leerMensajeWA((el("waTexto") || {}).value);
+    window.__waLeido = null;
+    if (!r.lineas.length) {
+      caja.innerHTML = `<p class="text-amber-400 text-xs">No encontré artículos en ese texto. Fijate de pegar el mensaje entero, con las líneas que empiezan con el puntito.</p>`;
+      return;
+    }
+    const filas = r.lineas.map((L, i) => {
+      const art = buscarArt(L.nombre);
+      L.artId = art ? art.id : "";
+      const opciones = state.articles.map(a =>
+        `<option value="${esc(a.id)}"${art && a.id === art.id ? " selected" : ""}>${esc(a.name)}</option>`).join("");
+      const col = art ? coloresOfrecidos(art) : [];
+      const colOk = !L.color || !col.length || col.some(c => sinAc(c.color) === sinAc(L.color));
+      return `
+        <div class="rounded-xl border ${art ? "border-zinc-800 bg-zinc-900/40" : "border-amber-700/60 bg-amber-950/20"} p-2.5 space-y-1.5">
+          <div class="flex items-center gap-2">
+            <span class="text-zinc-300 font-bold">${L.qty}x</span>
+            <span class="flex-1 min-w-0 truncate text-zinc-100">${esc(L.nombre)}</span>
+            ${L.importe ? `<span class="text-zinc-400">${esc(pesos(L.importe))}</span>` : ""}
+          </div>
+          ${L.color ? `<p class="text-[11px] ${colOk ? "text-zinc-500" : "text-amber-400"}">Color: ${esc(L.color)}${colOk ? "" : " — ese color no está entre los que ofrecés"}</p>` : ""}
+          <select class="wa-art w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-2 text-zinc-100" data-i="${i}">
+            <option value="">— elegí el artículo —</option>${opciones}
+          </select>
+          ${art ? "" : `<p class="text-[11px] text-amber-400">No reconocí este nombre. Elegilo de la lista.</p>`}
+        </div>`;
+    }).join("");
+    const reconocidos = r.lineas.filter(L => L.artId).length;
+    window.__waLeido = r;
+    caja.innerHTML = `
+      <div class="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
+        <p class="text-zinc-200"><strong>${esc(r.cliente || "Cliente")}</strong> — ${r.lineas.length} artículo(s)${r.total ? ` · ${esc(pesos(r.total))}` : ""}</p>
+        <p class="text-[11px] text-zinc-500">${reconocidos} de ${r.lineas.length} reconocidos${r.tipo === "cotizacion" ? " · es un pedido de cotización" : ""}</p>
+      </div>
+      ${filas}
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Estado</label>
+          <select id="waEstado" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2 py-2.5 text-zinc-100">
+            <option value="En Producción">En Producción</option>
+            <option value="Vendido">Vendido / Cobrado</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Entrega para</label>
+          <input id="waFecha" type="date" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2 py-2.5 text-zinc-100">
+        </div>
+      </div>
+      <button onclick="anandaCrearPedidoWA()" class="w-full py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Cargar el pedido</button>`;
+  };
+
+  window.anandaCrearPedidoWA = function () {
+    const r = window.__waLeido;
+    if (!r) return;
+    document.querySelectorAll(".wa-art").forEach(s => {
+      const i = parseInt(s.getAttribute("data-i"), 10);
+      if (r.lineas[i]) r.lineas[i].artId = s.value;
+    });
+    const lineas = r.lineas.filter(L => L.artId).map(L => ({
+      artId: L.artId, qty: L.qty,
+      unit: L.importe > 0 && L.qty > 0 ? Math.round(L.importe / L.qty) : 0
+    }));
+    if (!lineas.length) return aviso("Elegí al menos un artículo de la lista.", "⚠️");
+    const estado = ((el("waEstado") || {}).value) || "En Producción";
+    const notas = [];
+    r.lineas.forEach(L => { if (L.color) notas.push(`${L.nombre}: ${L.color}`); });
+    if (r.nota) notas.push(r.nota);
+    const v = nuevaVenta({
+      cliente: r.cliente || "Cliente",
+      lineas, estado,
+      nota: notas.join(" · ") || undefined
+    });
+    if (!v) return aviso("No se pudo cargar el pedido.", "⚠️");
+    const fecha = ((el("waFecha") || {}).value) || "";
+    if (fecha) {
+      state.orders.filter(o => o.ventaId === v.ventaId).forEach(o => { o.dueDate = fecha; });
+    }
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso(`Pedido de ${r.cliente || "Cliente"} cargado: ${lineas.length} artículo(s).`, "📩");
+    try { window.anandaIrA("orders"); } catch (e) {}
+  };
+
+
+  /* ======================= qué deja más plata por hora de impresora ======================= */
+
+  function rendimiento() {
+    const out = [];
+    state.articles.forEach(a => {
+      if (a.priceMode === "quote") return;          // los a medida no tienen precio fijo
+      const precio = n(a.retailPrice);
+      if (precio <= 0) return;
+      const costo = costoUnit(a);
+      const h = porUnidad(a).h;
+      const ganancia = precio - costo;
+      out.push({
+        art: a, precio, costo, ganancia,
+        margen: precio > 0 ? (ganancia / precio) * 100 : 0,
+        horas: h,
+        porHora: h > 0 ? ganancia / h : null,
+        stock: n(a.stock)
+      });
+    });
+    out.sort((x, y) => {
+      if (x.porHora == null && y.porHora == null) return y.ganancia - x.ganancia;
+      if (x.porHora == null) return 1;
+      if (y.porHora == null) return -1;
+      return y.porHora - x.porHora;
+    });
+    return out;
+  }
+
+  function filaRinde(r, i, mejor) {
+    const sinHoras = r.porHora == null;
+    const prop = (!sinHoras && mejor > 0) ? Math.max(4, Math.round((r.porHora / mejor) * 100)) : 0;
+    return `
+      <div class="rounded-xl border ${i === 0 && !sinHoras ? "border-emerald-700/60 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/40"} p-2.5 space-y-1.5">
+        <div class="flex items-start gap-2">
+          <span class="text-zinc-500 font-bold w-5 shrink-0">${i + 1}</span>
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-zinc-100 leading-snug truncate">${esc(r.art.name)}</p>
+            <p class="text-[11px] text-zinc-500">${esc(pesos(r.precio))} · cuesta ${esc(pesos(Math.round(r.costo)))} · ${sinHoras ? "sin horas cargadas" : horasTexto(r.horas)}</p>
+          </div>
+          <div class="text-right shrink-0">
+            ${sinHoras
+              ? `<p class="text-amber-400 font-bold">—</p><p class="text-[10px] text-zinc-500">falta la placa</p>`
+              : `<p class="text-emerald-300 font-bold">${esc(pesos(Math.round(r.porHora)))}</p><p class="text-[10px] text-zinc-500">por hora</p>`}
+          </div>
+        </div>
+        ${sinHoras ? "" : `<div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden"><div class="h-full ananda-gradient" style="width:${prop}%"></div></div>`}
+        <p class="text-[11px] text-zinc-500">Deja ${esc(pesos(Math.round(r.ganancia)))} por unidad (${Math.round(r.margen)}% del precio)${r.stock > 0 ? ` · ${r.stock} en stock` : ""}</p>
+      </div>`;
+  }
+
+  window.anandaRinde = function () {
+    const L = rendimiento();
+    if (!L.length) return aviso("Todavía no hay artículos con precio cargado.", "📊");
+    const conHoras = L.filter(x => x.porHora != null);
+    const sinHoras = L.filter(x => x.porHora == null);
+    const mejor = conHoras.length ? conHoras[0].porHora : 0;
+    const tarifa = Math.round(costoHora());
+    abrirModal("Qué deja más plata por hora de impresora", `
+      <p class="text-[11px] text-zinc-400">Cuando la impresora queda libre, esto te dice qué conviene poner. El precio solo engaña: una pieza cara que tarda seis horas puede rendirte menos que una barata de cuarenta minutos.</p>
+      ${conHoras.length ? `<p class="text-[11px] text-zinc-500">La hora de impresora te cuesta ${esc(pesos(tarifa))} entre luz y máquina. Lo de abajo ya es ganancia limpia por hora, después de descontar material, insumos y esa hora.</p>` : ""}
+      <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
+        ${conHoras.map((r, i) => filaRinde(r, i, mejor)).join("")}
+        ${sinHoras.length ? `<p class="text-[11px] text-amber-400 pt-1">${sinHoras.length} artículo(s) sin horas de impresión cargadas: no puedo calcularles el rinde hasta que les cargues la placa .3MF o las horas a mano.</p>` : ""}
+        ${sinHoras.map((r, i) => filaRinde(r, conHoras.length + i, mejor)).join("")}
+      </div>`,
+      `<button onclick="anandaCopiarRinde()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Copiar la lista</button>
+       <button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  function textoRinde() {
+    const L = rendimiento().filter(x => x.porHora != null);
+    const T = ["Qué deja más plata por hora de impresora", ""];
+    L.forEach((r, i) => {
+      T.push(`${i + 1}. ${r.art.name} — ${pesos(Math.round(r.porHora))}/hora · deja ${pesos(Math.round(r.ganancia))} en ${horasTexto(r.horas)}`);
+    });
+    return T.join("\n");
+  }
+
+  window.anandaCopiarRinde = async function () {
+    const t = textoRinde();
+    try { await navigator.clipboard.writeText(t); aviso("Lista copiada.", "📋"); }
+    catch (e) { aviso("No se pudo copiar.", "⚠️"); }
+  };
+
+
+  /* ======================= registro de impresiones falladas ======================= */
+
+  function fallas() {
+    const f = state.settings.fallas;
+    return Array.isArray(f) ? f : [];
+  }
+
+  function guardarFallas(L) {
+    state.settings.fallas = L;
+    persistState();
+  }
+
+  const MOTIVOS = ["No pegó a la cama", "Se despegó a mitad", "Warping",
+                   "Se tapó el pico", "Se cortó el filamento", "Se quedó sin filamento",
+                   "Corte de luz", "Soportes mal puestos", "Error de modelo", "Otro"];
+
+  function costoFalla(f) {
+    /* las fallas viejas guardaban el costo ya hecho y el nombre de la bobina */
+    if (!f.filId && n(f.costo) > 0) return n(f.costo);
+    const fil = state.filaments.find(x => x.id === f.filId);
+    const porG = fil ? porGramo(fil) : 0;
+    return n(f.gramos) * porG + n(f.horas) * costoHora();
+  }
+
+  function bobinaFalla(f) {
+    if (f.filId) {
+      const x = state.filaments.find(y => y.id === f.filId);
+      if (x) return [x.brand, x.type, x.color].filter(Boolean).join(" · ");
+    }
+    return String(f.bobina || "");
+  }
+
+  function resumenFallas(desde) {
+    const L = fallas().filter(f => !desde || String(f.fecha || "") >= desde);
+    const porArt = {}, porMotivo = {}, porFil = {};
+    let g = 0, h = 0, plata = 0;
+    L.forEach(f => {
+      g += n(f.gramos); h += n(f.horas); plata += costoFalla(f);
+      const k = f.nombre || "(sin artículo)";
+      porArt[k] = (porArt[k] || 0) + n(f.gramos);
+      const m = String(f.motivo || "").trim() || "Otro";
+      porMotivo[m] = (porMotivo[m] || 0) + 1;
+      const b = bobinaFalla(f);
+      if (b) porFil[b] = (porFil[b] || 0) + n(f.gramos);
+    });
+    const orden = o => Object.keys(o).map(k => [k, o[k]]).sort((a, b) => b[1] - a[1]);
+    return { cantidad: L.length, gramos: Math.round(g * 10) / 10, horas: Math.round(h * 100) / 100,
+             plata: Math.round(plata), arts: orden(porArt), motivos: orden(porMotivo), fils: orden(porFil) };
+  }
+
+  window.anandaFalla = function () {
+    const arts = state.articles.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+    const fils = state.filaments.map(f =>
+      `<option value="${esc(f.id)}">${esc([f.brand, f.type, f.color].filter(Boolean).join(" · "))} — quedan ${Math.round(n(f.remainingGrams))}g</option>`).join("");
+    abrirModal("Anotar una impresión fallada", `
+      <p class="text-[11px] text-zinc-400">Anotando lo que se pierde, el costo deja de ser una estimación. A los dos meses vas a saber qué pieza y qué bobina te hacen perder más.</p>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">¿Qué estabas imprimiendo?</label>
+        <select id="faArt" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+          <option value="">— otra cosa / una prueba —</option>${arts}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Bobina que se gastó</label>
+        <select id="faFil" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+          <option value="">— no sé cuál —</option>${fils}
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Gramos perdidos</label>
+          <input id="faGramos" type="number" min="0" step="0.1" placeholder="25"
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Horas tiradas</label>
+          <input id="faHoras" type="number" min="0" step="0.25" placeholder="1.5"
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Qué pasó</label>
+        <select id="faMotivo" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+          ${MOTIVOS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("")}
+        </select>
+      </div>
+      <label class="flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2.5 cursor-pointer">
+        <input type="checkbox" id="faDescontar" checked class="w-4 h-4 accent-purple-500">
+        <span class="text-zinc-200">Descontar esos gramos de la bobina</span>
+      </label>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaGuardarFalla()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Anotar</button>`);
+  };
+
+  window.anandaGuardarFalla = function () {
+    const g = n((el("faGramos") || {}).value);
+    if (!(g > 0)) return aviso("Poné cuántos gramos se perdieron.", "⚠️");
+    const artId = ((el("faArt") || {}).value) || "";
+    const art = state.articles.find(a => a.id === artId);
+    const filId = ((el("faFil") || {}).value) || "";
+    const f = {
+      id: uid("FAL"), fecha: localDateStr(), artId, nombre: art ? art.name : "",
+      filId, gramos: Math.round(g * 10) / 10,
+      horas: Math.round(n((el("faHoras") || {}).value) * 100) / 100,
+      motivo: ((el("faMotivo") || {}).value) || "Otro"
+    };
+    const fil = state.filaments.find(x => x.id === filId);
+    if (fil) f.bobina = [fil.brand, fil.type, fil.color].filter(Boolean).join(" ");
+    f.costo = Math.round(costoFalla(f) * 100) / 100;
+    const L = fallas().slice();
+    L.unshift(f);
+    if (L.length > 300) L.length = 300;
+    guardarFallas(L);
+    const desc = (el("faDescontar") || {}).checked;
+    if (desc && fil) {
+      fil.remainingGrams = Math.max(0, Math.round((n(fil.remainingGrams) - f.gramos) * 10) / 10);
+      persistState();
+    }
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso(`Falla anotada: ${f.gramos} g${fil && desc ? " y descontados de la bobina" : ""}.`, "📉");
+  };
+
+  window.anandaVerFallas = function () {
+    const R = resumenFallas();
+    const L = fallas();
+    if (!L.length) {
+      return abrirModal("Impresiones falladas", `
+        <p class="text-zinc-400">Todavía no anotaste ninguna. Cada vez que se te arruine una impresión, anotala: en dos meses vas a tener el costo real en vez de una estimación.</p>`,
+        `<button onclick="anandaFalla()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Anotar una</button>
+         <button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+    }
+    const mes = localDateStr().slice(0, 8) + "01";
+    const M = resumenFallas(mes);
+    const nomFil = k => k || "sin bobina";
+    const ultimas = L.slice(0, 8).map(f => `
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-2.5">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="text-zinc-100 font-bold truncate">${esc(f.nombre || "Una prueba")}</p>
+            <p class="text-[11px] text-zinc-500">${esc(f.fecha)} · ${esc(f.motivo || "")}${bobinaFalla(f) ? " · " + esc(bobinaFalla(f)) : ""}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-rose-300 font-bold">${f.gramos} g</p>
+            <p class="text-[10px] text-zinc-500">${esc(pesos(Math.round(costoFalla(f))))}</p>
+          </div>
+        </div>
+        <button onclick="anandaBorrarFalla('${esc(f.id || ("i" + L.indexOf(f)))}')" class="mt-1 text-[11px] text-zinc-500 hover:text-red-300">Borrar</button>
+      </div>`).join("");
+    abrirModal("Impresiones falladas", `
+      <div class="grid grid-cols-2 gap-2">
+        <div class="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
+          <p class="text-[11px] text-zinc-500">Este mes</p>
+          <p class="text-zinc-100 font-bold">${M.cantidad} falla(s) · ${M.gramos} g</p>
+          <p class="text-rose-300 font-bold">${esc(pesos(M.plata))}</p>
+        </div>
+        <div class="rounded-xl bg-zinc-900/60 border border-zinc-800 p-2.5">
+          <p class="text-[11px] text-zinc-500">Desde que anotás</p>
+          <p class="text-zinc-100 font-bold">${R.cantidad} falla(s) · ${R.gramos} g</p>
+          <p class="text-rose-300 font-bold">${esc(pesos(R.plata))}</p>
+        </div>
+      </div>
+      ${R.arts.length ? `<div><p class="text-[11px] text-zinc-400 font-bold mb-1">Lo que más se arruina</p>
+        ${R.arts.slice(0, 4).map(([k, v]) => `<p class="text-[11px] text-zinc-300">${esc(k)} — <strong>${Math.round(v * 10) / 10} g</strong></p>`).join("")}</div>` : ""}
+      ${R.motivos.length ? `<div><p class="text-[11px] text-zinc-400 font-bold mb-1">Por qué</p>
+        ${R.motivos.slice(0, 4).map(([k, v]) => `<p class="text-[11px] text-zinc-300">${esc(k)} — <strong>${v} vez(ces)</strong></p>`).join("")}</div>` : ""}
+      ${R.fils.length ? `<div><p class="text-[11px] text-zinc-400 font-bold mb-1">Con qué bobina</p>
+        ${R.fils.slice(0, 3).map(([k, v]) => `<p class="text-[11px] text-zinc-300">${esc(nomFil(k))} — <strong>${Math.round(v * 10) / 10} g</strong></p>`).join("")}</div>` : ""}
+      <div><p class="text-[11px] text-zinc-400 font-bold mb-1">Las últimas</p><div class="space-y-2 max-h-56 overflow-y-auto pr-1">${ultimas}</div></div>`,
+      `<button onclick="anandaFalla()" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Anotar otra</button>
+       <button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  window.anandaBorrarFalla = function (id) {
+    const L = fallas();
+    guardarFallas(L.filter((f, i) => (f.id || "i" + i) !== id));
+    aviso("Falla borrada.", "🗑️");
+    window.anandaVerFallas();
+  };
+
+  /* ---------- los botones nuevos en Inicio ---------- */
+
+  function botonesExtra() {
+    const caja = el("panel-inicio");
+    if (!caja || el("anandaBtnRinde")) return;
+    const b = [...caja.querySelectorAll("button")].find(x => /Prácticas de yoga/.test(x.textContent || ""))
+          || [...caja.querySelectorAll("button")].find(x => /Compartir el catálogo/.test(x.textContent || ""));
+    if (!b) return;
+    b.insertAdjacentHTML("afterend", `
+      <button id="anandaBtnRinde" onclick="anandaRinde()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Qué deja más plata</button>
+      <button id="anandaBtnWA" onclick="anandaPegarPedido()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Pegar pedido de WhatsApp</button>
+      <button id="anandaBtnFallas" onclick="anandaVerFallas()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Impresiones falladas</button>`);
+  }
+
+  const inicioExtra = pintarInicio;
+  if (typeof inicioExtra === "function") {
+    pintarInicio = function () {
+      inicioExtra.apply(this, arguments);
+      try { botonesExtra(); } catch (e) { console.warn("extra:", e); }
+    };
+  }
+
+  const tabExtra = window.setAdminTab;
+  if (typeof tabExtra === "function") {
+    window.setAdminTab = function (id) {
+      tabExtra.apply(this, arguments);
+      if (id === "inicio") { try { botonesExtra(); } catch (e) {} }
+    };
+  }
+
+
+  /* ======================= la imagen para postear en Instagram ======================= */
+
+  /* Instagram no deja publicar desde una página web: no existe forma de hacerlo
+     sin su app. Lo que sí puedo es dejarte la imagen cuadrada lista y el texto
+     copiado, para que la subas vos en dos toques. */
+
+  function envolver(ctx, txt, ancho) {
+    const palabras = String(txt || "").split(/\s+/).filter(Boolean);
+    const lineas = [];
+    let linea = "";
+    palabras.forEach(p => {
+      const probar = linea ? linea + " " + p : p;
+      if (ctx.measureText(probar).width > ancho && linea) { lineas.push(linea); linea = p; }
+      else linea = probar;
+    });
+    if (linea) lineas.push(linea);
+    return lineas;
+  }
+
+  function cargarLogo() {
+    return new Promise(resolve => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = "logo.png?v=2";
+    });
+  }
+
+  async function dibujarPosteo(tipo) {
+    const L = 1080;
+    const c = document.createElement("canvas");
+    c.width = L; c.height = L;
+    const x = c.getContext("2d");
+    const fuente = '"Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
+
+    /* fondo oscuro con un resplandor, como la app */
+    x.fillStyle = "#09090b";
+    x.fillRect(0, 0, L, L);
+    const g = x.createRadialGradient(L * 0.5, L * 0.3, 40, L * 0.5, L * 0.5, L * 0.82);
+    g.addColorStop(0, tipo === "practica" ? "rgba(16,120,90,0.30)" : "rgba(88,28,135,0.38)");
+    g.addColorStop(1, "rgba(9,9,11,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, L, L);
+
+    /* el logo recortado en círculo, que si no se le ve el cuadrado negro */
+    const logo = await cargarLogo();
+    if (logo) {
+      const d = 180, cx = L / 2, cy = 152;
+      x.save();
+      x.beginPath();
+      x.arc(cx, cy, d / 2, 0, Math.PI * 2);
+      x.closePath();
+      x.clip();
+      x.drawImage(logo, cx - d / 2, cy - d / 2, d, d);
+      x.restore();
+      x.beginPath();
+      x.arc(cx, cy, d / 2, 0, Math.PI * 2);
+      x.strokeStyle = tipo === "practica" ? "rgba(93,202,165,0.35)" : "rgba(175,169,236,0.35)";
+      x.lineWidth = 3;
+      x.stroke();
+    }
+
+    /* armo los renglones primero, los mido, y recién después los dibujo
+       centrados entre el logo y el pie: así no queda hueco abajo */
+    const bloque = [];
+    if (tipo === "practica") {
+      const p = practicaDelDia();
+      if (!p) return null;
+      bloque.push({ t: "UN PRESENTE PARA VOS", f: "600 30px " + fuente, col: "#5DCAA5", alto: 70, al: "center" });
+      x.font = "700 56px " + fuente;
+      envolver(x, p.titulo, L - 160).forEach(l =>
+        bloque.push({ t: l, f: "700 56px " + fuente, col: "#fafafa", alto: 68, al: "center" }));
+      const meta = [p.tipo, minutosTexto(p.min)].filter(Boolean).join("  ·  ");
+      if (meta) bloque.push({ t: meta, f: "400 30px " + fuente, col: "#9FE1CB", alto: 72, al: "center" });
+      x.font = "400 34px " + fuente;
+      p.pasos.slice(0, 4).forEach((s2, i) => {
+        const partes = envolver(x, s2, L - 240);
+        partes.forEach((l, k) => bloque.push({
+          t: l, f: "400 34px " + fuente, col: "#d4d4d8", alto: 46, al: "left", x: 165,
+          num: k === 0 ? String(i + 1) + "." : "", numCol: "#5DCAA5"
+        }));
+        bloque[bloque.length - 1].alto += 16;
+      });
+    } else {
+      const f = fraseDelDia();
+      if (!f) return null;
+      bloque.push({ t: "“", f: "700 120px Georgia, serif", col: "#AFA9EC", alto: 96, al: "center" });
+      x.font = "400 52px Georgia, serif";
+      envolver(x, f.texto, L - 180).forEach(l =>
+        bloque.push({ t: l, f: "400 52px Georgia, serif", col: "#fafafa", alto: 72, al: "center" }));
+      if (f.autor) bloque.push({ t: f.autor, f: "600 34px " + fuente, col: "#CECBF6", alto: 48, al: "center", previo: 36 });
+      if (f.obra) bloque.push({ t: f.obra, f: "400 27px " + fuente, col: "#8b7fd4", alto: 40, al: "center" });
+    }
+
+    const arriba = 285, abajo = 975;
+    const alto = bloque.reduce((a, b2) => a + b2.alto + (b2.previo || 0), 0);
+    let y = arriba + Math.max(0, (abajo - arriba - alto) / 2);
+    bloque.forEach(b2 => {
+      y += (b2.previo || 0);
+      x.font = b2.f;
+      x.textAlign = b2.al;
+      if (b2.num) {
+        x.fillStyle = b2.numCol;
+        const guardaAl = x.textAlign;
+        x.textAlign = "left";
+        x.fillText(b2.num, 110, y);
+        x.textAlign = guardaAl;
+      }
+      x.fillStyle = b2.col;
+      x.fillText(b2.t, b2.al === "left" ? (b2.x || 110) : L / 2, y);
+      y += b2.alto;
+    });
+
+    x.textAlign = "center";
+    x.fillStyle = "#71717a";
+    x.font = "400 28px " + fuente;
+    x.fillText("instagram.com/" + IG_USER, L / 2, L - 62);
+    return c;
+  }
+
+  function textoPosteo(tipo) {
+    if (tipo === "practica") {
+      const p = practicaDelDia();
+      if (!p) return "";
+      const T = ["🧘 Práctica del día · " + p.titulo];
+      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+      T.push("");
+      p.pasos.forEach((s, i) => T.push((i + 1) + ". " + s));
+      T.push("", "Un presente de " + MARCA + " 🪷", "", "#yoga #mindfulness #reiki #respiración #montevideo #uruguay #impresion3d");
+      return T.join("\n");
+    }
+    const f = fraseDelDia();
+    if (!f) return "";
+    const firma = [f.autor, f.obra].filter(Boolean).join(", ");
+    return "“" + f.texto + "”" + (firma ? "\n— " + firma : "") +
+      "\n\n" + MARCA + " 🪷\n\n#estoicismo #filosofía #gratitud #mindfulness #montevideo #uruguay #impresion3d";
+  }
+
+  window.anandaPosteo = async function (tipo) {
+    const c = await dibujarPosteo(tipo);
+    if (!c) return aviso("No hay nada cargado para postear.", "⚠️");
+    const prev = el("segPosteo") || el("anandaPosteoCaja");
+    const url = c.toDataURL("image/png");
+    const txt = textoPosteo(tipo);
+    window.__posteoURL = url;
+    window.__posteoTxt = txt;
+    abrirModal(tipo === "practica" ? "Posteo de la práctica del día" : "Posteo de la frase del día", `
+      <img src="${url}" alt="Vista previa" class="w-full rounded-2xl border border-zinc-800">
+      <p class="text-[11px] text-zinc-400">Instagram no deja publicar desde una página web, así que te dejo la imagen lista y el texto copiado: la bajás y la subís vos.</p>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Texto para el pie</label>
+        <textarea id="posteoTxt" rows="6" readonly class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-300 leading-snug">${esc(txt)}</textarea>
+      </div>`,
+      `<button onclick="anandaBajarPosteo()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar la imagen</button>
+       <button onclick="anandaCopiarPosteo()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Copiar el texto</button>
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  window.anandaBajarPosteo = function () {
+    if (!window.__posteoURL) return;
+    const a = document.createElement("a");
+    a.href = window.__posteoURL;
+    a.download = "ananda-" + localDateStr() + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    aviso("Imagen bajada. Subila a Instagram desde la galería.", "📸");
+  };
+
+  window.anandaCopiarPosteo = async function () {
+    try { await navigator.clipboard.writeText(window.__posteoTxt || ""); aviso("Texto copiado.", "📋"); }
+    catch (e) {
+      const t = el("posteoTxt");
+      if (t) { t.focus(); t.select(); aviso("Seleccionado: copialo con el teclado.", "📋"); }
+    }
+  };
+
+  /* los botones en la pestaña Yoga */
+  const yogaPosteo = pintarYoga;
+  pintarYoga = function () {
+    yogaPosteo.apply(this, arguments);
+    try {
+      const caja = el("panel-yoga");
+      if (!caja || el("anandaBtnPosteo")) return;
+      caja.insertAdjacentHTML("beforeend", `
+        <div id="anandaBtnPosteo" class="card-dark rounded-2xl p-3.5 space-y-2">
+          <h2 class="text-sm font-bold text-white">Postear en Instagram</h2>
+          <p class="text-[11px] text-zinc-400">Te armo la imagen cuadrada con tu logo y el texto del pie. La subís vos: Instagram no permite publicar desde una web.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="anandaPosteo('frase')" class="py-2.5 rounded-xl bg-purple-900/40 border border-purple-700/60 text-purple-200 text-xs font-bold hover:bg-purple-900/70">La frase de hoy</button>
+            <button onclick="anandaPosteo('practica')" class="py-2.5 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-xs font-bold hover:bg-emerald-900/70">La práctica de hoy</button>
+          </div>
+        </div>`);
+    } catch (e) { console.warn("posteo:", e); }
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -8051,5 +8710,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde };
 })();
