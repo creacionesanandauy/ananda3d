@@ -1301,7 +1301,7 @@
     const cols = coloresDisponibles().map(f => f.color);
     const stock = n(art.stock);
     const L = [];
-    L.push(`🖨️ *${art.name}* — Creaciones Ananda.uy`);
+    L.push(`🖨️ *${art.name}* — Creaciones Ananda`);
     if (art.descripcion) { L.push(""); L.push(String(art.descripcion).slice(0, 400)); L.push(""); }
     if (art.category) L.push(`Categoría: ${art.category}`);
     if (art.dimensions) L.push(`Medidas: ${art.dimensions}`);
@@ -1321,7 +1321,7 @@
     if (art.notes) L.push(String(art.notes).slice(0, 300));
     L.push("");
     L.push(`Mirá la ficha y pedilo acá: ${enlaceArticulo(art)}`);
-    L.push(`Instagram: @${IG_USER}`);
+    L.push(`Instagram: instagram.com/${IG_USER}`);
     return L.join("\n");
   }
 
@@ -1377,7 +1377,7 @@
 
   window.anandaCompCorreo = function () {
     const art = state.articles.find(a => a.id === window.__compArt) || {};
-    const asunto = `${art.name || "Artículo"} — Creaciones Ananda.uy`;
+    const asunto = `${art.name || "Artículo"} — Creaciones Ananda`;
     window.open("mailto:?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(textoPlano(leerTexto())), "_blank");
   };
 
@@ -1896,7 +1896,7 @@
 
   window.anandaQRCompartir = async function () {
     const blob = await qrPNG(window.__qrUrl, 1024);
-    const texto = `Mirá el catálogo de Creaciones Ananda.uy: ${window.__qrUrl}`;
+    const texto = `Mirá el catálogo de Creaciones Ananda: ${window.__qrUrl}`;
     if (blob && navigator.canShare) {
       const archivo = new File([blob], qrNombre("png"), { type: "image/png" });
       if (navigator.canShare({ files: [archivo] })) {
@@ -2378,7 +2378,7 @@
     const mats = [...new Set(state.filaments.map(f => [f.type, f.variant].filter(Boolean).join(" ")).filter(Boolean))];
     const porCat = {};
     arts.forEach(a => { const c = a.category || "Varios"; (porCat[c] = porCat[c] || []).push(a); });
-    const L = ["🖨️ *Catálogo de Creaciones Ananda.uy* — impresión 3D en Montevideo", ""];
+    const L = ["🖨️ *Catálogo de Creaciones Ananda* — impresión 3D en Montevideo", ""];
     Object.keys(porCat).sort((a, b) => a.localeCompare(b, "es")).forEach(c => {
       L.push(`*${c}*`);
       porCat[c].forEach(a => L.push(lineaCatalogo(a, conPrecio)));
@@ -2389,7 +2389,7 @@
     L.push("Hacemos piezas a medida y por encargo.");
     L.push("");
     L.push(`Catálogo completo con fotos: ${urlTienda()}`);
-    L.push(`Instagram: @${IG_USER}`);
+    L.push(`Instagram: instagram.com/${IG_USER}`);
     return L.join("\n");
   }
 
@@ -3338,7 +3338,7 @@
     const t = totalPresu(p);
     const vence = new Date(new Date(p.fecha + "T12:00:00").getTime() + n(p.validezDias) * 86400000)
       .toISOString().slice(0, 10);
-    const L = [`*Presupuesto ${p.numero}* — Creaciones Ananda.uy`, `Para: ${p.cliente}`, `Fecha: ${p.fecha}`, ""];
+    const L = [`*Presupuesto ${p.numero}* — Creaciones Ananda`, `Para: ${p.cliente}`, `Fecha: ${p.fecha}`, ""];
     p.items.forEach(i => L.push(`• ${i.nombre} — ${n(i.cant)} × $${Math.round(n(i.precio))} = $${Math.round(n(i.cant) * n(i.precio))}`));
     L.push("");
     if (t.desc > 0) L.push(`Descuento: −$${Math.round(t.desc)}`);
@@ -3350,7 +3350,7 @@
     if (p.nota) L.push(p.nota);
     L.push("");
     L.push(`Catálogo: ${urlTienda()}`);
-    L.push(`Instagram: @${IG_USER}`);
+    L.push(`Instagram: instagram.com/${IG_USER}`);
     return L.join("\n");
   }
 
@@ -5884,6 +5884,293 @@
     };
   }
 
+  /* ======================= frase del día en la tienda ======================= */
+
+  // Redacción propia. Las atribuidas son ideas de los estoicos antiguos
+  // puestas en mis palabras, no citas textuales de ninguna traducción.
+  const FRASES = [
+    ["No elegís lo que te pasa, pero siempre elegís qué hacés con eso.", "Epicteto"],
+    ["Lo que se cruza en el camino termina siendo el camino.", "Marco Aurelio"],
+    ["No es que tengamos poco tiempo: es que dejamos escapar mucho.", "Séneca"],
+    ["Empezá hoy aunque salga torcido. Lo derecho viene después.", ""],
+    ["Ninguna tormenta dura más que la paciencia de quien la espera.", ""],
+    ["Hacé bien la parte que depende de vos. El resto no es tuyo.", "Epicteto"],
+    ["La prisa arruina más piezas que la falta de talento.", ""],
+    ["Cada intento fallido te deja una medida más exacta.", ""],
+    ["No esperes el día perfecto: usá el que tenés.", ""],
+    ["La calma no es que no pase nada; es no romperte cuando pasa.", ""],
+    ["Lo que hacés todos los días pesa más que lo que hacés un día.", ""],
+    ["Volvé a intentarlo con la cabeza fría y las manos tranquilas.", ""],
+    ["Nadie que empezó algo grande lo vio terminado el primer día.", ""],
+    ["Mirá cuánto avanzaste, no sólo cuánto falta.", ""],
+    ["El trabajo paciente convence más que cualquier discurso.", ""],
+    ["Lo que podés controlar es tu esfuerzo. Empezá por ahí.", "Epicteto"],
+    ["Una pieza que sale mal también enseña a hacerla bien.", ""],
+    ["No hace falta que sea rápido. Hace falta que sea tuyo.", ""],
+    ["La constancia es talento repartido en muchos días.", ""],
+    ["Hoy alcanza con dar un paso más que ayer.", ""],
+    ["La dificultad no vino a frenarte: vino a enseñarte el oficio.", ""],
+    ["Guardá fuerzas para lo que depende de vos y soltá lo demás.", ""],
+    ["Quien sabe esperar el tiempo de secado sabe terminar bien.", ""],
+    ["Lo bueno lleva tiempo, y el tiempo no se apura a pedido.", ""],
+    ["Un día malo no borra el camino hecho.", ""],
+    ["Si hoy no podés con todo, hacé una sola cosa bien.", ""],
+    ["Las manos ocupadas calman la cabeza inquieta.", ""],
+    ["No compares tu primer intento con el décimo de otro.", ""],
+    ["Fallar barato y temprano es la forma más corta de aprender.", ""],
+    ["Hacé lo que haya que hacer, y después descansá sin culpa.", ""],
+    ["El que mide dos veces corta una sola.", ""],
+    ["Tener miedo y hacerlo igual también se llama coraje.", ""],
+    ["La suerte suele aparecer donde alguien ya estaba trabajando.", ""],
+    ["Primero terminalo. Después hacelo mejor.", ""],
+    ["Lo que te molesta no es lo que pasó, sino lo que te contás.", "Epicteto"],
+    ["Cuidá el detalle que nadie va a ver: ese se nota igual.", ""],
+    ["No necesitás más herramientas; necesitás una hora tranquila.", ""],
+    ["La paciencia también es una forma de fuerza.", ""],
+    ["Cada vez que volvés a empezar, empezás más arriba.", ""],
+    ["Lo que hoy te cuesta, mañana lo vas a hacer sin pensar.", ""],
+    ["No hay viento favorable para el que no sabe a dónde va.", "Séneca"],
+    ["Hacé el día de hoy como si fuera el que te va a representar.", "Marco Aurelio"],
+    ["La desprolijidad apurada cuesta más cara que el trabajo lento.", ""],
+    ["Elegí tus batallas: no todo merece tu energía.", ""],
+    ["Terminar algo chico vale más que imaginar algo enorme.", ""],
+    ["Las ganas vienen y van. La costumbre te sostiene.", ""],
+    ["Acordate por qué empezaste, sobre todo cuando cuesta.", ""],
+    ["Lo imperfecto hecho hoy gana a lo perfecto que nunca empieza.", ""],
+    ["Agradecé lo que ya funciona: también es parte del resultado.", ""],
+    ["El trabajo bien hecho descansa tranquilo a la noche.", ""],
+    ["No te pelees con el error: leelo, corregilo y seguí.", ""],
+    ["Una buena medida al principio ahorra diez arreglos al final.", ""],
+    ["Hoy te toca ser paciente con vos mismo.", ""],
+    ["Quien domina su enojo no pierde el día entero.", "Séneca"],
+    ["Hacé silencio adentro y vas a escuchar qué falta afuera.", ""],
+    ["Lo difícil se vuelve simple cuando lo repetís con cuidado.", ""],
+    ["Nadie te debe el resultado; el trabajo sí te lo vas a deber a vos.", ""],
+    ["Guardá el orgullo para lo terminado, no para lo prometido.", ""],
+    ["Si no sale, cambiá de método, no de meta.", ""],
+    ["La prisa es ruido; el ritmo es trabajo.", ""],
+    ["Que el cansancio no te haga abandonar lo que casi está.", ""],
+    ["Lo que empieza mal todavía puede terminar bien.", ""],
+    ["Sé exigente con tu trabajo y amable con vos.", ""],
+    ["La confianza se construye con entregas cumplidas.", ""],
+    ["Hacé una cosa por vez y hacela entera.", ""],
+    ["Lo que resistís sin romperte te vuelve más firme.", "Séneca"],
+    ["El problema que entendés ya está medio resuelto.", ""],
+    ["Hoy no necesitás ser brillante: necesitás estar presente.", ""],
+    ["Las ideas buenas aparecen cuando las manos ya están trabajando.", ""],
+    ["Cuidá tu tiempo como cuidás tu material: no sobra.", ""],
+    ["La pieza se termina cuando ya no le sobra nada.", ""],
+    ["Mejor avanzar despacio que quedarse quieto esperando el impulso.", ""],
+    ["No te mide lo que te pasó, sino cómo seguiste después.", ""],
+    ["La costumbre de empezar temprano vale más que la inspiración.", ""],
+    ["Hacé lo correcto aunque hoy nadie lo note.", ""],
+    ["Cada día ordenado te ahorra una semana de desorden.", ""],
+    ["Lo que te sale natural también fue difícil alguna vez.", ""],
+    ["Pedí ayuda a tiempo: eso también es oficio.", ""],
+    ["La calidad es una costumbre, no un golpe de suerte.", "Aristóteles"],
+    ["Hoy alcanza con no aflojar.", ""],
+    ["El que aprende del error no lo repite: lo aprovecha.", ""],
+    ["Trabajá tranquilo: el apuro no acorta el tiempo real.", ""],
+    ["Lo que se hace con cuidado dura y se nota.", ""],
+    ["Poné atención en lo que estás haciendo ahora. Sólo eso existe.", "Marco Aurelio"],
+    ["Lo que te quita el sueño casi nunca pasa como lo imaginaste.", "Séneca"],
+    ["Mejor pocas cosas bien terminadas que muchas a medias.", ""],
+    ["No hay trabajo chico cuando alguien lo está esperando.", ""],
+    ["Volvé al taller: ahí se arregla casi todo.", ""],
+    ["Si hoy aprendiste algo, el día ya rindió.", ""],
+    ["La disciplina es acordarse de lo que querés cuando no tenés ganas.", ""],
+    ["Celebrá lo terminado antes de correr a lo siguiente.", ""],
+    ["Cuando dudes, elegí el camino que te deja tranquilo a la noche.", ""],
+    ["Hacer bien lo pequeño es la única forma de llegar a lo grande.", ""],
+    ["El material perdonará un error, pero no diez apuros.", ""],
+    ["Lo que te propusiste sigue siendo posible hoy.", ""],
+    ["Ocupate de hoy; mañana vas a tener tus propias fuerzas.", ""],
+    ["La mejor publicidad es un trabajo entregado a tiempo.", ""],
+    ["Nada se pierde del todo: lo que falló enseñó la medida.", ""],
+    ["No te detengas por lo que todavía no sabés hacer.", ""],
+    ["Tomar aire también es parte del trabajo.", ""],
+    ["Lo que hacés con cariño se reconoce sin explicarlo.", ""],
+    ["Elegí mejorar un uno por ciento hoy; mañana ya es otra cosa.", ""],
+    ["Quien se enoja con la herramienta pierde dos veces.", ""],
+    ["No hay atajo que te ahorre la práctica.", ""],
+    ["Poné el ánimo donde están tus manos.", ""],
+    ["Hoy empieza otra vez, y eso ya es una ventaja.", ""],
+    ["La paciencia con uno mismo es la más difícil y la más útil.", ""],
+    ["Terminá el día dejando algo listo para mañana.", ""],
+    ["Lo sencillo bien hecho vence a lo complicado a medias.", ""],
+    ["Si te cuesta, estás aprendiendo. Si no, estás repitiendo.", ""],
+    ["Lo que vale se construye en días comunes.", ""],
+    ["Cuidá el ánimo como cuidás la máquina: con mantenimiento.", ""],
+    ["Hacelo simple, hacelo firme, hacelo tuyo.", ""]
+  ];
+
+  function fraseDelDia(fecha) {
+    const N = FRASES.length;
+    if (!N) return null;
+    const f = fecha || localDateStr();
+    const ms = Date.parse(String(f) + "T12:00:00");
+    const dia = Math.floor((isNaN(ms) ? Date.now() : ms) / 86400000);
+    const mcd = (a, b) => (b ? mcd(b, a % b) : a);
+    let k = Math.max(1, Math.round(N * 0.618));
+    let v = 0;
+    while (mcd(k, N) !== 1 && v < N) { k++; v++; }
+    if (mcd(k, N) !== 1) k = 1;
+    const i = ((dia * k) % N + N) % N;
+    return { texto: FRASES[i][0], autor: FRASES[i][1], i };
+  }
+
+  function cajaFrase() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    const f = fraseDelDia();
+    if (!f) return;
+    const html = `
+      <div id="anandaFrase" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-purple-950/50 via-zinc-900/80 to-zinc-950 border border-purple-800/40 flex items-start gap-3">
+        <i data-lucide="quote" class="w-5 h-5 text-purple-400 shrink-0 mt-0.5"></i>
+        <div class="min-w-0">
+          <p class="text-sm sm:text-base text-zinc-100 leading-snug font-medium">${esc(f.texto)}</p>
+          ${f.autor ? `<p class="text-[11px] text-purple-300/80 mt-1">${esc(f.autor)}</p>` : ""}
+        </div>
+      </div>`;
+    const ya = el("anandaFrase");
+    if (ya) { ya.outerHTML = html; try { safeIcons(); } catch (e) {} return; }
+    const banner = el("directLinkBanner");
+    if (banner) banner.insertAdjacentHTML("beforebegin", html);
+    else sec.insertAdjacentHTML("afterbegin", html);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ---------- los mensajes al cliente no deben parecer una web ---------- */
+  /* "Creaciones Ananda.uy" suelto lo toma WhatsApp como dominio y lo manda
+     a una página que no es nuestra; por eso va sin .uy y con el Instagram. */
+
+  const MARCA = "Creaciones Ananda";
+  const PIE_IG = "Instagram: instagram.com/" + IG_USER;
+
+  const carritoWaOriginal = window.sendCartToWhatsApp;
+  if (typeof carritoWaOriginal === "function") {
+    window.sendCartToWhatsApp = function () {
+      const abrir = window.open;
+      window.open = function (url, destino) {
+        try {
+          const i = String(url).indexOf("?text=");
+          if (i >= 0) {
+            let t = decodeURIComponent(String(url).slice(i + 6));
+            t = t.replace(/Creaciones Ananda\.uy/g, MARCA);
+            if (t.indexOf("instagram.com/") < 0) t += "\n\n" + PIE_IG;
+            url = String(url).slice(0, i + 6) + encodeURIComponent(t);
+          }
+        } catch (e) {}
+        window.open = abrir;
+        return abrir.call(window, url, destino);
+      };
+      try { carritoWaOriginal.apply(this, arguments); } finally { window.open = abrir; }
+    };
+  }
+
+  const cotizarWaOriginal = window.sendQuoteWhatsApp;
+  if (typeof cotizarWaOriginal === "function") {
+    window.sendQuoteWhatsApp = function () {
+      const abrir = window.open;
+      window.open = function (url, destino) {
+        try {
+          const i = String(url).indexOf("?text=");
+          if (i >= 0) {
+            let t = decodeURIComponent(String(url).slice(i + 6));
+            t = t.replace(/Creaciones Ananda\.uy/g, MARCA);
+            if (t.indexOf("instagram.com/") < 0) t += "\n\n" + PIE_IG;
+            url = String(url).slice(0, i + 6) + encodeURIComponent(t);
+          }
+        } catch (e) {}
+        window.open = abrir;
+        return abrir.call(window, url, destino);
+      };
+      try { cotizarWaOriginal.apply(this, arguments); } finally { window.open = abrir; }
+    };
+  }
+
+  const tiendaFrase = window.renderPublicStore;
+  if (typeof tiendaFrase === "function") {
+    window.renderPublicStore = function () {
+      tiendaFrase.apply(this, arguments);
+      try { cajaFrase(); } catch (e) { console.warn("frase:", e); }
+    };
+  }
+
+  /* ======================= la descripción, a la vista en el taller ======================= */
+
+  function descripcionCatalogo() {
+    const grid = el("adminCatalogGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaDesc) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaDesc = "1";
+      const d = String(art.descripcion || "").trim();
+      const html = `
+        <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-zinc-300">Descripción</span>
+            <button data-a="${esc(art.id)}" onclick="anandaEditarDescripcion(this.dataset.a)"
+              class="text-purple-400 hover:text-purple-300 text-[11px] font-semibold">${d ? "Editar" : "+ Escribir"}</button>
+          </div>
+          ${d
+            ? `<p class="text-[11px] text-zinc-400 leading-relaxed whitespace-pre-line">${esc(d)}</p>`
+            : `<p class="text-[11px] text-zinc-600">Sin descripción. Es lo que lee el cliente en la tienda y lo que sale en el texto para redes.</p>`}
+        </div>`;
+      const cab = card.querySelector(".flex.items-start.justify-between");
+      if (cab) cab.insertAdjacentHTML("afterend", html);
+      else card.insertAdjacentHTML("beforeend", html);
+    });
+  }
+
+  window.anandaEditarDescripcion = function (artId) {
+    const art = state.articles.find(a => a.id === artId);
+    if (!art) return;
+    window.__descArt = artId;
+    abrirModal(`Descripción de ${art.name}`, `
+      <p class="text-zinc-400">Es lo que ve el cliente en la ficha de la tienda y lo primero que sale en el texto para compartir en redes.</p>
+      <textarea id="descTexto" rows="4" placeholder="Ej: Llavero de la luna en relieve, liviano y resistente. Ideal para regalo."
+        class="input-dark w-full px-3 py-2 rounded-xl text-sm" oninput="anandaDescLargo()">${esc(art.descripcion || "")}</textarea>
+      <p id="descLargo" class="text-[11px] text-zinc-500"></p>`, `
+      <button type="button" onclick="anandaGuardarDescripcion()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar</button>`);
+    window.anandaDescLargo();
+    const t = el("descTexto");
+    if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  };
+
+  window.anandaDescLargo = function () {
+    const t = el("descTexto"), p = el("descLargo");
+    if (!t || !p) return;
+    const n2 = t.value.trim().length;
+    p.textContent = n2 === 0
+      ? "Con dos o tres líneas alcanza."
+      : `${n2} caracteres${n2 > 400 ? " — quedó larga para la ficha de la tienda" : ""}`;
+    p.className = "text-[11px] " + (n2 > 400 ? "text-amber-400" : "text-zinc-500");
+  };
+
+  window.anandaGuardarDescripcion = function () {
+    const art = state.articles.find(a => a.id === window.__descArt);
+    if (!art) return cerrarModalT();
+    const d = ((el("descTexto") || {}).value || "").trim();
+    if (d) art.descripcion = d; else delete art.descripcion;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso(d ? "Descripción guardada." : "Descripción borrada.", "📝");
+  };
+
+  const catalogoDesc = window.renderAdminCatalog;
+  if (typeof catalogoDesc === "function") {
+    window.renderAdminCatalog = function () {
+      catalogoDesc.apply(this, arguments);
+      try { descripcionCatalogo(); } catch (e) { console.warn("descripcion:", e); }
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -5905,6 +6192,7 @@
       try { cajaRespaldo(); } catch (e) {}
       try { bloqueReceta(); selectorDescuento(); } catch (e) {}
       try { cabeceraTienda(); campoDescripcionCalc(); pintarTotalesReceta(); aplicarRol(); bloqueUsuarios(); } catch (e) {}
+      try { cajaFrase(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -5916,5 +6204,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES };
 })();
