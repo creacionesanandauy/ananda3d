@@ -7907,6 +7907,111 @@ Inhalá contando cuatro y sostené cuatro."
     try { safeIcons(); } catch (e) {}
   };
 
+
+  /* ======================= tamaño de la letra del taller ======================= */
+
+  /* Las pantallas del taller usan letra chica para que entre mucha información.
+     En el celular eso se lee mal. Esto la agranda y deja elegir cuánto.
+     Se guarda sólo en este aparato: no viaja a Drive ni lo ven los clientes. */
+
+  const LETRA_KEY = "ananda_letra";
+  const ESCALAS = [
+    { v: 1,    nombre: "Normal" },
+    { v: 1.15, nombre: "Grande" },
+    { v: 1.3,  nombre: "Muy grande" }
+  ];
+
+  function escalaLetra() {
+    let v = 1.15;   // de fábrica arranca en Grande, que es lo cómodo en el celular
+    try {
+      const g = parseFloat(localStorage.getItem(LETRA_KEY));
+      if (g >= 0.9 && g <= 1.6) v = g;
+    } catch (e) {}
+    return v;
+  }
+
+  function aplicarLetra(v) {
+    const e2 = document.documentElement;
+    if (!e2) return;
+    e2.style.setProperty("--ananda-escala", String(v));
+    try { localStorage.setItem(LETRA_KEY, String(v)); } catch (e) {}
+  }
+
+  function estiloLetra() {
+    if (el("anandaEstiloLetra")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloLetra";
+    s.textContent = `
+      /* la escala multiplica la raíz, y como Tailwind mide en rem sube todo junto */
+      html:root { font-size: calc(17.5px * var(--ananda-escala, 1)); }
+      @media (min-width: 1280px) { html:root { font-size: calc(18.5px * var(--ananda-escala, 1)); } }
+      @media (max-width: 640px)  { html:root { font-size: calc(19px * var(--ananda-escala, 1)); } }
+
+      /* piso de legibilidad en las pantallas del taller, que son las de letra chica.
+         La tienda del cliente no se toca: ahí la letra ya es grande. */
+      @media (max-width: 900px) {
+        /* un botón sin medida propia hereda la del texto que lo rodea, no la del sistema */
+        #adminPanelView button, #anandaModalT button { font-size: inherit; }
+        #adminPanelView .text-\\[10px\\], #anandaModalT .text-\\[10px\\] { font-size: 0.84rem !important; }
+        #adminPanelView .text-\\[11px\\], #anandaModalT .text-\\[11px\\] { font-size: 0.88rem !important; }
+        #adminPanelView .text-xs,        #anandaModalT .text-xs        { font-size: 0.92rem !important; }
+        #adminPanelView .text-sm,        #anandaModalT .text-sm        { font-size: 1.05rem !important; }
+        #adminPanelView, #anandaModalT { line-height: 1.5; }
+        /* con letra más grande, las grillas de dos columnas aprietan */
+        #adminPanelView .grid-cols-2 > * { min-width: 0; }
+      }`;
+    document.head.appendChild(s);
+  }
+
+  window.anandaLetra = function (v) {
+    aplicarLetra(parseFloat(v) || 1);
+    try { pintarLetra(); } catch (e) {}
+    try { safeIcons(); } catch (e) {}
+    const n2 = ESCALAS.find(x => Math.abs(x.v - escalaLetra()) < 0.01);
+    aviso("Letra " + ((n2 && n2.nombre) || "ajustada").toLowerCase() + ".", "🔎");
+  };
+
+  function pintarLetra() {
+    const caja = el("anandaCajaLetra");
+    if (!caja) return;
+    const act = escalaLetra();
+    caja.innerHTML = ESCALAS.map(x => `
+      <button onclick="anandaLetra(${x.v})"
+        class="flex-1 py-2.5 rounded-xl text-xs font-bold ${Math.abs(x.v - act) < 0.01
+          ? "ananda-gradient text-white" : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300"}"
+        style="font-size:${(0.84 * x.v).toFixed(2)}rem">Aa ${esc(x.nombre)}</button>`).join("");
+  }
+
+  function tarjetaLetra() {
+    const caja = el("panel-inicio");
+    if (!caja || el("anandaCajaLetra")) return;
+    caja.insertAdjacentHTML("afterbegin", `
+      <div class="card-dark rounded-2xl p-3.5 space-y-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">Tamaño de la letra</h2>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Para el taller, en este aparato. No les cambia nada a tus clientes.</p>
+        </div>
+        <div id="anandaCajaLetra" class="flex gap-2"></div>
+      </div>`);
+    pintarLetra();
+  }
+
+  const inicioLetra = pintarInicio;
+  if (typeof inicioLetra === "function") {
+    pintarInicio = function () {
+      inicioLetra.apply(this, arguments);
+      try { tarjetaLetra(); } catch (e) { console.warn("letra:", e); }
+    };
+  }
+
+  const tabLetra = window.setAdminTab;
+  if (typeof tabLetra === "function") {
+    window.setAdminTab = function (id) {
+      tabLetra.apply(this, arguments);
+      if (id === "inicio") { try { tarjetaLetra(); } catch (e) {} }
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -7925,6 +8030,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { botonResetCalc(); } catch (e) {}
       try { crearPestanaSeguridad(); campoCodigo(); } catch (e) {}
       try { logoCabecera(); } catch (e) {}
+      try { estiloLetra(); aplicarLetra(escalaLetra()); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
       estiloGrande();
@@ -7945,5 +8051,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS };
 })();
