@@ -5133,7 +5133,7 @@
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-semibold text-zinc-300">Otros filamentos de esta pieza</span>
           <span class="flex items-center gap-2.5">
-            <button type="button" id="anandaBtnCero" onclick="anandaResetCalc()" class="text-[11px] text-zinc-400 hover:text-white font-semibold" title="Dejar en cero gramos, horas, filamentos extra e insumos">Resetear a cero</button>
+            <button type="button" id="anandaBtnCero" onclick="anandaResetCalc()" class="text-[11px] text-zinc-400 hover:text-white font-semibold" title="Dejar en cero gramos, horas, filamentos extra e insumos">Arrancar de cero</button>
             <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar filamento</button>
           </span>
         </div>
@@ -6613,7 +6613,7 @@ Inhalá contando cuatro y sostené cuatro."
           class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100 leading-snug">${esc((Array.isArray(p.pasos) ? p.pasos : []).join("\n"))}</textarea>
         <p class="text-[11px] text-zinc-500 mt-1">Con tres o cuatro pasos cortos queda cómodo en el celular.</p>
       </div>`,
-      `<button onclick="anandaPracticas()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Volver</button>
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
        <button onclick="anandaPracticaGuardar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
     const t = el("pracTitulo"); if (t) t.focus();
   };
@@ -6637,7 +6637,8 @@ Inhalá contando cuatro y sostené cuatro."
     }
     practicasGuardar(L);
     aviso(act ? "Práctica actualizada." : "Práctica agregada.", "🧘");
-    window.anandaPracticas();
+    cerrarModalT();
+    try { pintarYoga(); } catch (e) {}
     try { refreshAllUI(); } catch (e) {}
   };
 
@@ -6645,13 +6646,15 @@ Inhalá contando cuatro y sostené cuatro."
     const L = practicas().filter(x => x.id !== id);
     practicasGuardar(L);
     aviso("Práctica borrada.", "🗑️");
-    window.anandaPracticas();
+    cerrarModalT();
+    try { pintarYoga(); } catch (e) {}
   };
 
   window.anandaPracticaRestaurar = function () {
     practicasGuardar(practicasBase());
     aviso("Volvieron las prácticas de ejemplo.", "🧘");
-    window.anandaPracticas();
+    cerrarModalT();
+    try { pintarYoga(); } catch (e) {}
   };
 
   /* ---------- el botón en Inicio ---------- */
@@ -6660,7 +6663,7 @@ Inhalá contando cuatro y sostené cuatro."
     const caja = el("panel-inicio");
     if (!caja || el("anandaBtnPrac")) return;
     const b = [...caja.querySelectorAll("button")].find(x => /Compartir el catálogo/.test(x.textContent || ""));
-    const html = `<button id="anandaBtnPrac" onclick="anandaPracticas()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Prácticas diarias</button>`;
+    const html = `<button id="anandaBtnPrac" onclick="anandaPracticas()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Prácticas de yoga</button>`;
     if (b) b.insertAdjacentHTML("afterend", html);
   }
 
@@ -6723,7 +6726,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= resetear la calculadora a cero ======================= */
 
-  window.anandaResetCalc = function () {
+  function vaciarCalc() {
     const poner = (id, v) => { const e2 = el(id); if (e2) e2.value = v; };
     poner("calcGrams", "");
     poner("calcHours", "");
@@ -6734,10 +6737,159 @@ Inhalá contando cuatro y sostené cuatro."
     if (ins) ins.innerHTML = "";
     try { recalculate(); } catch (e) {}
     try { pintarTotalesReceta(); } catch (e) {}
+  }
+
+  /* al abrir la app la calculadora queda limpia: los 25 g y 1 h 30 que venían
+     escritos de fábrica no son datos de ninguna pieza tuya */
+  function arrancarEnCero() {
+    vaciarCalc();
+  }
+
+  window.anandaResetCalc = function () {
+    vaciarCalc();
     const g = el("calcGrams");
     if (g) { try { g.focus(); } catch (e) {} }
     aviso("Todo en cero. Cargá los materiales de la pieza.", "🧮");
   };
+  window.anandaArrancarCero = window.anandaResetCalc;
+
+
+  /* ======================= pestaña propia para las prácticas ======================= */
+
+  function crearPestanaYoga() {
+    if (el("tab-yoga")) return;
+    const ancla = el("tab-inicio") || el("tab-calc");
+    const tira = ancla && ancla.parentElement;
+    if (tira && ancla) ancla.insertAdjacentHTML("afterend", `
+      <button onclick="setAdminTab('yoga')" id="tab-yoga"
+        class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+        <i data-lucide="flower-2" class="w-3.5 h-3.5"></i> Yoga
+      </button>`);
+    const ref = el("panel-calc") || el("panel-inicio");
+    if (ref) ref.insertAdjacentHTML("beforebegin", `<div id="panel-yoga" class="admin-panel hidden space-y-4"></div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  const TIPOS_PRAC = ["Respiración", "Yoga", "Mindfulness", "Reiki", "Gratitud", "Otra"];
+
+  function fichaPracticaPanel(p, esHoy) {
+    const pasos = Array.isArray(p.pasos) ? p.pasos.filter(x => String(x || "").trim()) : [];
+    const lista = pasos.map(x => `<li class="leading-snug">${esc(x)}</li>`).join("");
+    return `
+      <div class="rounded-2xl border ${esHoy ? "border-emerald-600/70 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/50"} p-3 space-y-2">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-zinc-100 text-sm leading-snug">${esc(p.titulo || "(sin título)")}</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">
+              ${p.tipo ? `<span class="text-emerald-300/90">${esc(p.tipo)}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · ${pasos.length} paso(s)${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
+            </p>
+          </div>
+          <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
+          <button onclick="anandaPracticaBorrar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-300 text-[11px] font-bold">Borrar</button>
+        </div>
+        ${lista ? `<ol class="list-decimal ml-5 space-y-0.5 text-[11px] text-zinc-400">${lista}</ol>` : ""}
+      </div>`;
+  }
+
+  function pintarYoga() {
+    const caja = el("panel-yoga");
+    if (!caja) return;
+    const L = practicas();
+    const vivas = L.filter(p => p && String(p.titulo || "").trim());
+    const hoyP = practicaDelDia();
+    const idHoy = hoyP && vivas[hoyP.i] ? vivas[hoyP.i].id : "";
+    const filtro = window.__pracFiltro || "Todas";
+    const porTipo = {};
+    L.forEach(p => { const t = p.tipo || "Otra"; porTipo[t] = (porTipo[t] || 0) + 1; });
+    const chips = ["Todas"].concat(TIPOS_PRAC.filter(t => porTipo[t]))
+      .map(t => `<button onclick="anandaPracFiltro('${esc(t)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${t === filtro ? "bg-emerald-600 text-white" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}">${esc(t)}${t === "Todas" ? ` ${L.length}` : ` ${porTipo[t]}`}</button>`)
+      .join("");
+    const mostrar = filtro === "Todas" ? L : L.filter(p => (p.tipo || "Otra") === filtro);
+    const fichas = mostrar.length
+      ? mostrar.map(p => fichaPracticaPanel(p, p.id === idHoy)).join("")
+      : `<p class="text-xs text-zinc-500">No hay prácticas de ese tipo todavía.</p>`;
+
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-sm font-bold text-white">Prácticas de yoga y reiki</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Tu base de prácticas. La tienda muestra una por día, igual para todos tus clientes, y recorre toda la lista antes de repetir.</p>
+          </div>
+          <button onclick="anandaPracticaEditar('')" class="shrink-0 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Cargar práctica</button>
+        </div>
+        <label class="flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2.5 cursor-pointer">
+          <input type="checkbox" id="pracOn" ${practicaOn() ? "checked" : ""} onchange="anandaPracticaOn()" class="w-4 h-4 accent-emerald-500">
+          <span class="text-xs text-zinc-200 font-bold">Mostrar la práctica del día en la tienda</span>
+        </label>
+        ${hoyP ? `
+        <div class="rounded-2xl border border-emerald-800/50 bg-emerald-950/30 p-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="gift" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Hoy tus clientes ven</span>
+            ${hoyP.min ? `<span class="ml-auto text-[11px] font-bold text-emerald-950 bg-emerald-400 rounded-full px-2 py-0.5">${esc(minutosTexto(hoyP.min))}</span>` : ""}
+          </div>
+          <p class="text-sm text-zinc-100 font-bold mt-1.5">${esc(hoyP.titulo)}</p>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button onclick="anandaCompartirPractica()" class="px-3 py-1.5 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir esta práctica</button>
+            <button onclick="anandaVerPracticas(7)" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold">Ver la semana</button>
+          </div>
+        </div>` : `
+        <p class="text-xs text-amber-400">No tenés prácticas cargadas, así que la tienda no muestra la tarjeta. Cargá la primera con el botón de arriba.</p>`}
+        <div class="flex flex-wrap gap-1.5">${chips}</div>
+      </div>
+      <div class="space-y-2">${fichas}</div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="anandaPracticaRestaurar()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">Volver a las de ejemplo</button>
+        <button onclick="anandaIrA('catalog')" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">Ir al catálogo</button>
+      </div>`;
+    try { safeIcons(); } catch (e) {}
+  }
+
+  window.anandaPracFiltro = function (t) {
+    window.__pracFiltro = t;
+    pintarYoga();
+  };
+
+  /* qué práctica toca cada día de la próxima semana */
+  window.anandaVerPracticas = function (dias) {
+    const d = Math.max(1, Math.min(31, n(dias) || 7));
+    const hoy = localDateStr();
+    const base = Date.parse(hoy + "T12:00:00");
+    const filas = [];
+    for (let k = 0; k < d; k++) {
+      const f = new Date(base + k * 86400000);
+      const iso = f.toISOString().slice(0, 10);
+      const p = practicaDelDia(iso);
+      const fr = fraseDelDia(iso);
+      if (!p) continue;
+      filas.push(`
+        <div class="rounded-xl border ${k === 0 ? "border-emerald-700/60 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/40"} p-2.5">
+          <p class="text-[11px] text-zinc-500">${k === 0 ? "Hoy" : (k === 1 ? "Mañana" : iso.split("-").reverse().join("/"))}</p>
+          <p class="font-bold text-zinc-100 leading-snug">${esc(p.titulo)}</p>
+          <p class="text-[11px] text-zinc-500">${p.tipo ? esc(p.tipo) + " · " : ""}${esc(minutosTexto(p.min))}</p>
+          ${fr ? `<p class="text-[11px] text-purple-300/80 mt-1 leading-snug">“${esc(fr.texto)}”</p>` : ""}
+        </div>`);
+    }
+    abrirModal("Lo que van a ver tus clientes",
+      `<div class="space-y-2 max-h-96 overflow-y-auto pr-1">${filas.join("")}</div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  /* el botón de Inicio y el editor ahora llevan a la pestaña */
+  window.anandaPracticas = function () {
+    crearPestanaYoga();
+    try { window.anandaIrA("yoga"); } catch (e) { try { setAdminTab("yoga"); } catch (e2) {} }
+  };
+
+  const tabYoga = window.setAdminTab;
+  if (typeof tabYoga === "function") {
+    window.setAdminTab = function (id) {
+      if (id === "yoga") crearPestanaYoga();
+      tabYoga.apply(this, arguments);
+      if (id === "yoga") { try { pintarYoga(); } catch (e) { console.warn("yoga:", e); } }
+    };
+  }
 
   /* ======================= arranque ======================= */
 
@@ -6753,6 +6905,7 @@ Inhalá contando cuatro y sostené cuatro."
       vendedores();
       campoVendedorPedido();
       crearPestanaInicio();
+      try { crearPestanaYoga(); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
       estiloGrande();
@@ -6761,6 +6914,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { bloqueReceta(); selectorDescuento(); } catch (e) {}
       try { cabeceraTienda(); campoDescripcionCalc(); pintarTotalesReceta(); aplicarRol(); bloqueUsuarios(); } catch (e) {}
       try { cajaFrase(); } catch (e) {}
+      try { arrancarEnCero(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
@@ -6772,5 +6926,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga };
 })();
