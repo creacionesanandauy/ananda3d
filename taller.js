@@ -5066,13 +5066,21 @@
   const bobOpts2 = sel => state.filaments.map(f => opcionBobina(f, sel)).join("");
 
   function filaFilamento(filId, g, h) {
-    return `<div class="flex items-center gap-1.5 rc-fila">
-      <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs rc-fil" onchange="recalculate()">${bobOpts2(filId)}</select>
-      <input type="number" min="0" step="0.1" value="${n(g)}" oninput="recalculate()" class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center rc-g" title="Gramos" />
-      <span class="text-[11px] text-zinc-500">g</span>
-      <input type="number" min="0" step="0.1" value="${n(h)}" oninput="recalculate()" class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center rc-h" title="Horas" />
-      <span class="text-[11px] text-zinc-500">h</span>
-      <button type="button" onclick="this.parentElement.remove(); recalculate();" class="text-rose-400 text-xs px-1">✕</button>
+    const t = Math.max(0, n(h));
+    const hh = Math.floor(t), mm = Math.round((t - hh) * 60);
+    return `<div class="rc-fila rounded-xl border border-zinc-800 bg-zinc-900/40 p-2 space-y-1.5">
+      <div class="flex items-center gap-1.5">
+        <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs rc-fil" onchange="recalculate()">${bobOpts2(filId)}</select>
+        <button type="button" onclick="this.closest('.rc-fila').remove(); recalculate();" class="shrink-0 text-rose-400 text-xs px-1" title="Quitar este filamento">✕</button>
+      </div>
+      <div class="flex items-center gap-1">
+        <input type="number" min="0" step="0.1" value="${n(g)}" oninput="recalculate()" class="input-dark w-16 px-1 py-1.5 rounded-lg text-xs text-center rc-g" title="Gramos" />
+        <span class="text-[11px] text-zinc-500 mr-1">g</span>
+        <input type="number" min="0" step="1" value="${hh}" oninput="recalculate()" class="input-dark w-14 px-1 py-1.5 rounded-lg text-xs text-center rc-h" title="Horas" />
+        <span class="text-[11px] text-zinc-500 mr-1">h</span>
+        <input type="number" min="0" max="59" step="1" value="${mm}" oninput="recalculate()" class="input-dark w-14 px-1 py-1.5 rounded-lg text-xs text-center rc-m" title="Minutos" />
+        <span class="text-[11px] text-zinc-500">min</span>
+      </div>
     </div>`;
   }
 
@@ -5095,7 +5103,7 @@
       const sel = r.querySelector(".rc-fil");
       const f = state.filaments.find(x => x.id === (sel || {}).value);
       const g = n((r.querySelector(".rc-g") || {}).value);
-      const h = n((r.querySelector(".rc-h") || {}).value);
+      const h = n((r.querySelector(".rc-h") || {}).value) + n((r.querySelector(".rc-m") || {}).value) / 60;
       if (f && (g > 0 || h > 0)) out.push({ filId: f.id, etiqueta: etiBob(f), gramos: Math.round(g * 10) / 10, horas: Math.round(h * 100) / 100 });
     });
     return out;
@@ -5124,7 +5132,10 @@
       <div id="anandaReceta" class="mt-2 p-2.5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-semibold text-zinc-300">Otros filamentos de esta pieza</span>
-          <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar filamento</button>
+          <span class="flex items-center gap-2.5">
+            <button type="button" id="anandaBtnCero" onclick="anandaResetCalc()" class="text-[11px] text-zinc-400 hover:text-white font-semibold" title="Dejar en cero gramos, horas, filamentos extra e insumos">Resetear a cero</button>
+            <button type="button" onclick="anandaAgregarColor()" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold">+ Agregar filamento</button>
+          </span>
         </div>
         <div id="anandaRecetaFilas" class="space-y-1.5"></div>
         <p class="text-[11px] text-zinc-500">El de arriba es el principal, con los gramos y las horas de más abajo. Acá sumás cada filamento extra con sus propios gramos y horas.</p>
@@ -5172,7 +5183,7 @@
         document.querySelectorAll(".rc-fila").forEach(row => {
           const f = state.filaments.find(x => x.id === row.querySelector(".rc-fil").value);
           const g = n(row.querySelector(".rc-g").value);
-          const h = n((row.querySelector(".rc-h") || {}).value);
+          const h = n((row.querySelector(".rc-h") || {}).value) + n((row.querySelector(".rc-m") || {}).value) / 60;
           if (!f) return;
           if (g > 0) { xg += g; xmat += g * merma() * porGramo(f); }
           if (h > 0) xh += h;
@@ -6171,6 +6182,563 @@
     };
   }
 
+
+  /* ======================= práctica diaria y frases de yoga ======================= */
+
+  /* Redacción propia. Lo que viene de la tradición (los recordatorios del
+     reiki, por ejemplo) está dicho en mis palabras, no es cita textual. */
+
+  FRASES.push(
+    ["La respiración es lo único que siempre está esperándote.", ""],
+    ["El cuerpo recuerda lo que la cabeza olvida: volvé a él.", ""],
+    ["Una postura sostenida con calma enseña más que diez forzadas.", ""],
+    ["No se trata de llegar al suelo, sino de llegar a vos.", ""],
+    ["Soltá los hombros. Casi nada de lo que cargás es tan urgente.", ""],
+    ["El equilibrio no es quedarse quieto: es corregir sin pelearse.", ""],
+    ["Donde apoyás los pies ya es terreno sagrado.", ""],
+    ["Estirarse es pedirle permiso al cuerpo, no exigirle.", ""],
+    ["Respirá largo y vas a ver que el apuro no era tuyo.", ""],
+    ["Entre una inhalación y la otra hay un lugar sin problemas.", ""],
+    ["El cuerpo pide poco y lo pide muchas veces.", ""],
+    ["Cada exhalación es una oportunidad de dejar algo atrás.", ""],
+    ["Volver a la respiración no es escapar: es llegar.", ""],
+    ["La flexibilidad empieza en la manera de pensar.", ""],
+    ["Hay días de postura firme y días de postura amable. Los dos valen.", ""],
+    ["Este momento no necesita ser arreglado para ser suficiente.", ""],
+    ["Hacé una cosa a la vez y el día se vuelve más grande.", ""],
+    ["La atención es el regalo más escaso que podés dar.", ""],
+    ["No corras detrás de la calma: dejá de correr y ya está.", ""],
+    ["Lo que mirás con atención se vuelve distinto.", ""],
+    ["Mirá tus pensamientos pasar; no todos piden que los sigas.", ""],
+    ["El presente es chico y entra entero en una respiración.", ""],
+    ["Comer despacio también es una forma de agradecer.", ""],
+    ["Si no sabés qué hacer, empezá por escuchar.", ""],
+    ["Caminar sin apuro ya es una práctica.", ""],
+    ["La prisa promete tiempo y siempre cobra en cansancio.", ""],
+    ["Guardá un rato del día en el que nadie te necesite.", ""],
+    ["El silencio no está vacío: está lleno de lo que no dijiste.", ""],
+    ["Dejá que el ruido pase; no todo sonido es un llamado.", ""],
+    ["Hacé una pausa antes de contestar. Ahí aparece lo mejor tuyo.", ""],
+    ["Las manos que se apoyan con cuidado ya están diciendo algo.", ""],
+    ["La energía va donde va la atención. Elegí bien.", ""],
+    ["Primero acomodate vos; después podés acompañar a otro.", ""],
+    ["Dar no es vaciarse: es dejar pasar lo que no era tuyo.", ""],
+    ["Sólo por hoy, no te enojes con vos.", ""],
+    ["Sólo por hoy: nada de preocupaciones prestadas.", ""],
+    ["Agradecer no cambia lo que pasó, cambia quién lo mira.", ""],
+    ["El trabajo honesto también es una forma de meditación.", ""],
+    ["Tratá a quien tenés enfrente como si también estuviera cansado.", ""],
+    ["Hay manos que calman sin saber cómo. Las tuyas pueden.", ""],
+    ["Lo que sanás en vos deja de pesarle a los demás.", ""],
+    ["Antes de dar, respirá. Lo que se da apurado llega apurado.", ""],
+    ["El cuerpo acepta mejor lo que se le ofrece que lo que se le impone.", ""],
+    ["Nadie va por el mismo camino, y ninguno es equivocado.", ""],
+    ["Cada uno está haciendo lo que puede con lo que sabe.", ""],
+    ["La luz que te cae encima no te pidió ser merecida.", ""],
+    ["Lo que agradecés se multiplica sin que hagas cuentas.", ""],
+    ["Tu paz no depende de que los demás entiendan.", ""],
+    ["Soltar no es perder: es dejar de cargar.", ""],
+    ["El perdón es un favor que te hacés a vos.", ""],
+    ["Lo que das vuelve en la forma que menos esperás.", ""],
+    ["No hace falta ser perfecto para ser útil.", ""],
+    ["Hay heridas que se cierran solas cuando dejás de mirarlas enojado.", ""],
+    ["Lo que te molesta en otro suele estar pidiendo algo tuyo.", ""],
+    ["Confiá en el proceso, incluso cuando no se ve el avance.", ""],
+    ["Las semillas trabajan calladas y abajo. Vos también.", ""],
+    ["Todo lo que florece pasó un tiempo en la oscuridad.", ""],
+    ["Pedir ayuda también es un acto de humildad.", ""],
+    ["No hace falta tener fe en todo; alcanza con tener fe en hoy.", ""],
+    ["El amor propio se parece bastante a la paciencia.", ""],
+    ["Hablate como le hablarías a alguien que querés.", ""],
+    ["Descansar no es abandonar: es parte del trabajo.", ""],
+    ["Tu valor no se mide en lo que produjiste hoy.", ""],
+    ["Dejá que el día te sorprenda sin pedirle permiso.", ""],
+    ["Gratitud por lo chico: eso sostiene lo grande.", ""],
+    ["Nadie se ilumina de golpe. Se ilumina de a ratos.", ""],
+    ["Cuidá tu energía como cuidás tus herramientas.", ""],
+    ["Lo que se hace con cariño se nota sin que lo expliques.", ""],
+    ["La intención con la que empezás le da la forma a todo.", ""],
+    ["Compartir lo que aprendiste es la mejor manera de guardarlo.", ""],
+    ["Hay silencios que abrazan más que las palabras.", ""],
+    ["Cerrá los ojos un momento: todavía estás acá.", ""]
+  );
+
+  /* ---------- la base de prácticas que viene cargada de fábrica ---------- */
+
+  const PRACTICAS_BASE = [
+    { titulo: "Respiración del cuadrado", min: 3, tipo: "Respiración", pasos: [
+      "Sentate cómodo, espalda larga y hombros sueltos.",
+      "Inhalá contando cuatro y sostené otros cuatro.",
+      "Exhalá en cuatro y esperá cuatro antes de volver a inhalar.",
+      "Hacé seis vueltas y quedate un momento en silencio."] },
+    { titulo: "Tres respiraciones completas", min: 2, tipo: "Respiración", pasos: [
+      "Apoyá una mano en la panza y la otra en el pecho.",
+      "Inhalá hasta sentir que la panza se levanta primero.",
+      "Exhalá despacio, el doble de lento que la entrada.",
+      "Tres veces alcanza para cambiar el día."] },
+    { titulo: "Exhalación larga para bajar el ruido", min: 4, tipo: "Respiración", pasos: [
+      "Inhalá por la nariz contando cuatro.",
+      "Exhalá por la boca contando ocho, sin forzar.",
+      "Si te marea, acortá los números pero mantené la proporción.",
+      "Diez vueltas y soltá la cuenta."] },
+    { titulo: "Respirar con el latido", min: 4, tipo: "Respiración", pasos: [
+      "Buscá tu pulso en la muñeca o el cuello.",
+      "Inhalá durante cuatro latidos, exhalá durante seis.",
+      "Dejá que el cuerpo marque el ritmo, no la cabeza.",
+      "Quedate así unos minutos."] },
+    { titulo: "Saludo al día", min: 6, tipo: "Yoga", pasos: [
+      "Parado, pies a la cadera, inhalá y subí los brazos.",
+      "Exhalá y bajá hacia adelante, rodillas blandas.",
+      "Inhalá subiendo a media altura, exhalá y volvé a bajar.",
+      "Subí despacio y repetí cuatro rondas."] },
+    { titulo: "Gato y vaca para la espalda", min: 4, tipo: "Yoga", pasos: [
+      "En cuatro apoyos, manos bajo los hombros.",
+      "Inhalá hundiendo la espalda y mirá un poco arriba.",
+      "Exhalá redondeando la espalda y metiendo el mentón.",
+      "Diez veces, siguiendo la respiración."] },
+    { titulo: "Torsión suave sentado", min: 3, tipo: "Yoga", pasos: [
+      "Sentate con la espalda larga y los pies apoyados.",
+      "Inhalá creciendo hacia arriba.",
+      "Exhalá girando hacia un lado sin tirar del cuello.",
+      "Tres respiraciones de cada lado."] },
+    { titulo: "Piernas en la pared", min: 7, tipo: "Yoga", pasos: [
+      "Acostate con la cadera cerca de la pared.",
+      "Subí las piernas y apoyalas estiradas en la pared.",
+      "Brazos al costado, palmas arriba, ojos cerrados.",
+      "Quedate cinco minutos respirando tranquilo."] },
+    { titulo: "Postura del niño", min: 4, tipo: "Yoga", pasos: [
+      "De rodillas, sentate sobre los talones.",
+      "Bajá el pecho hacia adelante y apoyá la frente.",
+      "Brazos estirados o al costado del cuerpo.",
+      "Respirá hacia la espalda, sin apuro."] },
+    { titulo: "Equilibrio del árbol", min: 4, tipo: "Yoga", pasos: [
+      "Parado, pasá el peso a un pie y buscá un punto fijo.",
+      "Apoyá el otro pie en el tobillo, la pantorrilla o el muslo.",
+      "Juntá las manos frente al pecho y respirá cinco veces.",
+      "Cambiá de lado. Tambalearse es parte."] },
+    { titulo: "Cuello en tres tiempos", min: 3, tipo: "Yoga", pasos: [
+      "Dejá caer la oreja hacia un hombro y respirá tres veces.",
+      "Volvé al centro y repetí del otro lado.",
+      "Bajá el mentón al pecho y quedate tres respiraciones.",
+      "Movete lento, el cuello no se apura."] },
+    { titulo: "Abrir el pecho en una puerta", min: 2, tipo: "Yoga", pasos: [
+      "Apoyá los antebrazos en el marco de una puerta.",
+      "Dejá que el pecho se abra hacia adelante.",
+      "Respirá cinco veces sintiendo la apertura.",
+      "Salí despacio y notá la diferencia."] },
+    { titulo: "Escaneo del cuerpo", min: 6, tipo: "Mindfulness", pasos: [
+      "Acostate o sentate cómodo y cerrá los ojos.",
+      "Llevá la atención a los pies y subí de a poco.",
+      "Donde encuentres tensión, respirá ahí sin pelear.",
+      "Terminá sintiendo todo el cuerpo a la vez."] },
+    { titulo: "Los cinco sentidos", min: 3, tipo: "Mindfulness", pasos: [
+      "Nombrá en silencio cinco cosas que ves.",
+      "Cuatro que escuchás y tres que podés tocar.",
+      "Dos que podés oler y una que podés saborear.",
+      "Respirá hondo: ya estás acá."] },
+    { titulo: "Un minuto de nada", min: 1, tipo: "Mindfulness", pasos: [
+      "Dejá el teléfono dado vuelta.",
+      "Sentate y no hagas nada por un minuto entero.",
+      "Si aparecen pensamientos, dejalos pasar como autos.",
+      "Al terminar, agradecete el minuto."] },
+    { titulo: "Caminar atento", min: 5, tipo: "Mindfulness", pasos: [
+      "Caminá más lento de lo normal, aunque sea en casa.",
+      "Sentí el talón, la planta y los dedos en cada paso.",
+      "Contá diez pasos con la inhalación y diez con la salida.",
+      "Si te distraés, volvé a los pies."] },
+    { titulo: "Comer una fruta con atención", min: 5, tipo: "Mindfulness", pasos: [
+      "Elegí una fruta y mirala como si fuera la primera vez.",
+      "Olela antes del primer mordisco.",
+      "Masticá despacio y apoyá los cubiertos o la mano entre bocados.",
+      "Notá el gusto cuando ya no queda nada."] },
+    { titulo: "Mirar los pensamientos pasar", min: 5, tipo: "Mindfulness", pasos: [
+      "Sentate y cerrá los ojos.",
+      "Cada pensamiento que llegue, nombralo: plan, recuerdo, juicio.",
+      "No lo discutas: dejalo seguir de largo.",
+      "Volvé a la respiración cada vez que te vayas."] },
+    { titulo: "Pausa de hombros en el trabajo", min: 2, tipo: "Mindfulness", pasos: [
+      "Subí los hombros hasta las orejas y apretá tres segundos.",
+      "Soltá de golpe con una exhalación por la boca.",
+      "Repetí tres veces y girá las muñecas.",
+      "Volvé a lo que estabas con una respiración larga."] },
+    { titulo: "Manos en el corazón", min: 3, tipo: "Reiki", pasos: [
+      "Frotá las palmas hasta sentirlas tibias.",
+      "Apoyá las dos manos en el centro del pecho.",
+      "Respirá ahí, sin pedirle nada al cuerpo.",
+      "Quedate hasta que las manos se sientan quietas."] },
+    { titulo: "Manos tibias donde duele", min: 4, tipo: "Reiki", pasos: [
+      "Frotá las palmas unos segundos.",
+      "Apoyalas con cuidado donde el cuerpo esté pidiendo.",
+      "No empujes: sólo acompañá con el calor.",
+      "Agradecé a esa parte antes de retirar las manos."] },
+    { titulo: "Sólo por hoy", min: 3, tipo: "Reiki", pasos: [
+      "Sentate con las manos juntas frente al pecho.",
+      "Decite despacio: sólo por hoy, sin enojo y sin preocupación.",
+      "Sumá: sólo por hoy, con gratitud y trabajo honesto.",
+      "Cerrá con: sólo por hoy, amable con todo lo que vive."] },
+    { titulo: "Autoaplicación de cuatro puntos", min: 8 , tipo: "Reiki", pasos: [
+      "Manos tibias sobre los ojos, dos minutos.",
+      "Pasá a la nuca, dos minutos más.",
+      "Después al centro del pecho y por último a la panza.",
+      "Terminá con las manos sobre las piernas y respirá."] },
+    { titulo: "Limpiar la energía del día", min: 4, tipo: "Reiki", pasos: [
+      "Parado, pasá las manos a unos centímetros del cuerpo, de arriba a abajo.",
+      "Imaginá que barrés lo que no es tuyo.",
+      "Sacudí las manos al final de cada pasada.",
+      "Lavate las manos con agua fría y cerrá los ojos un momento."] },
+    { titulo: "Tres gracias", min: 2, tipo: "Gratitud", pasos: [
+      "Pensá tres cosas de hoy que estuvieron bien.",
+      "Que una sea chiquita: un mate, una luz, un mensaje.",
+      "Decilas en voz alta o escribilas.",
+      "Notá cómo cambia el cuerpo al nombrarlas."] },
+    { titulo: "Carta corta de agradecimiento", min: 5, tipo: "Gratitud", pasos: [
+      "Elegí alguien que te haya ayudado y no lo sepa.",
+      "Escribile tres líneas, sin corregir mucho.",
+      "Mandáselas o guardalas, las dos cosas sirven.",
+      "Respirá hondo cuando termines."] },
+    { titulo: "Repasar el día sin juzgar", min: 4, tipo: "Gratitud", pasos: [
+      "Recorré el día desde que te levantaste.",
+      "Mirá cada momento como quien mira una película ajena.",
+      "No te pongas nota: sólo anotá qué te hizo bien.",
+      "Dejá el resto donde está."] },
+    { titulo: "Intención del día", min: 2, tipo: "Mindfulness", pasos: [
+      "Antes de empezar el día, cerrá los ojos un momento.",
+      "Elegí una palabra para hoy: calma, paciencia, cuidado.",
+      "Repetila tres veces con una respiración cada vez.",
+      "Volvé a ella cuando el día se ponga torcido."] },
+    { titulo: "Despertar sin pantalla", min: 3, tipo: "Mindfulness", pasos: [
+      "Al abrir los ojos, no toques el teléfono.",
+      "Estirate como lo haría un gato, sin apuro.",
+      "Sentate en la cama y hacé tres respiraciones largas.",
+      "Recién después empezá el día."] },
+    { titulo: "Soltar antes de dormir", min: 5, tipo: "Respiración", pasos: [
+      "Acostado, apoyá las manos en la panza.",
+      "Con cada exhalación, nombrá algo que dejás para mañana.",
+      "Relajá la mandíbula, la frente y las manos.",
+      "Si la cabeza vuelve, volvé a la panza."] },
+    { titulo: "Respiración 4-7-8 para dormir", min: 4, tipo: "Respiración", pasos: [
+      "Inhalá por la nariz contando cuatro.",
+      "Sostené el aire contando siete, sin tensión.",
+      "Exhalá por la boca contando ocho.",
+      "Cuatro vueltas y dejá que el cuerpo se hunda."] },
+    { titulo: "Perdonarse una cosa chica", min: 4, tipo: "Gratitud", pasos: [
+      "Elegí algo mínimo que te estés reprochando.",
+      "Apoyá una mano en el pecho y respirá tres veces.",
+      "Decite: hice lo que pude con lo que sabía.",
+      "Soltá el aire largo y seguí el día."] }
+  ];
+
+  function practicasBase() {
+    return PRACTICAS_BASE.map((p, i) => ({
+      id: "pb" + (i + 1), titulo: p.titulo, min: p.min, tipo: p.tipo, pasos: p.pasos.slice()
+    }));
+  }
+
+  function practicas() {
+    const g = state.settings.practicas;
+    if (Array.isArray(g)) return g;
+    return practicasBase();
+  }
+
+  function practicasGuardar(lista) {
+    state.settings.practicas = lista;
+    persistState();
+  }
+
+  function practicaOn() {
+    return state.settings.practicaOn !== false;
+  }
+
+  /* ---------- la del día: siempre la misma para todos, distinta cada día ---------- */
+
+  function practicaDelDia(fecha) {
+    const L = practicas().filter(p => p && String(p.titulo || "").trim());
+    const N = L.length;
+    if (!N) return null;
+    const f = fecha || localDateStr();
+    const ms = Date.parse(String(f) + "T12:00:00");
+    const dia = Math.floor((isNaN(ms) ? Date.now() : ms) / 86400000);
+    const mcd = (a, b) => (b ? mcd(b, a % b) : a);
+    let k = Math.max(1, Math.round(N * 0.382));
+    let v = 0;
+    while (mcd(k, N) !== 1 && v < N) { k++; v++; }
+    if (mcd(k, N) !== 1) k = 1;
+    const i = ((dia * k) % N + N) % N;
+    const p = L[i];
+    return { titulo: p.titulo, min: n(p.min) || 0, tipo: p.tipo || "",
+             pasos: Array.isArray(p.pasos) ? p.pasos.filter(x => String(x || "").trim()) : [], i, total: N };
+  }
+
+  function minutosTexto(m) {
+    const x = Math.round(n(m));
+    if (x <= 0) return "";
+    return x === 1 ? "1 minuto" : x + " minutos";
+  }
+
+  function textoPractica(p) {
+    if (!p) return "";
+    const L = [];
+    L.push("🧘 Práctica del día — " + p.titulo);
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+    else if (p.tipo) L.push(p.tipo);
+    L.push("");
+    p.pasos.forEach((s, i) => L.push((i + 1) + ". " + s));
+    L.push("");
+    L.push("Un presente de " + MARCA);
+    L.push(PIE_IG);
+    return L.join("\n");
+  }
+
+  window.anandaCompartirPractica = function () {
+    const p = practicaDelDia();
+    if (!p) return;
+    const t = textoPractica(p);
+    try {
+      if (navigator.share) { navigator.share({ text: t }).catch(() => {}); return; }
+    } catch (e) {}
+    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  };
+
+  /* ---------- la tarjeta en la tienda, abajo de la frase ---------- */
+
+  function cajaPractica() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    const ya = el("anandaPractica");
+    if (!practicaOn()) { if (ya) ya.remove(); return; }
+    const p = practicaDelDia();
+    if (!p) { if (ya) ya.remove(); return; }
+    const pasos = p.pasos.map(s => `<li class="leading-snug">${esc(s)}</li>`).join("");
+    const html = `
+      <div id="anandaPractica" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-emerald-950/50 via-zinc-900/80 to-zinc-950 border border-emerald-800/40">
+        <div class="flex items-center gap-2 mb-2">
+          <i data-lucide="gift" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+          <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Un presente para vos</span>
+          ${p.min ? `<span class="ml-auto text-[11px] font-bold text-emerald-950 bg-emerald-400 rounded-full px-2 py-0.5">${esc(minutosTexto(p.min))}</span>` : ""}
+        </div>
+        <p class="text-sm sm:text-base text-zinc-100 font-bold leading-snug">Práctica del día · ${esc(p.titulo)}</p>
+        ${p.tipo ? `<p class="text-[11px] text-emerald-300/80 mt-0.5">${esc(p.tipo)}</p>` : ""}
+        <ol class="list-decimal ml-5 mt-2 space-y-1 text-xs sm:text-sm text-zinc-300">${pasos}</ol>
+        <div class="flex items-center gap-2 mt-3">
+          <button onclick="anandaCompartirPractica()" class="px-3 py-1.5 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir la práctica</button>
+          <span class="text-[11px] text-zinc-500">Mañana hay otra</span>
+        </div>
+      </div>`;
+    if (ya) { ya.outerHTML = html; try { safeIcons(); } catch (e) {} return; }
+    const frase = el("anandaFrase");
+    if (frase) frase.insertAdjacentHTML("afterend", html);
+    else {
+      const banner = el("directLinkBanner");
+      if (banner) banner.insertAdjacentHTML("beforebegin", html);
+      else sec.insertAdjacentHTML("afterbegin", html);
+    }
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* ---------- el editor desde el taller ---------- */
+
+  function filaPracticaAdmin(p, i, hoy) {
+    const pasos = Array.isArray(p.pasos) ? p.pasos.filter(x => String(x || "").trim()) : [];
+    return `
+      <div class="rounded-xl border ${i === hoy ? "border-emerald-600/70 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/40"} p-2.5">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-zinc-100 leading-snug">${esc(p.titulo || "(sin título)")}</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">
+              ${p.min ? esc(minutosTexto(p.min)) : "sin duración"}${p.tipo ? " · " + esc(p.tipo) : ""} · ${pasos.length} paso(s)${i === hoy ? " · es la de hoy" : ""}
+            </p>
+          </div>
+          <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
+          <button onclick="anandaPracticaBorrar('${esc(p.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-300 text-[11px] font-bold">Borrar</button>
+        </div>
+      </div>`;
+  }
+
+  window.anandaPracticas = function () {
+    const L = practicas();
+    const hoyP = practicaDelDia();
+    const vivas = L.filter(p => p && String(p.titulo || "").trim());
+    let hoy = -1;
+    if (hoyP) { const v = vivas[hoyP.i]; if (v) hoy = L.indexOf(v); }
+    const lista = L.length
+      ? L.map((p, i) => filaPracticaAdmin(p, i, hoy)).join("")
+      : `<p class="text-zinc-500">No hay prácticas cargadas. La tienda no va a mostrar la tarjeta.</p>`;
+    abrirModal("Prácticas diarias para la tienda", `
+      <label class="flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2.5 cursor-pointer">
+        <input type="checkbox" id="pracOn" ${practicaOn() ? "checked" : ""} onchange="anandaPracticaOn()" class="w-4 h-4 accent-emerald-500">
+        <span class="text-zinc-200 font-bold">Mostrar la práctica del día en la tienda</span>
+      </label>
+      <p class="text-[11px] text-zinc-500">Se elige una sola por día y la ven todos tus clientes igual. Cambia sola a la medianoche y recorre toda la lista antes de repetir.</p>
+      <div class="space-y-2 max-h-80 overflow-y-auto pr-1">${lista}</div>
+      <p class="text-[11px] text-zinc-500">${L.length} práctica(s) cargada(s).</p>`,
+      `<button onclick="anandaPracticaEditar('')" class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Agregar práctica</button>
+       <button onclick="anandaPracticaRestaurar()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Volver a las de ejemplo</button>
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  window.anandaPracticaOn = function () {
+    const c = el("pracOn");
+    state.settings.practicaOn = c ? !!c.checked : true;
+    persistState();
+    aviso(state.settings.practicaOn ? "La práctica se muestra en la tienda." : "La práctica queda oculta.", "🧘");
+  };
+
+  window.anandaPracticaEditar = function (id) {
+    const L = practicas();
+    const p = L.find(x => x.id === id) || { id: "", titulo: "", min: 3, tipo: "Respiración", pasos: [] };
+    window.__pracId = p.id || "";
+    const tipos = ["Respiración", "Yoga", "Mindfulness", "Reiki", "Gratitud", "Otra"];
+    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(t)}</option>`).join("");
+    abrirModal(p.id ? "Editar la práctica" : "Nueva práctica", `
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Título</label>
+        <input id="pracTitulo" type="text" value="${esc(p.titulo || "")}" placeholder="Respiración del cuadrado"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Minutos</label>
+          <input id="pracMin" type="number" min="1" max="60" value="${esc(String(n(p.min) || 3))}"
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Tipo</label>
+          <select id="pracTipo" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">${opts}</select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Pasos — uno por línea</label>
+        <textarea id="pracPasos" rows="6" placeholder="Sentate cómodo y apoyá las manos en las piernas.
+Inhalá contando cuatro y sostené cuatro."
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100 leading-snug">${esc((Array.isArray(p.pasos) ? p.pasos : []).join("\n"))}</textarea>
+        <p class="text-[11px] text-zinc-500 mt-1">Con tres o cuatro pasos cortos queda cómodo en el celular.</p>
+      </div>`,
+      `<button onclick="anandaPracticas()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Volver</button>
+       <button onclick="anandaPracticaGuardar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+    const t = el("pracTitulo"); if (t) t.focus();
+  };
+
+  window.anandaPracticaGuardar = function () {
+    const titulo = ((el("pracTitulo") || {}).value || "").trim();
+    if (!titulo) return aviso("Ponele un título a la práctica.", "✏️");
+    const pasos = String((el("pracPasos") || {}).value || "")
+      .split("\n").map(s => s.trim()).filter(Boolean);
+    if (!pasos.length) return aviso("Escribí al menos un paso.", "✏️");
+    const min = Math.max(0, Math.min(60, Math.round(n((el("pracMin") || {}).value))));
+    const tipo = ((el("pracTipo") || {}).value || "").trim();
+    const L = practicas().slice();
+    const id = window.__pracId || "";
+    const act = L.find(x => x.id === id);
+    if (act) { act.titulo = titulo; act.min = min; act.tipo = tipo; act.pasos = pasos; }
+    else {
+      let k = 1;
+      while (L.some(x => x.id === "pr" + k)) k++;
+      L.push({ id: "pr" + k, titulo, min, tipo, pasos });
+    }
+    practicasGuardar(L);
+    aviso(act ? "Práctica actualizada." : "Práctica agregada.", "🧘");
+    window.anandaPracticas();
+    try { refreshAllUI(); } catch (e) {}
+  };
+
+  window.anandaPracticaBorrar = function (id) {
+    const L = practicas().filter(x => x.id !== id);
+    practicasGuardar(L);
+    aviso("Práctica borrada.", "🗑️");
+    window.anandaPracticas();
+  };
+
+  window.anandaPracticaRestaurar = function () {
+    practicasGuardar(practicasBase());
+    aviso("Volvieron las prácticas de ejemplo.", "🧘");
+    window.anandaPracticas();
+  };
+
+  /* ---------- el botón en Inicio ---------- */
+
+  function botonPracticas() {
+    const caja = el("panel-inicio");
+    if (!caja || el("anandaBtnPrac")) return;
+    const b = [...caja.querySelectorAll("button")].find(x => /Compartir el catálogo/.test(x.textContent || ""));
+    const html = `<button id="anandaBtnPrac" onclick="anandaPracticas()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Prácticas diarias</button>`;
+    if (b) b.insertAdjacentHTML("afterend", html);
+  }
+
+  const inicioPrac = pintarInicio;
+  if (typeof inicioPrac === "function") {
+    pintarInicio = function () {
+      inicioPrac.apply(this, arguments);
+      try { botonPracticas(); } catch (e) { console.warn("practicas:", e); }
+    };
+  }
+
+  const tabPrac = window.setAdminTab;
+  if (typeof tabPrac === "function") {
+    window.setAdminTab = function (id) {
+      tabPrac.apply(this, arguments);
+      if (id === "inicio") { try { botonPracticas(); } catch (e) {} }
+    };
+  }
+
+  const tiendaPrac = window.renderPublicStore;
+  if (typeof tiendaPrac === "function") {
+    window.renderPublicStore = function () {
+      tiendaPrac.apply(this, arguments);
+      try { cajaPractica(); } catch (e) { console.warn("practica:", e); }
+    };
+  }
+
+
+  /* ======================= el tiempo siempre en horas y minutos ======================= */
+
+  function horasTotalCalc() {
+    let t = n((el("calcHours") || {}).value) + n((el("calcMinutes") || {}).value) / 60;
+    document.querySelectorAll(".rc-fila").forEach(r => {
+      t += n((r.querySelector(".rc-h") || {}).value) + n((r.querySelector(".rc-m") || {}).value) / 60;
+    });
+    return t;
+  }
+
+  function pintarTiempoTotal() {
+    const e2 = el("resTotalHours");
+    if (!e2) return;
+    e2.textContent = horasTexto(horasTotalCalc());
+    const caja = e2.parentElement;
+    if (!caja) return;
+    /* el cartel traía " hs" escrito al lado; con "1 h 30 min" ya sobra */
+    [...caja.childNodes].forEach(nd => {
+      if (nd !== e2 && nd.nodeType === 3 && /\bhs\b/.test(nd.textContent)) nd.textContent = "";
+    });
+  }
+
+  const recalcMin = window.recalculate;
+  if (typeof recalcMin === "function") {
+    window.recalculate = function () {
+      const r = recalcMin.apply(this, arguments);
+      try { pintarTiempoTotal(); } catch (e) { console.warn("tiempo:", e); }
+      return r;
+    };
+  }
+
+
+  /* ======================= resetear la calculadora a cero ======================= */
+
+  window.anandaResetCalc = function () {
+    const poner = (id, v) => { const e2 = el(id); if (e2) e2.value = v; };
+    poner("calcGrams", "");
+    poner("calcHours", "");
+    poner("calcMinutes", "");
+    const filas = el("anandaRecetaFilas");
+    if (filas) filas.innerHTML = "";
+    const ins = el("calcSuppliesList");
+    if (ins) ins.innerHTML = "";
+    try { recalculate(); } catch (e) {}
+    try { pintarTotalesReceta(); } catch (e) {}
+    const g = el("calcGrams");
+    if (g) { try { g.focus(); } catch (e) {} }
+    aviso("Todo en cero. Cargá los materiales de la pieza.", "🧮");
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -6204,5 +6772,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto };
 })();
