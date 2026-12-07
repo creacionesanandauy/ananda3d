@@ -8671,6 +8671,179 @@ Inhalá contando cuatro y sostené cuatro."
     } catch (e) { console.warn("posteo:", e); }
   };
 
+
+  /* ======================= la cuenta de yoga, vinculada ======================= */
+
+  const IG_YOGA = "yoga_ananda.uy";
+  const IG_YOGA_URL = "https://instagram.com/" + IG_YOGA;
+
+  /* el segundo botón en la cabecera, al lado del de la tienda */
+  function botonYoga() {
+    if (el("anandaIGYoga")) return;
+    const ref = el("anandaIG");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <a id="anandaIGYoga" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+        title="Yoga Ananda en Instagram"
+        class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/70 hover:bg-purple-900/70 border border-purple-700/60 text-xs font-bold text-purple-300 transition">
+        <img src="logo-yoga.png?v=1" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+        <span>Yoga</span>
+      </a>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  /* en el pie, las dos cuentas juntas para que se lea como lo que es */
+  function pieYoga() {
+    if (el("anandaIGYogaPie")) return;
+    const ref = el("anandaIGPie");
+    if (!ref) return;
+    ref.insertAdjacentHTML("afterend", `
+      <a id="anandaIGYogaPie" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+        class="flex items-center gap-1.5 text-purple-300 hover:text-purple-200 font-semibold">
+        <img src="logo-yoga.png?v=1" alt="" class="w-4 h-4 rounded-full object-cover shrink-0">
+        <span>@${IG_YOGA}</span></a>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  const cabYoga = cabeceraTienda;
+  if (typeof cabYoga === "function") {
+    cabeceraTienda = function () {
+      cabYoga.apply(this, arguments);
+      try { botonYoga(); pieYoga(); } catch (e) { console.warn("yoga ig:", e); }
+    };
+  }
+
+  /* ---------- la tarjeta de la práctica lleva la firma de yoga ---------- */
+
+  const cajaPracYoga = cajaPractica;
+  cajaPractica = function () {
+    cajaPracYoga.apply(this, arguments);
+    try {
+      const caja = el("anandaPractica");
+      if (!caja || caja.querySelector("#anandaPracFirma")) return;
+      const fila = caja.querySelector("button");
+      const cont = fila && fila.parentElement;
+      if (!cont) return;
+      cont.insertAdjacentHTML("afterend", `
+        <a id="anandaPracFirma" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+          class="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-emerald-800/40 text-purple-300 hover:text-purple-200">
+          <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
+          <span class="text-[11px] leading-snug">Las prácticas son de <strong>@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+        </a>`);
+    } catch (e) { console.warn("firma yoga:", e); }
+  };
+
+  /* ---------- el texto que se comparte firma con la cuenta de yoga ---------- */
+
+  textoPractica = function (p) {
+    if (!p) return "";
+    const L = [];
+    L.push("🧘 Práctica del día — " + p.titulo);
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+    else if (p.tipo) L.push(p.tipo);
+    L.push("");
+    p.pasos.forEach((s, i) => L.push((i + 1) + ". " + s));
+    L.push("");
+    L.push("Yoga Ananda");
+    L.push("Instagram: instagram.com/" + IG_YOGA);
+    return L.join("\n");
+  };
+
+  /* ---------- para qué cuenta es cada posteo ---------- */
+
+  const CUENTA_KEY = "ananda_cuenta_posteo";
+
+  function cuentaPosteo() {
+    try {
+      const g = localStorage.getItem(CUENTA_KEY);
+      if (g === "tienda" || g === "yoga") return g;
+    } catch (e) {}
+    return "yoga";   // las frases y las prácticas son contenido de yoga
+  }
+
+  window.anandaCuentaPosteo = function (c) {
+    try { localStorage.setItem(CUENTA_KEY, c === "tienda" ? "tienda" : "yoga"); } catch (e) {}
+    try { pintarYoga(); } catch (e) {}
+    aviso("Los posteos van a salir firmados por " + (c === "tienda" ? "Creaciones Ananda" : "Yoga Ananda") + ".", "📸");
+  };
+
+  function marcaPosteo() {
+    return cuentaPosteo() === "tienda"
+      ? { logo: "logo.png?v=2", user: IG_USER, nombre: MARCA,
+          tags: "#impresion3d #montevideo #uruguay #hechoamano #regalos" }
+      : { logo: "logo-yoga.png?v=1", user: IG_YOGA, nombre: "Yoga Ananda",
+          tags: "#yoga #reiki #mindfulness #meditacion #montevideo #uruguay" };
+  }
+
+  cargarLogo = function (cual) {
+    return new Promise(resolve => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = cual || marcaPosteo().logo;
+    });
+  };
+
+  textoPosteo = function (tipo) {
+    const M = marcaPosteo();
+    if (tipo === "practica") {
+      const p = practicaDelDia();
+      if (!p) return "";
+      const T = ["🧘 Práctica del día · " + p.titulo];
+      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+      T.push("");
+      p.pasos.forEach((s, i) => T.push((i + 1) + ". " + s));
+      T.push("", M.nombre + " 🪷", "instagram.com/" + M.user, "", M.tags);
+      return T.join("\n");
+    }
+    const f = fraseDelDia();
+    if (!f) return "";
+    const firma = [f.autor, f.obra].filter(Boolean).join(", ");
+    return "“" + f.texto + "”" + (firma ? "\n— " + firma : "") +
+      "\n\n" + M.nombre + " 🪷\ninstagram.com/" + M.user +
+      "\n\n#estoicismo #filosofía #gratitud " + M.tags;
+  };
+
+  /* el pie de la imagen usa la cuenta elegida */
+  const dibujarAntes = dibujarPosteo;
+  dibujarPosteo = async function (tipo) {
+    const c = await dibujarAntes.apply(this, arguments);
+    if (!c) return c;
+    const x = c.getContext("2d");
+    const L = c.width;
+    x.fillStyle = "#09090b";
+    x.fillRect(0, L - 100, L, 100);
+    x.textAlign = "center";
+    x.fillStyle = "#71717a";
+    x.font = '400 28px "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
+    x.fillText("instagram.com/" + marcaPosteo().user, L / 2, L - 62);
+    return c;
+  };
+
+  /* el selector en la pestaña Yoga */
+  const yogaCuenta = pintarYoga;
+  pintarYoga = function () {
+    yogaCuenta.apply(this, arguments);
+    try {
+      const caja = el("anandaBtnPosteo");
+      if (!caja || el("anandaCuentaCaja")) return;
+      const c = cuentaPosteo();
+      const bot = (v, nom, logo) => `
+        <button onclick="anandaCuentaPosteo('${v}')"
+          class="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold ${c === v
+            ? "ananda-gradient text-white" : "bg-zinc-800 hover:bg-zinc-700 text-zinc-300"}">
+          <img src="${logo}" alt="" class="w-5 h-5 rounded-full object-cover shrink-0">${esc(nom)}</button>`;
+      caja.insertAdjacentHTML("beforeend", `
+        <div id="anandaCuentaCaja" class="pt-2 border-t border-zinc-800 space-y-1.5">
+          <p class="text-[11px] text-zinc-400">Las imágenes salen firmadas por:</p>
+          <div class="flex gap-2">
+            ${bot("yoga", "Yoga Ananda", "logo-yoga.png?v=1")}
+            ${bot("tienda", "Creaciones", "logo.png?v=2")}
+          </div>
+        </div>`);
+    } catch (e) { console.warn("cuenta:", e); }
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -8689,6 +8862,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { botonResetCalc(); } catch (e) {}
       try { crearPestanaSeguridad(); campoCodigo(); } catch (e) {}
       try { logoCabecera(); } catch (e) {}
+      try { botonYoga(); pieYoga(); } catch (e) {}
       try { estiloLetra(); aplicarLetra(escalaLetra()); } catch (e) {}
       botonBuscar();
       try { cajaPresus(); } catch (e) {}
@@ -8710,5 +8884,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo };
 })();
