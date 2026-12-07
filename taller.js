@@ -9244,8 +9244,10 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   let forzarYoga = false;
+  let forzarTienda = false;
   const cuentaBase = cuentaPosteo;
   cuentaPosteo = function () {
+    if (forzarTienda) return "tienda";
     return forzarYoga ? "yoga" : cuentaBase.apply(this, arguments);
   };
 
@@ -9279,6 +9281,7 @@ Inhalá contando cuatro y sostené cuatro."
         <div class="anandaMiniCaja mx-auto w-full ${ancho} aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
           <span class="text-[11px] text-zinc-500">armando la imagen…</span>
         </div>
+        <div class="anandaOculto">${esc(textoParaBuscadores(tipo))}</div>
         <div class="mx-auto w-full ${ancho} flex gap-2 mt-2.5">
           <button onclick="anandaCompartirImagen('${tipo}')"
             class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
@@ -9394,6 +9397,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* deja la caja con la pura imagen y el botón de compartir */
   function ponerLado(caja, tipo) {
     if (!caja || caja.querySelector(".anandaLado")) return;
+    estiloOculto();
     caja.setAttribute("data-textoananda", caja.innerHTML);
     caja.setAttribute("data-claseananda", caja.className);
     /* la caja de la frase viene en fila: la paso a bloque para centrar la imagen */
@@ -9422,6 +9426,531 @@ Inhalá contando cuatro y sostené cuatro."
         ponerLado(el("anandaFrase"), "frase");
         pintarMini();
       } catch (e) { console.warn("frase al costado:", e); }
+    };
+  }
+
+  /* ======================= el texto que Google sí lee ======================= */
+
+  function textoParaBuscadores(tipo) {
+    try {
+      if (tipo === "frase") {
+        const f = fraseDelDia();
+        if (!f) return "";
+        return conYoga(() => textoFrase(f));
+      }
+      const p = practicaDelDia();
+      if (!p) return "";
+      return conYoga(() => textoPractica(p));
+    } catch (e) { return ""; }
+  }
+
+  function estiloOculto() {
+    if (el("anandaEstiloOculto")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloOculto";
+    s.textContent = ".anandaOculto{position:absolute;width:1px;height:1px;padding:0;margin:-1px;"
+      + "overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}";
+    document.head.appendChild(s);
+  }
+
+  /* ======================= posteo de un producto ======================= */
+
+  const POSTEO_ART = {};
+
+  function plataArt(art) {
+    if (!art) return "";
+    return String(art.priceMode) === "quote"
+      ? "Cotización personalizada"
+      : "$" + art.retailPrice + " UYU";
+  }
+
+  /* safeUrl escapa el texto para HTML y eso rompe las direcciones con &,
+     así que para el lienzo uso la dirección tal cual, chequeando que sea https */
+  function urlFoto(u) {
+    const s2 = String(u || "");
+    return /^(https:|data:image\/)/i.test(s2) ? s2 : "";
+  }
+
+  /* la foto del producto; si el servidor no la presta, seguimos sin ella */
+  function cargarFoto(url) {
+    return new Promise(resolve => {
+      if (!url) return resolve(null);
+      const i = new Image();
+      i.crossOrigin = "anonymous";
+      i.onload = () => resolve(i);
+      i.onerror = () => resolve(null);
+      i.src = url;
+    });
+  }
+
+  async function dibujarPosteoArt(art) {
+    if (!art) return null;
+    const L = 1080;
+    const c = document.createElement("canvas");
+    c.width = L; c.height = L;
+    const x = c.getContext("2d");
+    const F = '"Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
+
+    x.fillStyle = "#09090b"; x.fillRect(0, 0, L, L);
+    const g = x.createRadialGradient(L * 0.5, L * 0.35, 40, L * 0.5, L * 0.5, L * 0.85);
+    g.addColorStop(0, "rgba(126,34,206,0.34)");
+    g.addColorStop(1, "rgba(9,9,11,0)");
+    x.fillStyle = g; x.fillRect(0, 0, L, L);
+
+    /* la foto arriba, recortada en un cuadrado con las puntas redondeadas */
+    const marco = { x: 90, y: 90, w: L - 180, h: 520, r: 36 };
+    const foto = await cargarFoto(urlFoto(art.mediaUrl));
+    x.save();
+    x.beginPath();
+    if (x.roundRect) x.roundRect(marco.x, marco.y, marco.w, marco.h, marco.r);
+    else x.rect(marco.x, marco.y, marco.w, marco.h);
+    x.closePath(); x.clip();
+    if (foto) {
+      /* lleno el marco sin deformar la foto */
+      const ef = foto.width / foto.height, em = marco.w / marco.h;
+      let fw, fh;
+      if (ef > em) { fh = marco.h; fw = fh * ef; } else { fw = marco.w; fh = fw / ef; }
+      x.drawImage(foto, marco.x + (marco.w - fw) / 2, marco.y + (marco.h - fh) / 2, fw, fh);
+    } else {
+      x.fillStyle = "#18181b"; x.fillRect(marco.x, marco.y, marco.w, marco.h);
+      x.fillStyle = "#52525b"; x.font = "600 34px " + F;
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText("Creaciones Ananda.uy", L / 2, marco.y + marco.h / 2);
+    }
+    x.restore();
+    x.beginPath();
+    if (x.roundRect) x.roundRect(marco.x, marco.y, marco.w, marco.h, marco.r);
+    else x.rect(marco.x, marco.y, marco.w, marco.h);
+    x.strokeStyle = "rgba(168,85,247,0.30)"; x.lineWidth = 3; x.stroke();
+
+    /* el nombre, el rubro y el precio */
+    x.textAlign = "center"; x.textBaseline = "alphabetic";
+    let y = marco.y + marco.h + 86;
+    x.font = "700 58px " + F;
+    const lineas = envolver(x, art.name, L - 170).slice(0, 2);
+    lineas.forEach(l => { x.fillStyle = "#fafafa"; x.fillText(l, L / 2, y); y += 70; });
+    if (art.category) {
+      x.font = "400 30px " + F; x.fillStyle = "#C4B5FD";
+      x.fillText(String(art.category), L / 2, y); y += 56;
+    }
+    x.font = "800 62px " + F;
+    x.fillStyle = String(art.priceMode) === "quote" ? "#FBBF24" : "#34D399";
+    x.fillText(plataArt(art), L / 2, y + 10);
+
+    /* el pie con tu logo y tu cuenta */
+    const antes = forzarTienda; forzarTienda = true;
+    let M, logo;
+    try { M = marcaPosteo(); logo = await cargarLogo(M.logo); }
+    finally { forzarTienda = antes; }
+
+    x.fillStyle = "#09090b"; x.fillRect(0, L - 112, L, 112);
+    x.fillStyle = "rgba(255,255,255,0.07)"; x.fillRect(140, L - 112, L - 280, 1);
+    const txt = "@" + M.user;
+    x.font = "600 25px " + F;
+    const tw = x.measureText(txt).width, d = 44, hueco = 13;
+    const ix = (L - (d + hueco + tw)) / 2, cy = L - 56;
+    if (logo) {
+      x.save(); x.beginPath(); x.arc(ix + d / 2, cy, d / 2, 0, Math.PI * 2); x.clip();
+      x.drawImage(logo, ix, cy - d / 2, d, d); x.restore();
+      x.beginPath(); x.arc(ix + d / 2, cy, d / 2, 0, Math.PI * 2);
+      x.strokeStyle = "rgba(168,85,247,0.45)"; x.lineWidth = 2; x.stroke();
+    }
+    x.textAlign = "left"; x.textBaseline = "middle";
+    x.fillStyle = "#D8B4FE"; x.fillText(txt, ix + d + hueco, cy + 1);
+    x.textAlign = "center"; x.textBaseline = "alphabetic";
+
+    c.__sinFoto = !foto && !!urlFoto(art.mediaUrl);
+    return c;
+  }
+
+  function textoPosteoArt(art) {
+    const antes = forzarTienda; forzarTienda = true;
+    let M; try { M = marcaPosteo(); } finally { forzarTienda = antes; }
+    const T = ["✨ " + art.name];
+    if (art.category) T.push(art.category);
+    T.push("", String(art.priceMode) === "quote"
+      ? "Lo cotizamos a tu medida 💬"
+      : "💲 " + plataArt(art));
+    T.push("", "Pedilo por WhatsApp: " + (typeof WHATSAPP_NUM !== "undefined" ? WHATSAPP_NUM : "+598 98 047 404"));
+    T.push("Impresión 3D en Montevideo · @" + M.user);
+    T.push("", M.tags);
+    return T.join("\n");
+  }
+
+  window.anandaPosteoArt = async function (id) {
+    const art = (state.articles || []).find(a => String(a.id) === String(id));
+    if (!art) return aviso("No encontré ese artículo.", "⚠️");
+    const c = await dibujarPosteoArt(art);
+    if (!c) return aviso("No pude armar la imagen.", "⚠️");
+    let url;
+    try { url = c.toDataURL("image/png"); }
+    catch (e) {
+      /* la foto vino de otro servidor y ensucia el lienzo: la rehago sin foto */
+      const copia = Object.assign({}, art, { mediaUrl: "" });
+      const c2 = await dibujarPosteoArt(copia);
+      url = c2.toDataURL("image/png");
+      c.__sinFoto = true;
+    }
+    const txt = textoPosteoArt(art);
+    window.__posteoURL = url;
+    window.__posteoTxt = txt;
+    POSTEO_ART[art.id] = url;
+    abrirModal("Posteo de " + art.name, `
+      <img src="${url}" alt="Vista previa" class="w-full rounded-2xl border border-zinc-800">
+      ${c.__sinFoto ? `<p class="text-[11px] text-amber-400">La foto de este artículo está en otro servidor que no la presta para armar imágenes, así que la armé sin ella. Si la subís a la carpeta de la app, va a salir con foto.</p>` : ""}
+      <p class="text-[11px] text-zinc-400">Instagram no deja publicar desde una página web, así que te dejo la imagen lista y el texto: la bajás y la subís vos.</p>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Texto para el pie</label>
+        <textarea id="posteoTxt" rows="7" readonly class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-300 leading-snug">${esc(txt)}</textarea>
+      </div>`,
+      `<button onclick="anandaBajarPosteo()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar la imagen</button>
+       <button onclick="anandaCopiarPosteo()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Copiar el texto</button>
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  /* el botón en cada producto de la tienda, solo para vos */
+  const gridPosteo = typeof renderPublicStore === "function" ? renderPublicStore : null;
+  if (gridPosteo) {
+    renderPublicStore = function () {
+      const r = gridPosteo.apply(this, arguments);
+      try { botonesPosteoArt(); } catch (e) { console.warn("posteo producto:", e); }
+      return r;
+    };
+  }
+
+  function botonesPosteoArt() {
+    if (!soyYo()) return;
+    const grid = el("publicGrid");
+    if (!grid) return;
+    (state.articles || []).forEach(art => {
+      const b = grid.querySelector('[data-a="' + String(art.id).replace(/"/g, '\\"') + '"]');
+      const tarjeta = b ? b.closest(".card-dark") : null;
+      if (!tarjeta || tarjeta.querySelector(".anandaPosteoArt")) return;
+      tarjeta.insertAdjacentHTML("beforeend",
+        `<button onclick="anandaPosteoArt('${esc(String(art.id))}')"
+          class="anandaPosteoArt w-full mt-2 px-3 py-1.5 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[10px] font-bold hover:bg-zinc-700">📸 Posteo de este producto</button>`);
+    });
+  }
+
+  /* ======================= entrega y forma de pago (lado cliente) ======================= */
+
+  function cfgEnvios() {
+    if (!state.settings) state.settings = {};
+    const e = state.settings.envios;
+    if (!e || typeof e !== "object") state.settings.envios = { zonas: [], mpLink: "" };
+    if (!Array.isArray(state.settings.envios.zonas)) state.settings.envios.zonas = [];
+    return state.settings.envios;
+  }
+
+  function zonasEnvio() {
+    return cfgEnvios().zonas
+      .filter(z => z && String(z.nombre || "").trim())
+      .map(z => ({ id: z.id || uid("ZON"), nombre: String(z.nombre).trim(), costo: Math.max(0, n(z.costo)) }));
+  }
+
+  function linkMP() { return String(cfgEnvios().mpLink || "").trim(); }
+  function recargoTarjeta() { return Math.max(0, n(state.settings.cardFeePct)); }
+
+  /* lo que el cliente eligió, guardado entre aperturas del carrito */
+  const ELEC = { entrega: "local", zonaId: "", direccion: "", pago: "efectivo" };
+
+  function zonaElegida() {
+    const Z = zonasEnvio();
+    return Z.find(z => z.id === ELEC.zonaId) || null;
+  }
+
+  function cuentasCarrito(subtotal) {
+    const z = zonaElegida();
+    const envio = ELEC.entrega === "envio" && z ? z.costo : 0;
+    const aConsultar = ELEC.entrega === "envio" && !z;
+    const base = subtotal + envio;
+    const rec = ELEC.pago === "mp" ? Math.round(base * recargoTarjeta() / 100) : 0;
+    return { subtotal, envio, aConsultar, recargo: rec, total: base + rec };
+  }
+
+  function subtotalCarrito() {
+    let t = 0;
+    (cart || []).forEach(it => {
+      const a = state.articles.find(x => x.id === it.artId);
+      if (a) t += getUnitTierPrice(a, it.qty) * it.qty;
+    });
+    return t;
+  }
+
+  function cajaEntregaHTML() {
+    const Z = zonasEnvio();
+    const c = cuentasCarrito(subtotalCarrito());
+    const pill = (on) => on
+      ? "flex-1 px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-900/50 border border-emerald-600/70 text-emerald-200"
+      : "flex-1 px-3 py-2 rounded-xl text-[11px] font-bold bg-zinc-900 border border-zinc-700 text-zinc-400 hover:text-zinc-200";
+    const rec = recargoTarjeta();
+    return `
+      <div id="anandaEntrega" class="space-y-2.5 text-xs">
+        <div>
+          <p class="text-[11px] text-zinc-400 mb-1.5">¿Cómo lo querés recibir?</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="anandaEntregaModo('local')" class="${pill(ELEC.entrega === "local")}">Lo retiro en el taller<br><span class="font-normal opacity-80">sin costo</span></button>
+            <button type="button" onclick="anandaEntregaModo('envio')" class="${pill(ELEC.entrega === "envio")}">Con envío</button>
+          </div>
+        </div>
+        ${ELEC.entrega === "envio" ? `
+        <div class="space-y-2">
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Zona de entrega</label>
+            <select id="anandaZona" onchange="anandaEntregaZona(this.value)"
+              class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+              ${Z.length ? "" : `<option value="">(todavía no hay zonas cargadas)</option>`}
+              ${Z.map(z => `<option value="${esc(z.id)}" ${z.id === ELEC.zonaId ? "selected" : ""}>${esc(z.nombre)} — ${pesos(z.costo)}</option>`).join("")}
+              <option value="" ${!zonaElegida() ? "selected" : ""}>Otra zona — a consultar</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Dirección</label>
+            <input id="anandaDir" type="text" value="${esc(ELEC.direccion)}" oninput="anandaEntregaDir(this.value)"
+              placeholder="Calle, número, apto, barrio" class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+          </div>
+          ${c.aConsultar ? `<p class="text-[11px] text-amber-400">Esa zona la cotizamos a mano: te paso el costo del envío por WhatsApp antes de cobrarte.</p>` : ""}
+        </div>` : ""}
+        <div>
+          <p class="text-[11px] text-zinc-400 mb-1.5">¿Cómo preferís pagar?</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="anandaEntregaPago('efectivo')" class="${pill(ELEC.pago === "efectivo")}">Efectivo o transferencia</button>
+            <button type="button" onclick="anandaEntregaPago('mp')" class="${pill(ELEC.pago === "mp")}">Mercado Pago${rec ? `<br><span class="font-normal opacity-80">+${rec}% de recargo</span>` : ""}</button>
+          </div>
+        </div>
+        <div class="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2 space-y-1 text-[11px]">
+          <div class="flex justify-between text-zinc-400"><span>Artículos</span><span>${pesos(c.subtotal)}</span></div>
+          ${ELEC.entrega === "envio" ? `<div class="flex justify-between text-zinc-400"><span>Envío${zonaElegida() ? " · " + esc(zonaElegida().nombre) : ""}</span><span>${c.aConsultar ? "a consultar" : pesos(c.envio)}</span></div>` : `<div class="flex justify-between text-zinc-400"><span>Retiro en el taller</span><span>sin costo</span></div>`}
+          ${c.recargo ? `<div class="flex justify-between text-zinc-400"><span>Recargo Mercado Pago (${rec}%)</span><span>${pesos(c.recargo)}</span></div>` : ""}
+        </div>
+      </div>`;
+  }
+
+  function pintarEntrega() {
+    const modal = el("cartModal");
+    if (!modal) return;
+    const antes = el("anandaEntrega");
+    if (antes) antes.outerHTML = cajaEntregaHTML();
+    else {
+      const tot = el("cartTotalAmount");
+      const fila = tot ? tot.closest("div") : null;
+      if (fila) fila.insertAdjacentHTML("beforebegin", cajaEntregaHTML());
+      else return;
+    }
+    const c = cuentasCarrito(subtotalCarrito());
+    const t = el("cartTotalAmount");
+    if (t) t.textContent = c.aConsultar ? pesos(c.total) + " + envío" : pesos(c.total) + " UYU";
+    pintarBotonMP(c);
+  }
+
+  function pintarBotonMP(c) {
+    const viejo = el("anandaBtnMP");
+    if (viejo) viejo.remove();
+    if (ELEC.pago !== "mp") return;
+    const wa = [].slice.call(document.querySelectorAll("#cartModal button"))
+      .find(b => /WhatsApp/i.test(b.textContent || ""));
+    if (!wa) return;
+    const L = linkMP();
+    const html = L
+      ? `<div id="anandaBtnMP" class="space-y-1.5">
+           <a href="${esc(L)}" target="_blank" rel="noopener noreferrer"
+             class="block w-full text-center py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs">Pagar ${pesos(c.total)} con Mercado Pago</a>
+           <p class="text-[10px] text-zinc-500 text-center">Se abre Mercado Pago: poné <strong class="text-zinc-300">${pesos(c.total)}</strong> y mandanos el comprobante por WhatsApp.</p>
+         </div>`
+      : `<p id="anandaBtnMP" class="text-[10px] text-zinc-500">Mandá el pedido por WhatsApp y te paso el link de Mercado Pago por ${pesos(c.total)}.</p>`;
+    wa.insertAdjacentHTML("afterend", html);
+  }
+
+  window.anandaEntregaModo = function (m) {
+    ELEC.entrega = m === "envio" ? "envio" : "local";
+    if (ELEC.entrega === "envio" && !ELEC.zonaId) {
+      const Z = zonasEnvio();
+      if (Z.length) ELEC.zonaId = Z[0].id;
+    }
+    pintarEntrega();
+  };
+  window.anandaEntregaZona = function (id) { ELEC.zonaId = id || ""; pintarEntrega(); };
+  window.anandaEntregaDir = function (v) { ELEC.direccion = String(v || ""); };
+  window.anandaEntregaPago = function (p) { ELEC.pago = p === "mp" ? "mp" : "efectivo"; pintarEntrega(); };
+
+  const carritoEnt = typeof openCartModal === "function" ? openCartModal : null;
+  if (carritoEnt) {
+    openCartModal = function () {
+      const r = carritoEnt.apply(this, arguments);
+      try { pintarEntrega(); } catch (e) { console.warn("entrega:", e); }
+      return r;
+    };
+  }
+
+  /* el mensaje de WhatsApp, con la entrega y el pago adentro */
+  const mandarEnt = typeof sendCartToWhatsApp === "function" ? sendCartToWhatsApp : null;
+  if (mandarEnt) {
+    sendCartToWhatsApp = function () {
+      if (!cart || !cart.length) return;
+      const nombre = ((el("cartCustomerName") || {}).value || "").trim() || "Cliente Web";
+      const L = [];
+      let sub = 0;
+      cart.forEach(it => {
+        const a = state.articles.find(x => x.id === it.artId);
+        if (!a) return;
+        const s = getUnitTierPrice(a, it.qty) * it.qty;
+        sub += s;
+        L.push("• " + it.qty + "x " + a.name + " (Color: " + it.color + ") = $" + s);
+      });
+      const c = cuentasCarrito(sub);
+      const z = zonaElegida();
+      /* la marca va sin .uy: suelto WhatsApp lo toma como dominio */
+      const T = ["Hola *" + MARCA + "*! Soy *" + nombre + "*:", "", L.join("\n"), ""];
+      if (ELEC.entrega === "envio") {
+        T.push("Entrega: Envío a " + (z ? z.nombre + " = $" + z.costo : "(zona a consultar)"));
+        if (ELEC.direccion.trim()) T.push("Dirección: " + ELEC.direccion.trim());
+      } else {
+        T.push("Entrega: Retiro en el taller");
+      }
+      T.push("Pago: " + (ELEC.pago === "mp"
+        ? "Mercado Pago (recargo " + recargoTarjeta() + "% = $" + c.recargo + ")"
+        : "Efectivo o transferencia"));
+      T.push("", "*Total: $" + c.total + " UYU*" + (c.aConsultar ? " + el envío" : ""));
+      T.push("", PIE_IG);
+      const num = sanitizeWhatsAppNumber(state.settings.whatsapp);
+      window.open(WA_BASE + num + "?text=" + encodeURIComponent(T.join("\n")), "_blank");
+    };
+  }
+
+  /* ---------------- el panel del taller: zonas y Mercado Pago ---------------- */
+
+  function cajaZonasHTML() {
+    const Z = cfgEnvios().zonas;
+    return `
+      <div id="anandaEnviosCaja" class="card-dark rounded-2xl p-5 space-y-4">
+        <h2 class="text-base font-bold text-white">Envíos y cobros</h2>
+        <p class="text-[11px] text-zinc-400 -mt-2">Cargá tus zonas con el costo que le cobrás al cliente. El que retira en el taller no paga nada.</p>
+        <div id="anandaZonasLista" class="space-y-2">
+          ${Z.length ? Z.map((z, i) => `
+            <div class="flex items-center gap-2">
+              <input type="text" value="${esc(z.nombre || "")}" oninput="anandaZonaCampo(${i},'nombre',this.value)"
+                placeholder="Zona (ej: Montevideo)" class="input-dark flex-1 px-3 py-2 rounded-xl text-xs">
+              <input type="number" min="0" value="${n(z.costo)}" oninput="anandaZonaCampo(${i},'costo',this.value)"
+                class="input-dark w-28 px-3 py-2 rounded-xl text-xs" placeholder="$">
+              <button onclick="anandaZonaBorrar(${i})" class="px-2.5 py-2 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 text-xs">✕</button>
+            </div>`).join("")
+            : `<p class="text-[11px] text-zinc-500">Todavía no cargaste ninguna zona. Hasta que cargues una, el cliente solo puede retirar en el taller o pedir el envío a consultar.</p>`}
+        </div>
+        <button onclick="anandaZonaAgregar()" class="px-3 py-2 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold">+ Agregar zona</button>
+        <div class="pt-2 border-t border-zinc-800">
+          <label class="block text-[11px] text-zinc-400 mb-1">Tu link de Mercado Pago</label>
+          <input id="anandaMpLink" type="text" value="${esc(linkMP())}" placeholder="https://link.mercadopago.com.uy/tunegocio"
+            class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+          <p class="text-[10px] text-zinc-500 mt-1">Lo creás una sola vez en la app de Mercado Pago: Cobrar → Tu link. El cliente lo abre y pone el monto que le mostramos.</p>
+        </div>
+        <button onclick="anandaEnviosGuardar()" class="px-5 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar envíos y cobros</button>
+      </div>`;
+  }
+
+  window.anandaZonaCampo = function (i, campo, v) {
+    const Z = cfgEnvios().zonas;
+    if (!Z[i]) return;
+    Z[i][campo] = campo === "costo" ? Math.max(0, n(v)) : v;
+  };
+  window.anandaZonaAgregar = function () {
+    cfgEnvios().zonas.push({ id: uid("ZON"), nombre: "", costo: 0 });
+    pintarEnviosPanel();
+  };
+  window.anandaZonaBorrar = function (i) {
+    cfgEnvios().zonas.splice(i, 1);
+    pintarEnviosPanel();
+  };
+  window.anandaEnviosGuardar = function () {
+    const e = cfgEnvios();
+    e.zonas = e.zonas.filter(z => String(z.nombre || "").trim());
+    e.zonas.forEach(z => { if (!z.id) z.id = uid("ZON"); });
+    const L = ((el("anandaMpLink") || {}).value || "").trim();
+    if (L && !/^https:\/\//i.test(L)) return aviso("El link tiene que empezar con https://", "⚠️");
+    e.mpLink = L;
+    persistState();
+    pintarEnviosPanel();
+    aviso("Envíos y cobros guardados.", "✅");
+  };
+
+  function pintarEnviosPanel() {
+    const panel = el("panel-workshop");
+    if (!panel) return;
+    const ya = el("anandaEnviosCaja");
+    if (ya) ya.outerHTML = cajaZonasHTML();
+    else panel.insertAdjacentHTML("beforeend", cajaZonasHTML());
+  }
+
+  const tabEnvios = typeof setAdminTab === "function" ? setAdminTab : null;
+  if (tabEnvios) {
+    setAdminTab = function (id) {
+      const r = tabEnvios.apply(this, arguments);
+      try { if (id === "workshop") pintarEnviosPanel(); } catch (e) { console.warn("envios panel:", e); }
+      return r;
+    };
+  }
+
+  /* ---------------- el pedido de WhatsApp trae la entrega y el pago ---------------- */
+
+  const leerWaEnt = leerMensajeWA;
+  leerMensajeWA = function (txt) {
+    const r = leerWaEnt.apply(this, arguments);
+    try {
+      const t = String(txt || "").replace(/\r/g, "");
+      r.entrega = "local";
+      r.zona = ""; r.envio = 0; r.direccion = ""; r.pago = ""; r.recargo = 0;
+
+      const me = t.match(/^\s*Entrega\s*:\s*(.+)$/im);
+      if (me) {
+        const v = me[1].trim();
+        if (/^env[ií]o/i.test(v)) {
+          r.entrega = "envio";
+          const mz = v.match(/^env[ií]o\s+a\s+(.+?)(?:\s*=\s*\$\s*([\d.,]+))?\s*$/i);
+          if (mz) {
+            r.zona = mz[1].replace(/\(|\)/g, "").trim();
+            r.envio = mz[2] ? n(String(mz[2]).replace(/\./g, "").replace(",", ".")) : 0;
+          }
+        }
+      }
+      const md = t.match(/^\s*Direcci[oó]n\s*:\s*(.+)$/im);
+      if (md) r.direccion = md[1].trim();
+
+      const mp = t.match(/^\s*Pago\s*:\s*(.+)$/im);
+      if (mp) {
+        const v = mp[1].trim();
+        r.pago = /mercado\s*pago/i.test(v) ? "mp" : "efectivo";
+        const mr = v.match(/=\s*\$\s*([\d.,]+)/);
+        if (mr) r.recargo = n(String(mr[1]).replace(/\./g, "").replace(",", "."));
+      }
+    } catch (e) { console.warn("leer entrega WA:", e); }
+    return r;
+  };
+
+  /* al crear la venta, le paso el envío para que quede en el pedido */
+  const crearWaEnt = window.anandaCrearPedidoWA;
+  if (typeof crearWaEnt === "function") {
+    window.anandaCrearPedidoWA = function () {
+      const r = window.__waLeido;
+      const antes = nuevaVenta;
+      if (r && r.entrega === "envio") {
+        nuevaVenta = function (d) {
+          d = Object.assign({}, d, {
+            entrega: { entrega: "envio", envioCobrado: n(r.envio), envioCosto: 0 }
+          });
+          const notas = [d.nota, r.direccion ? "Envío a " + (r.zona || "domicilio") + ": " + r.direccion : "",
+            r.pago === "mp" ? "Paga con Mercado Pago" : ""].filter(Boolean);
+          d.nota = notas.join(" · ") || undefined;
+          return antes.call(this, d);
+        };
+      } else if (r && r.pago === "mp") {
+        nuevaVenta = function (d) {
+          d = Object.assign({}, d, {
+            nota: [d.nota, "Paga con Mercado Pago"].filter(Boolean).join(" · ")
+          });
+          return antes.call(this, d);
+        };
+      }
+      try { return crearWaEnt.apply(this, arguments); }
+      finally { nuevaVenta = antes; }
     };
   }
 
@@ -9481,5 +10010,7 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
+    textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
+    zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC };
 })();
