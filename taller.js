@@ -9273,7 +9273,7 @@ Inhalá contando cuatro y sostené cuatro."
         <button onclick="anandaBajarImagen('${tipo}')"
           class="w-full mt-1.5 px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold">Bajar la imagen</button>`;
     return `
-      <aside id="${id}" class="anandaLado mt-4 sm:mt-0 sm:w-52 lg:w-60 shrink-0" data-tipo="${tipo}">
+      <aside id="${id}" class="anandaLado mt-4 sm:mt-0 ${tipo === "frase" ? "sm:w-40 lg:w-44" : "sm:w-52 lg:w-60"} shrink-0" data-tipo="${tipo}">
         <p class="text-[10px] uppercase tracking-wide text-zinc-500 font-bold mb-1.5">Para compartir</p>
         <div class="block w-full">
           <div class="anandaMiniCaja w-full aspect-square rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
@@ -9350,7 +9350,8 @@ Inhalá contando cuatro y sostené cuatro."
     while (caja.firstChild) col.appendChild(caja.firstChild);
     caja.appendChild(col);
     caja.insertAdjacentHTML("beforeend", cajaLadoHTML(tipo, soyYo()));
-    caja.classList.add("sm:flex", "sm:gap-5", "sm:items-start");
+    caja.classList.add("sm:flex", "sm:gap-5");
+    caja.classList.add(tipo === "frase" ? "sm:items-center" : "sm:items-start");
   }
 
   const cajaLado = cajaPractica;
