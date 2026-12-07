@@ -9243,6 +9243,12 @@ Inhalá contando cuatro y sostené cuatro."
     catch (e) { return false; }
   };
 
+  let forzarYoga = false;
+  const cuentaBase = cuentaPosteo;
+  cuentaPosteo = function () {
+    return forzarYoga ? "yoga" : cuentaBase.apply(this, arguments);
+  };
+
   const MINI = {};            // las imágenes ya armadas, para no rehacerlas
   let miniTipo = "practica";
 
@@ -9253,42 +9259,38 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   async function miniImagen(tipo) {
-    const k = miniClave(tipo);
-    if (!k) return null;
-    if (MINI[k]) return MINI[k];
-    const c = await dibujarPosteo(tipo);
-    if (!c) return null;
-    MINI[k] = c.toDataURL("image/png");
-    return MINI[k];
+    const antes = forzarYoga; forzarYoga = true;
+    try {
+      const k = miniClave(tipo);
+      if (!k) return null;
+      if (MINI[k]) return MINI[k];
+      const c = await dibujarPosteo(tipo);
+      if (!c) return null;
+      MINI[k] = c.toDataURL("image/png");
+      return MINI[k];
+    } finally { forzarYoga = antes; }
   }
 
-  function cajaLadoHTML(tipo, admin) {
+  function cajaImagenHTML(tipo, admin) {
     const id = "anandaLado" + (tipo === "frase" ? "F" : "P");
-    const pie = admin ? `
-        <div class="flex gap-1.5 mt-1.5">
-          <button onclick="anandaPosteo('${tipo}')"
-            class="flex-1 px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[10px] font-bold">Ver y bajar</button>
-          <button onclick="anandaMiniCuenta()" class="anandaMiniCuentaBtn px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold">cuenta</button>
-        </div>` : `
-        <button onclick="anandaBajarImagen('${tipo}')"
-          class="w-full mt-1.5 px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold">Bajar la imagen</button>`;
+    const ancho = tipo === "frase" ? "max-w-[360px]" : "max-w-[420px]";
     return `
-      <aside id="${id}" class="anandaLado mt-4 sm:mt-0 mx-auto sm:mx-0 max-w-[230px] sm:max-w-none ${tipo === "frase" ? "sm:w-40 lg:w-44" : "sm:w-52 lg:w-60"} w-full shrink-0" data-tipo="${tipo}">
-        <p class="text-[10px] uppercase tracking-wide text-zinc-500 font-bold mb-1.5">Para compartir</p>
-        <div class="block w-full">
-          <div class="anandaMiniCaja w-full aspect-square rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
-            <span class="text-[10px] text-zinc-600">armando la imagen…</span>
-          </div>
+      <div id="${id}" class="anandaLado" data-tipo="${tipo}">
+        <div class="anandaMiniCaja mx-auto w-full ${ancho} aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
+          <span class="text-[11px] text-zinc-500">armando la imagen…</span>
         </div>
-        ${pie}
-      </aside>`;
+        <div class="mx-auto w-full ${ancho} flex gap-2 mt-2.5">
+          <button onclick="anandaCompartirImagen('${tipo}')"
+            class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          <button onclick="anandaBajarImagen('${tipo}')"
+            class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Bajar</button>
+          ${admin ? `<button onclick="anandaPosteo('${tipo}')"
+            class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700" title="Ver grande con el texto del pie">Ver</button>` : ""}
+        </div>
+      </div>`;
   }
 
-  function pintarMiniTabs() {
-    const txt = cuentaPosteo() === "yoga" ? "@yoga" : "@taller";
-    [].slice.call(document.querySelectorAll(".anandaMiniCuentaBtn"))
-      .forEach(b => { b.textContent = txt; });
-  }
+  function pintarMiniTabs() { /* ya no hay solapas */ }
 
   async function pintarUnLado(aside) {
     if (!aside) return;
@@ -9298,60 +9300,101 @@ Inhalá contando cuatro y sostené cuatro."
       const url = await miniImagen(tipo);
       const c2 = aside.querySelector(".anandaMiniCaja");
       if (!c2 || !document.body.contains(c2)) return;    // se repintó mientras tanto
-      c2.innerHTML = url
-        ? `<img src="${url}" alt="Imagen del día" class="w-full h-full object-cover">`
-        : `<span class="text-[10px] text-zinc-600 px-2 text-center">Hoy no hay imagen</span>`;
+      if (!url) return volverAlTexto(aside);
+      c2.innerHTML = `<img src="${url}" alt="${esc(tituloDe(tipo))}" class="w-full h-full object-cover">`;
     } catch (e) {
-      console.warn("mini posteo:", e);
-      const c3 = aside.querySelector(".anandaMiniCaja");
-      if (c3) c3.innerHTML = `<span class="text-[10px] text-zinc-600 px-2 text-center">No se pudo armar</span>`;
+      console.warn("imagen del día:", e);
+      volverAlTexto(aside);
     }
   }
 
+  function tituloDe(tipo) {
+    try {
+      if (tipo === "frase") { const f = fraseDelDia(); return f ? f.texto : "Frase del día"; }
+      const p = practicaDelDia(); return p ? "Práctica del día · " + p.titulo : "Práctica del día";
+    } catch (e) { return "Imagen del día"; }
+  }
+
+  /* si la imagen no se puede armar, vuelve el texto de siempre */
+  function volverAlTexto(aside) {
+    try {
+      const caja = aside && aside.closest ? aside.closest("[data-textoananda]") : null;
+      if (!caja) return;
+      caja.innerHTML = caja.getAttribute("data-textoananda");
+      caja.removeAttribute("data-textoananda");
+      caja.classList.remove("anandaSoloImagen");
+      try { safeIcons(); } catch (e) {}
+    } catch (e) {}
+  }
+
   async function pintarMini() {
-    pintarMiniTabs();
     const todos = [].slice.call(document.querySelectorAll(".anandaLado"));
     for (const a of todos) await pintarUnLado(a);
   }
 
   window.anandaMiniActual = function () { return miniTipo; };
+  window.anandaMiniTipo = function (t) { miniTipo = t === "frase" ? "frase" : "practica"; pintarMini(); };
 
-  window.anandaMiniTipo = function (t) {
-    miniTipo = t === "frase" ? "frase" : "practica";
-    pintarMini();
+  /* compartir la imagen: en el celular abre el menú de siempre */
+  window.anandaCompartirImagen = async function (tipo) {
+    tipo = tipo === "frase" ? "frase" : "practica";
+    try {
+      const url = await miniImagen(tipo);
+      if (!url) return aviso("Todavía no está la imagen.", "⏳");
+      const texto = conYoga(() => textoPosteo(tipo));
+      const nombre = "ananda-" + tipo + "-" + localDateStr() + ".png";
+      try {
+        const blob = await (await fetch(url)).blob();
+        const archivo = new File([blob], nombre, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+          await navigator.share({ files: [archivo], text: texto });
+          return;
+        }
+      } catch (e) { if (e && e.name === "AbortError") return; }
+      /* en la compu: baja la imagen y copia el texto */
+      bajarURL(url, nombre);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) { console.warn("compartir imagen:", e); }
   };
 
-  /* cambiar entre la cuenta de yoga y la del taller, sin salir de acá */
-  window.anandaMiniCuenta = function () {
-    const nueva = cuentaPosteo() === "yoga" ? "tienda" : "yoga";
-    try { localStorage.setItem("ananda_cuenta_posteo", nueva); } catch (e) {}
-    pintarMini();
-    aviso(nueva === "yoga" ? "Posteo para @" + IG_YOGA : "Posteo para la tienda", "📸");
-  };
+  function bajarURL(url, nombre) {
+    const a = document.createElement("a");
+    a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
 
-  /* el cliente la baja y la comparte donde quiera */
   window.anandaBajarImagen = async function (tipo) {
     try {
-      const url = await miniImagen(tipo === "frase" ? "frase" : "practica");
+      tipo = tipo === "frase" ? "frase" : "practica";
+      const url = await miniImagen(tipo);
       if (!url) return aviso("Todavía no está la imagen.", "⏳");
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "ananda-" + (tipo === "frase" ? "frase-" : "practica-") + localDateStr() + ".png";
-      document.body.appendChild(a); a.click(); a.remove();
+      bajarURL(url, "ananda-" + tipo + "-" + localDateStr() + ".png");
       aviso("Imagen bajada. ¡Compartila!", "🪷");
     } catch (e) { console.warn("bajar imagen:", e); }
   };
 
-  /* le mete la columna de la imagen a una caja de la tienda */
+  /* la práctica y la frase salen siempre de @yoga_ananda.uy */
+  function conYoga(fn) {
+    const antes = forzarYoga; forzarYoga = true;
+    try { return fn(); } finally { forzarYoga = antes; }
+  }
+
+  /* el posteo grande de estos dos también sale de @yoga_ananda.uy */
+  const posteoYoga = window.anandaPosteo;
+  if (typeof posteoYoga === "function") {
+    window.anandaPosteo = function (tipo) {
+      if (tipo === "practica" || tipo === "frase") return conYoga(() => posteoYoga.call(this, tipo));
+      return posteoYoga.apply(this, arguments);
+    };
+  }
+
+  /* deja la caja con la pura imagen y el botón de compartir */
   function ponerLado(caja, tipo) {
     if (!caja || caja.querySelector(".anandaLado")) return;
-    const col = document.createElement("div");
-    col.className = "min-w-0 flex-1";
-    while (caja.firstChild) col.appendChild(caja.firstChild);
-    caja.appendChild(col);
-    caja.insertAdjacentHTML("beforeend", cajaLadoHTML(tipo, soyYo()));
-    caja.classList.add("sm:flex", "sm:gap-5");
-    caja.classList.add(tipo === "frase" ? "sm:items-center" : "sm:items-start");
+    caja.setAttribute("data-textoananda", caja.innerHTML);
+    caja.classList.add("anandaSoloImagen");
+    caja.innerHTML = cajaImagenHTML(tipo, soyYo());
   }
 
   const cajaLado = cajaPractica;
