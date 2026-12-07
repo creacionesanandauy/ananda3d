@@ -9264,29 +9264,17 @@ Inhalá contando cuatro y sostené cuatro."
 
   function cajaLadoHTML(tipo, admin) {
     const id = "anandaLado" + (tipo === "frase" ? "F" : "P");
-    const mandos = admin ? `
-        <div class="flex gap-1 mb-1.5">
-          <button onclick="anandaMiniTipo('practica')" id="anandaMiniTabP"
-            class="flex-1 px-2 py-1 rounded-lg text-[10px] font-bold">La práctica</button>
-          <button onclick="anandaMiniTipo('frase')" id="anandaMiniTabF"
-            class="flex-1 px-2 py-1 rounded-lg text-[10px] font-bold">La frase</button>
-        </div>` : "";
     const pie = admin ? `
         <div class="flex gap-1.5 mt-1.5">
-          <button onclick="anandaPosteo(anandaMiniActual())"
+          <button onclick="anandaPosteo('${tipo}')"
             class="flex-1 px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[10px] font-bold">Ver y bajar</button>
-          <button onclick="anandaMiniCuenta()" id="anandaMiniCuentaBtn"
-            class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold">cuenta</button>
+          <button onclick="anandaMiniCuenta()" class="anandaMiniCuentaBtn px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold">cuenta</button>
         </div>` : `
         <button onclick="anandaBajarImagen('${tipo}')"
           class="w-full mt-1.5 px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold">Bajar la imagen</button>`;
-    const titulo = admin
-      ? `Tu posteo de hoy <span class="text-zinc-600 normal-case font-normal">· solo lo ves vos</span>`
-      : `Para compartir`;
     return `
       <aside id="${id}" class="anandaLado mt-4 sm:mt-0 sm:w-52 lg:w-60 shrink-0" data-tipo="${tipo}">
-        <p class="text-[10px] uppercase tracking-wide text-zinc-500 font-bold mb-1.5">${titulo}</p>
-        ${mandos}
+        <p class="text-[10px] uppercase tracking-wide text-zinc-500 font-bold mb-1.5">Para compartir</p>
         <div class="block w-full">
           <div class="anandaMiniCaja w-full aspect-square rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
             <span class="text-[10px] text-zinc-600">armando la imagen…</span>
@@ -9297,20 +9285,15 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   function pintarMiniTabs() {
-    const act = "bg-emerald-900/50 border border-emerald-700/60 text-emerald-200";
-    const off = "bg-zinc-800/70 border border-zinc-700/60 text-zinc-400 hover:text-zinc-200";
-    const P = el("anandaMiniTabP"), F = el("anandaMiniTabF");
-    if (P) P.className = "flex-1 px-2 py-1 rounded-lg text-[10px] font-bold " + (miniTipo === "practica" ? act : off);
-    if (F) F.className = "flex-1 px-2 py-1 rounded-lg text-[10px] font-bold " + (miniTipo === "frase" ? act : off);
-    const C = el("anandaMiniCuentaBtn");
-    if (C) C.textContent = cuentaPosteo() === "yoga" ? "@yoga" : "@taller";
+    const txt = cuentaPosteo() === "yoga" ? "@yoga" : "@taller";
+    [].slice.call(document.querySelectorAll(".anandaMiniCuentaBtn"))
+      .forEach(b => { b.textContent = txt; });
   }
 
   async function pintarUnLado(aside) {
     if (!aside) return;
-    const caja = aside.querySelector(".anandaMiniCaja");
-    if (!caja) return;
-    const tipo = soyYo() ? miniTipo : (aside.getAttribute("data-tipo") || "practica");
+    const tipo = aside.getAttribute("data-tipo") === "frase" ? "frase" : "practica";
+    if (!aside.querySelector(".anandaMiniCaja")) return;
     try {
       const url = await miniImagen(tipo);
       const c2 = aside.querySelector(".anandaMiniCaja");
