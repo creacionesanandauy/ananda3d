@@ -9210,6 +9210,47 @@ Inhalá contando cuatro y sostené cuatro."
     return c;
   };
 
+  /* ---------- traer las prácticas nuevas a una app que ya venía usándose ---------- */
+
+  const VERSION_WA = 1;
+
+  function sumarPracticasWA() {
+    try {
+      if (!state || !state.settings) return;
+      if (n(state.settings.practicasWA) >= VERSION_WA) return;
+      const g = state.settings.practicas;
+      if (!Array.isArray(g)) { state.settings.practicasWA = VERSION_WA; return; }
+
+      /* las que ya tiene, por título limpio, para no duplicar nada */
+      const llave = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const tiene = new Set(g.map(p => llave(p && p.titulo)));
+      const nuevas = practicasBase().filter(p => !tiene.has(llave(p.titulo)));
+      if (!nuevas.length) { state.settings.practicasWA = VERSION_WA; persistState(); return; }
+
+      /* las nuevas primero, abajo las que ya estaban: nada se pierde */
+      state.settings.practicas = nuevas.concat(g);
+      state.settings.practicasWA = VERSION_WA;
+      persistState();
+      console.log("prácticas nuevas agregadas:", nuevas.length);
+    } catch (e) { console.warn("sumar prácticas:", e); }
+  }
+
+  /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
+  let yendoWA = false;
+  const refrescoWA = typeof refreshAllUI === "function" ? refreshAllUI : null;
+  if (refrescoWA) {
+    refreshAllUI = function () {
+      const r = refrescoWA.apply(this, arguments);
+      if (!yendoWA && esTaller()) {
+        yendoWA = true;
+        try { sumarPracticasWA(); } catch (e) { console.warn(e); }
+        try { if (typeof pintarYoga === "function") pintarYoga(); } catch (e) {}
+        yendoWA = false;
+      }
+      return r;
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
