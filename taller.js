@@ -9273,7 +9273,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   function cajaImagenHTML(tipo, admin) {
     const id = "anandaLado" + (tipo === "frase" ? "F" : "P");
-    const ancho = tipo === "frase" ? "max-w-[360px]" : "max-w-[420px]";
+    const ancho = "max-w-[420px]";   // las dos del mismo ancho, una debajo de la otra
     return `
       <div id="${id}" class="anandaLado" data-tipo="${tipo}">
         <div class="anandaMiniCaja mx-auto w-full ${ancho} aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
@@ -9321,8 +9321,10 @@ Inhalá contando cuatro y sostené cuatro."
       const caja = aside && aside.closest ? aside.closest("[data-textoananda]") : null;
       if (!caja) return;
       caja.innerHTML = caja.getAttribute("data-textoananda");
+      const cl = caja.getAttribute("data-claseananda");
+      if (cl) caja.className = cl;
       caja.removeAttribute("data-textoananda");
-      caja.classList.remove("anandaSoloImagen");
+      caja.removeAttribute("data-claseananda");
       try { safeIcons(); } catch (e) {}
     } catch (e) {}
   }
@@ -9393,7 +9395,11 @@ Inhalá contando cuatro y sostené cuatro."
   function ponerLado(caja, tipo) {
     if (!caja || caja.querySelector(".anandaLado")) return;
     caja.setAttribute("data-textoananda", caja.innerHTML);
-    caja.classList.add("anandaSoloImagen");
+    caja.setAttribute("data-claseananda", caja.className);
+    /* la caja de la frase viene en fila: la paso a bloque para centrar la imagen */
+    ["flex", "items-start", "items-center", "gap-3", "sm:flex", "sm:gap-5",
+     "sm:items-start", "sm:items-center"].forEach(c => caja.classList.remove(c));
+    caja.classList.add("anandaSoloImagen", "block");
     caja.innerHTML = cajaImagenHTML(tipo, soyYo());
   }
 
