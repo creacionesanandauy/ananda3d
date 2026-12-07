@@ -9954,6 +9954,215 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+  /* ======================= clases para descargar ======================= */
+
+  const CLASE_MAX = 25 * 1048576;   // 25 MB
+
+  function clases() {
+    if (!state.settings) state.settings = {};
+    if (!Array.isArray(state.settings.clases)) state.settings.clases = [];
+    return state.settings.clases;
+  }
+
+  function clasesVisibles() {
+    return clases().filter(c => c && c.url && c.visible !== false);
+  }
+
+  function tipoClase(nombre) {
+    const e = String(nombre || "").toLowerCase().split(".").pop();
+    if (e === "pdf") return { et: "PDF", ico: "📄" };
+    if (["jpg", "jpeg", "png", "webp", "gif", "heic"].indexOf(e) >= 0) return { et: e.toUpperCase(), ico: "🖼️" };
+    return { et: (e || "archivo").toUpperCase(), ico: "📎" };
+  }
+
+  function pesoLindo(b) {
+    const k = n(b);
+    if (!k) return "";
+    return k < 1048576 ? Math.round(k / 1024) + " KB" : (k / 1048576).toFixed(1) + " MB";
+  }
+
+  /* ---------- lo que ve el cliente ---------- */
+
+  function cajaClasesHTML() {
+    const L = clasesVisibles();
+    if (!L.length) return "";
+    return `
+      <div id="anandaClases" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border border-emerald-900/40">
+        <div class="flex items-center gap-2 mb-2.5">
+          <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Clases para descargar</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${L.map(c => {
+            const t = tipoClase(c.nombre);
+            return `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
+              class="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 hover:border-emerald-700/60 transition">
+              <span class="text-xl shrink-0">${t.ico}</span>
+              <span class="min-w-0">
+                <span class="block text-xs font-bold text-zinc-100 truncate">${esc(c.titulo || c.nombre)}</span>
+                <span class="block text-[10px] text-zinc-500">${esc(t.et)}${c.peso ? " · " + esc(pesoLindo(c.peso)) : ""} · descargar</span>
+              </span>
+            </a>`;
+          }).join("")}
+        </div>
+      </div>`;
+  }
+
+  function pintarClasesTienda() {
+    const vieja = el("anandaClases");
+    if (vieja) vieja.remove();
+    const html = cajaClasesHTML();
+    if (!html) return;
+    const prac = el("anandaPractica");
+    if (prac) prac.insertAdjacentHTML("afterend", html);
+    else {
+      const sec = el("publicStoreView");
+      const grid = el("publicGrid");
+      if (grid) grid.insertAdjacentHTML("beforebegin", html);
+      else if (sec) sec.insertAdjacentHTML("afterbegin", html);
+    }
+  }
+
+  const tiendaClases = cajaPractica;
+  cajaPractica = function () {
+    tiendaClases.apply(this, arguments);
+    try { pintarClasesTienda(); } catch (e) { console.warn("clases:", e); }
+  };
+
+  /* ---------- el panel del taller ---------- */
+
+  function cajaClasesPanelHTML() {
+    const L = clases();
+    return `
+      <div id="anandaClasesPanel" class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Clases para descargar</h3>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Subí la clase impresa en PDF o foto. Tus clientes la ven en la tienda y la bajan.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+          <input id="claseTitulo" type="text" placeholder="Nombre de la clase (ej: Saludo al sol paso a paso)"
+            class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+          <button onclick="anandaClaseSubir()" id="btnClaseSubir"
+            class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold whitespace-nowrap">Subir la clase</button>
+        </div>
+        <input id="claseArchivo" type="file" accept=".pdf,application/pdf,image/*"
+          class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+        <p class="text-[10px] text-zinc-500">PDF, JPG, PNG o WEBP. Hasta 25 MB. Se guarda en tu Drive, no adentro de la app.</p>
+        <div class="space-y-2 pt-1">
+          ${L.length ? L.map((c, i) => {
+            const t = tipoClase(c.nombre);
+            return `<div class="flex items-center gap-2 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2">
+              <span class="text-lg shrink-0">${t.ico}</span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-zinc-100 truncate">${esc(c.titulo || c.nombre)}</p>
+                <p class="text-[10px] text-zinc-500 truncate">${esc(t.et)}${c.peso ? " · " + esc(pesoLindo(c.peso)) : ""}${c.fecha ? " · " + esc(c.fecha) : ""}</p>
+              </div>
+              <a href="${esc(c.url || "#")}" target="_blank" rel="noopener noreferrer"
+                class="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-[10px] font-bold">Ver</a>
+              <button onclick="anandaClaseVer(${i})"
+                class="px-2 py-1.5 rounded-lg text-[10px] font-bold ${c.visible === false ? "bg-zinc-800 text-zinc-500" : "bg-emerald-900/50 text-emerald-200"}">${c.visible === false ? "Oculta" : "En la tienda"}</button>
+              <button onclick="anandaClaseBorrar(${i})"
+                class="px-2 py-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-rose-300 text-[10px] font-bold">✕</button>
+            </div>`;
+          }).join("")
+            : `<p class="text-[11px] text-zinc-500">Todavía no subiste ninguna clase.</p>`}
+        </div>
+      </div>`;
+  }
+
+  /* el botón de "elegir archivo" tiene ancho propio y en el celular se sale */
+  function estiloClases() {
+    if (el("anandaEstiloClases")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloClases";
+    s.textContent = "#anandaClasesPanel input[type=file]{width:100%;max-width:100%;"
+      + "box-sizing:border-box;overflow:hidden}";
+    document.head.appendChild(s);
+  }
+
+  function pintarClasesPanel() {
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    estiloClases();
+    const ya = el("anandaClasesPanel");
+    if (ya) ya.outerHTML = cajaClasesPanelHTML();
+    else panel.insertAdjacentHTML("beforeend", cajaClasesPanelHTML());
+  }
+
+  const yogaClases = pintarYoga;
+  pintarYoga = function () {
+    yogaClases.apply(this, arguments);
+    try { pintarClasesPanel(); } catch (e) { console.warn("panel clases:", e); }
+  };
+
+  function leerArchivo(file) {
+    return new Promise(resolve => {
+      const r = new FileReader();
+      r.onerror = () => resolve("");
+      r.onload = e => resolve(String(e.target.result || ""));
+      r.readAsDataURL(file);
+    });
+  }
+
+  window.anandaClaseSubir = async function () {
+    const inp = el("claseArchivo");
+    const file = inp && inp.files && inp.files[0];
+    if (!file) return aviso("Elegí el archivo de la clase.", "⚠️");
+    if (file.size > CLASE_MAX) return aviso("El archivo pesa más de 25 MB. Probá con uno más liviano.", "⚠️");
+    if (typeof hasGas === "function" && !hasGas())
+      return aviso("Necesitás estar conectado para subir la clase.", "⚠️");
+    if (!adminToken) return aviso("Entrá al taller para subir la clase.", "⚠️");
+
+    const btn = el("btnClaseSubir");
+    const antes = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Subiendo…"; }
+    try {
+      const dataUrl = await leerArchivo(file);
+      if (!dataUrl) return aviso("No pude leer el archivo.", "⚠️");
+      const limpio = String(file.name).replace(/[^\w.\-]+/g, "_");
+      const res = await gas("subirArchivo3MFADrive", adminToken,
+        "clase_" + Date.now() + "_" + limpio, dataUrl.split(",")[1]);
+      if (!res || !res.ok || !res.url)
+        return aviso("Drive no aceptó el archivo: " + ((res && res.error) || "error"), "⚠️");
+      clases().unshift({
+        id: uid("CLA"),
+        titulo: ((el("claseTitulo") || {}).value || "").trim() || file.name,
+        nombre: file.name, url: res.url, peso: file.size,
+        fecha: localDateStr(), visible: true
+      });
+      if (el("claseTitulo")) el("claseTitulo").value = "";
+      inp.value = "";
+      persistState();
+      pintarClasesPanel();
+      pintarClasesTienda();
+      aviso("Clase subida. Ya la pueden descargar.", "🪷");
+    } catch (e) {
+      aviso("No se pudo subir: " + (e && e.message ? e.message : e), "⚠️");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = antes || "Subir la clase"; }
+    }
+  };
+
+  window.anandaClaseVer = function (i) {
+    const L = clases();
+    if (!L[i]) return;
+    L[i].visible = L[i].visible === false;
+    persistState();
+    pintarClasesPanel();
+    pintarClasesTienda();
+  };
+
+  window.anandaClaseBorrar = function (i) {
+    const L = clases();
+    if (!L[i]) return;
+    if (typeof confirmTwice === "function" && !confirmTwice("clase-" + (L[i].id || i),
+      'sacar la clase "' + (L[i].titulo || L[i].nombre) + '"')) return;
+    L.splice(i, 1);
+    persistState();
+    pintarClasesPanel();
+    pintarClasesTienda();
+    aviso("Clase sacada de la lista. El archivo sigue en tu Drive.", "🗑️");
+  };
+
   /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
   let yendoWA = false;
   const refrescoWA = typeof refreshAllUI === "function" ? refreshAllUI : null;
@@ -10012,5 +10221,6 @@ Inhalá contando cuatro y sostené cuatro."
 
   window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
-    zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC };
+    zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
+    clases, clasesVisibles, tipoClase, pesoLindo };
 })();
