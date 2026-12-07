@@ -6428,7 +6428,21 @@
       "Soltá el aire largo y seguí el día."] }
   ];
 
+  const PRACTICAS_WA = [
+    {"titulo": "Volver a sentirnos", "min": 2, "tipo": "Respiración", "cuerpo": "🌞A veces lo que necesitamos no es más esfuerzo, sino volver a sentirnos.\n\nHoy te propongo una pequeña acción:\n\n👉 Mirando un punto fijo, hacé 5 respiraciones lentas por la nariz, sintiendo el aire entrar y salir suavemente.\nPermití que tu mente se acomode y tu cuerpo responda.\n\n🪻Al terminar, soltá un poquito la mandíbula y dejá caer los hombros.\nEse pequeño gesto ayuda a que el cuerpo vuelva a su lugar, a su armonía natural.\n\n🌿*“Cada vez que vuelvo a mí, algo adentro se ordena.”*"}
+  ];
+
   function practicasBase() {
+    const L = PRACTICAS_BASE.map((p, i) => ({
+      id: "pb" + (i + 1), titulo: p.titulo, min: p.min, tipo: p.tipo, pasos: p.pasos.slice()
+    }));
+    PRACTICAS_WA.forEach((p, i) => L.unshift({
+      id: "wa" + (i + 1), titulo: p.titulo, min: p.min, tipo: p.tipo, pasos: [], cuerpo: p.cuerpo
+    }));
+    return L;
+  }
+
+  function _practicasBaseViejo() {
     return PRACTICAS_BASE.map((p, i) => ({
       id: "pb" + (i + 1), titulo: p.titulo, min: p.min, tipo: p.tipo, pasos: p.pasos.slice()
     }));
@@ -8844,6 +8858,247 @@ Inhalá contando cuatro y sostené cuatro."
     } catch (e) { console.warn("cuenta:", e); }
   };
 
+
+  /* ======================= prácticas con texto propio ======================= */
+
+  /* Las prácticas que escribís vos vienen con emojis, negritas y párrafos, no
+     con pasos numerados secos. Cuando una práctica trae "cuerpo", se muestra tal
+     cual la escribiste; si no, siguen funcionando las de pasos. */
+
+  const GRACIAS_PROFE = "“Siempre agradecido con mi profe Svuahà Devi Dharmanath.”";
+
+  /* el *asterisco* de WhatsApp es negrita; lo demás se escapa */
+  function textoWA(t) {
+    return esc(String(t || "")).replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
+  }
+
+  function cuerpoHTML(t) {
+    return String(t || "").split("\n").map(l => {
+      const v = l.trim();
+      if (!v) return '<div class="h-2"></div>';
+      return '<p class="leading-snug">' + textoWA(v) + "</p>";
+    }).join("");
+  }
+
+  function tieneCuerpo(p) {
+    return !!(p && String(p.cuerpo || "").trim());
+  }
+
+  function cuerpoConGracias(p) {
+    const c = String(p.cuerpo || "").trim();
+    if (!c) return "";
+    return c.indexOf("Svuah") >= 0 ? c : c + "\n\n" + GRACIAS_PROFE;
+  }
+
+  /* ---------- la tarjeta de la tienda ---------- */
+
+  const cajaCuerpo = cajaPractica;
+  cajaPractica = function () {
+    cajaCuerpo.apply(this, arguments);
+    try {
+      const caja = el("anandaPractica");
+      if (!caja) return;
+      const p = practicaDelDia();
+      if (!tieneCuerpo(p)) return;
+      const ol = caja.querySelector("ol");
+      if (!ol) return;
+      ol.outerHTML = `<div class="mt-2 space-y-1 text-xs sm:text-sm text-zinc-300">${cuerpoHTML(cuerpoConGracias(p))}</div>`;
+    } catch (e) { console.warn("cuerpo:", e); }
+  };
+
+  /* ---------- el día entrega también el cuerpo ---------- */
+
+  const delDiaCuerpo = practicaDelDia;
+  practicaDelDia = function (fecha) {
+    const r = delDiaCuerpo.apply(this, arguments);
+    if (!r) return r;
+    const L = practicas().filter(p => p && String(p.titulo || "").trim());
+    const p = L[r.i];
+    if (p && String(p.cuerpo || "").trim()) r.cuerpo = p.cuerpo;
+    return r;
+  };
+
+  /* ---------- lo que se comparte ---------- */
+
+  const txtCuerpo = textoPractica;
+  textoPractica = function (p) {
+    if (!tieneCuerpo(p)) return txtCuerpo.apply(this, arguments);
+    const L = ["🧘 " + p.titulo];
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+    L.push("");
+    L.push(cuerpoConGracias(p));
+    L.push("");
+    L.push("Yoga Ananda");
+    L.push("Instagram: instagram.com/" + IG_YOGA);
+    return L.join("\n");
+  };
+
+  const postCuerpo = textoPosteo;
+  textoPosteo = function (tipo) {
+    if (tipo !== "practica") return postCuerpo.apply(this, arguments);
+    const p = practicaDelDia();
+    if (!tieneCuerpo(p)) return postCuerpo.apply(this, arguments);
+    const M = marcaPosteo();
+    const T = [p.titulo, ""];
+    if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""), "");
+    T.push(cuerpoConGracias(p), "", M.nombre + " 🪷", "instagram.com/" + M.user, "", M.tags);
+    return T.join("\n");
+  };
+
+  /* ---------- la imagen del posteo, con el texto tuyo ---------- */
+
+  const dibCuerpo = dibujarPosteo;
+  dibujarPosteo = async function (tipo) {
+    const p = tipo === "practica" ? practicaDelDia() : null;
+    if (tipo !== "practica" || !tieneCuerpo(p)) return dibCuerpo.apply(this, arguments);
+
+    const L = 1080;
+    const c = document.createElement("canvas");
+    c.width = L; c.height = L;
+    const x = c.getContext("2d");
+    const F = '"Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
+
+    x.fillStyle = "#09090b"; x.fillRect(0, 0, L, L);
+    const g = x.createRadialGradient(L * .5, L * .3, 40, L * .5, L * .5, L * .82);
+    g.addColorStop(0, "rgba(16,120,90,0.30)");
+    g.addColorStop(1, "rgba(9,9,11,0)");
+    x.fillStyle = g; x.fillRect(0, 0, L, L);
+
+    const logo = await cargarLogo();
+    if (logo) {
+      const d = 150, cx = L / 2, cy = 128;
+      x.save(); x.beginPath(); x.arc(cx, cy, d / 2, 0, Math.PI * 2); x.clip();
+      x.drawImage(logo, cx - d / 2, cy - d / 2, d, d); x.restore();
+      x.beginPath(); x.arc(cx, cy, d / 2, 0, Math.PI * 2);
+      x.strokeStyle = "rgba(93,202,165,0.35)"; x.lineWidth = 3; x.stroke();
+    }
+
+    /* el texto entra entero: achico la letra hasta que quepa */
+    const crudo = cuerpoConGracias(p).split("\n");
+    let tam = 36, renglones = [], alto = 0;
+    for (let intento = 0; intento < 14; intento++) {
+      renglones = []; 
+      x.font = "400 " + tam + "px " + F;
+      crudo.forEach(l => {
+        const v = l.trim();
+        if (!v) { renglones.push({ t: "", neg: false }); return; }
+        /* la línea va destacada si casi toda ella está entre asteriscos,
+           aunque arranque con un emoji */
+        const m2 = v.match(/\*([^*]+)\*/);
+        const neg = !!m2 && m2[1].length >= v.replace(/\*/g, "").length * 0.6;
+        const limpio = v.replace(/\*/g, "");
+        x.font = (neg ? "700 " : "400 ") + tam + "px " + F;
+        envolver(x, limpio, L - 150).forEach(z => renglones.push({ t: z, neg }));
+      });
+      alto = renglones.reduce((a, r) => a + (r.t ? tam * 1.38 : tam * 0.6), 0);
+      if (alto <= 620) break;
+      tam -= 2;
+    }
+
+    x.textAlign = "center";
+    x.fillStyle = "#fafafa";
+    x.font = "700 " + Math.min(54, Math.max(38, tam + 14)) + "px " + F;
+    let y = 268;
+    envolver(x, p.titulo, L - 140).forEach(l => { x.fillText(l, L / 2, y); y += Math.min(62, tam + 20); });
+    if (p.min || p.tipo) {
+      x.fillStyle = "#9FE1CB";
+      x.font = "400 28px " + F;
+      x.fillText([p.tipo, minutosTexto(p.min)].filter(Boolean).join("  ·  "), L / 2, y + 6);
+      y += 46;
+    }
+    y += 24;
+    const libre = (L - 110) - y;
+    y += Math.max(0, (libre - alto) / 2);
+    renglones.forEach(r => {
+      if (!r.t) { y += tam * 0.6; return; }
+      x.font = (r.neg ? "700 " : "400 ") + tam + "px " + F;
+      x.fillStyle = r.neg ? "#9FE1CB" : "#d4d4d8";
+      x.fillText(r.t, L / 2, y);
+      y += tam * 1.38;
+    });
+
+    x.fillStyle = "#09090b"; x.fillRect(0, L - 96, L, 96);
+    x.fillStyle = "#71717a";
+    x.font = "400 28px " + F;
+    x.fillText("instagram.com/" + marcaPosteo().user, L / 2, L - 58);
+    return c;
+  };
+
+  /* ---------- en el taller: ver y editar el cuerpo ---------- */
+
+  const fichaCuerpo = fichaPracticaPanel;
+  fichaPracticaPanel = function (p, esHoy) {
+    if (!tieneCuerpo(p)) return fichaCuerpo.apply(this, arguments);
+    return `
+      <div class="rounded-2xl border ${esHoy ? "border-emerald-600/70 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/50"} p-3 space-y-2">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-zinc-100 text-sm leading-snug">${esc(p.titulo || "(sin título)")}</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">
+              ${p.tipo ? `<span class="text-emerald-300/90">${esc(p.tipo)}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · texto propio${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
+            </p>
+          </div>
+          <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
+          <button onclick="anandaPracticaBorrar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 text-red-300 text-[11px] font-bold">Borrar</button>
+        </div>
+        <div class="space-y-1 text-[11px] text-zinc-400">${cuerpoHTML(cuerpoConGracias(p))}</div>
+      </div>`;
+  };
+
+  const editarCuerpo = window.anandaPracticaEditar;
+  window.anandaPracticaEditar = function (id) {
+    const L = practicas();
+    const p = L.find(x => x.id === id);
+    if (!tieneCuerpo(p)) return editarCuerpo.apply(this, arguments);
+    window.__pracId = p.id;
+    const tipos = ["Respiración", "Yoga", "Mindfulness", "Reiki", "Gratitud", "Visualización", "Meditación", "Otra"];
+    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(t)}</option>`).join("");
+    abrirModal("Editar la práctica", `
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">Título</label>
+        <input id="pracTitulo" type="text" value="${esc(p.titulo || "")}"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Minutos</label>
+          <input id="pracMin" type="number" min="1" max="60" value="${esc(String(n(p.min) || 3))}"
+            class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">
+        </div>
+        <div>
+          <label class="block text-[11px] text-zinc-400 mb-1">Tipo</label>
+          <select id="pracTipo" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100">${opts}</select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] text-zinc-400 mb-1">La práctica, tal como la escribís</label>
+        <textarea id="pracCuerpo" rows="12"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-100 leading-snug">${esc(p.cuerpo || "")}</textarea>
+        <p class="text-[11px] text-zinc-500 mt-1">Se respeta tal cual: emojis, renglones y los *asteriscos* de WhatsApp salen en negrita. La frase de tu profe se agrega sola al final.</p>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaGuardarCuerpo()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+  };
+
+  window.anandaGuardarCuerpo = function () {
+    const titulo = ((el("pracTitulo") || {}).value || "").trim();
+    if (!titulo) return aviso("Ponele un título.", "✏️");
+    const cuerpo = String((el("pracCuerpo") || {}).value || "").trim();
+    if (!cuerpo) return aviso("Escribí la práctica.", "✏️");
+    const L = practicas().slice();
+    const p = L.find(x => x.id === window.__pracId);
+    if (!p) return aviso("No encontré la práctica.", "⚠️");
+    p.titulo = titulo;
+    p.cuerpo = cuerpo;
+    p.min = Math.max(0, Math.min(60, Math.round(n((el("pracMin") || {}).value))));
+    p.tipo = ((el("pracTipo") || {}).value || "").trim();
+    practicasGuardar(L);
+    aviso("Práctica actualizada.", "🧘");
+    cerrarModalT();
+    try { pintarYoga(); } catch (e) {}
+    try { refreshAllUI(); } catch (e) {}
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -8884,5 +9139,5 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo };
+  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA };
 })();
