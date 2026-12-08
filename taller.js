@@ -10088,10 +10088,44 @@ Inhalá contando cuatro y sostené cuatro."
     else panel.insertAdjacentHTML("beforeend", cajaClasesPanelHTML());
   }
 
+  /* los botones y la carga arriba: las listas de abajo crecen y molestan */
+  function ordenarYoga() {
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    const hijos = [].slice.call(panel.children);
+    const fila = hijos.find(d => d.querySelector && d.querySelector('button[onclick*="anandaPracticaRestaurar"]'));
+    if (!fila) return;
+
+    if (!fila.querySelector("[data-acc]")) {
+      fila.insertAdjacentHTML("afterbegin", `
+        <button data-acc="practica" onclick="anandaPracticaEditar('')"
+          class="px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Práctica</button>
+        <button data-acc="frase" onclick="anandaFraseEditar('')"
+          class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold hover:bg-purple-900/80">+ Frase</button>
+        <button data-acc="clase" onclick="anandaIrAClases()"
+          class="px-3 py-2 rounded-xl bg-emerald-900/50 border border-emerald-700/60 text-emerald-100 text-xs font-bold hover:bg-emerald-900/80">+ Clase en PDF o foto</button>`);
+    }
+    fila.className = "flex flex-wrap gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2.5";
+
+    /* arriba de todo: los botones, después la carga de clases, y last las listas */
+    panel.insertBefore(fila, panel.firstChild);
+    const cl = el("anandaClasesPanel");
+    if (cl) panel.insertBefore(cl, fila.nextSibling);
+  }
+
+  window.anandaIrAClases = function () {
+    const c = el("anandaClasesPanel");
+    if (!c) return;
+    c.scrollIntoView({ behavior: "smooth", block: "center" });
+    const f = el("claseArchivo");
+    if (f) setTimeout(() => { try { f.focus(); } catch (e) {} }, 350);
+  };
+
   const yogaClases = pintarYoga;
   pintarYoga = function () {
     yogaClases.apply(this, arguments);
     try { pintarClasesPanel(); } catch (e) { console.warn("panel clases:", e); }
+    try { ordenarYoga(); } catch (e) { console.warn("orden yoga:", e); }
   };
 
   function leerArchivo(file) {
@@ -10119,8 +10153,20 @@ Inhalá contando cuatro y sostené cuatro."
       const dataUrl = await leerArchivo(file);
       if (!dataUrl) return aviso("No pude leer el archivo.", "⚠️");
       const limpio = String(file.name).replace(/[^\w.\-]+/g, "_");
-      const res = await gas("subirArchivo3MFADrive", adminToken,
-        "clase_" + Date.now() + "_" + limpio, dataUrl.split(",")[1]);
+      const nombre = "clase_" + Date.now() + "_" + limpio;
+      const b64 = dataUrl.split(",")[1];
+      /* la carpeta propia "Clases_de_Yoga", con el tipo de archivo correcto;
+         si el backend todavía no la tiene, cae en la subida de siempre */
+      let res = null;
+      try {
+        res = await gas("subirClaseADrive", adminToken, nombre, b64,
+          file.type || "application/octet-stream");
+      } catch (e) { res = null; }
+      if (!res || !res.ok || !res.url) {
+        if (res && res.expired) return aviso("Se venció la sesión. Entrá de nuevo al taller.", "⚠️");
+        try { res = await gas("subirArchivo3MFADrive", adminToken, nombre, b64); }
+        catch (e) { res = null; }
+      }
       if (!res || !res.ok || !res.url)
         return aviso("Drive no aceptó el archivo: " + ((res && res.error) || "error"), "⚠️");
       clases().unshift({
