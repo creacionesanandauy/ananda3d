@@ -10542,16 +10542,23 @@ Inhalá contando cuatro y sostené cuatro."
       const niv = nivelBobina(f.remainingGrams);
       const c = COLOR_BOB[niv];
       const foto = String(f.photo || "").trim();
+      /* la tarjeta ya muestra la foto grande: no la repito, solo la hago tocable */
+      const grande = card.querySelector("img.fil-foto");
+      if (foto && grande) {
+        grande.style.cursor = "pointer";
+        grande.title = "Tocá para cambiar la foto";
+        grande.setAttribute("onclick", "anandaFotoBobina('" + esc(f.id) + "')");
+      }
       const cuerpo = foto
         ? `<img src="${esc(foto)}" alt="${esc(f.color || "")}" loading="lazy"
              class="w-full h-full object-cover" onerror="anandaBobSinFoto(this)">`
         : `<span class="text-[10px] text-zinc-600 text-center px-1 leading-tight">sin foto</span>`;
       card.insertAdjacentHTML("afterbegin", `
         <div class="anandaBob flex items-start gap-3">
-          <button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
+          ${foto && grande ? "" : `<button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
             class="w-16 h-16 shrink-0 rounded-xl border border-zinc-700 bg-zinc-900 overflow-hidden flex items-center justify-center hover:border-purple-600/70">
             ${cuerpo}
-          </button>
+          </button>`}
           <div class="min-w-0 flex-1">
             <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold ${c.pastilla}">
               ${PUNTO_BOB[niv]} ${esc(bobinasTexto(f.remainingGrams))}
