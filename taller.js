@@ -10300,7 +10300,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   const ARCHIVOS_APP = [
     "index.html", "taller.js", "lookup.js", "catalogo.js",
-    "sw.js", "manifest.json", "manifest.webmanifest",
+    "sw.js", "manifest.webmanifest",
     "logo.png", "logo-yoga.png", "logo-profe.png",
     "icon-192.png", "icon-512.png", "icon-maskable-512.png"
   ];
