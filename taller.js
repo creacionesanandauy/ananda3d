@@ -9983,29 +9983,111 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ---------- lo que ve el cliente ---------- */
 
-  function cajaClasesHTML() {
+  function esFoto(c) {
+    return /^(jpg|jpeg|png|webp|gif|heic)$/i.test(String(c.nombre || "").split(".").pop());
+  }
+
+  function idDrive(c) {
+    if (c.idDrive) return c.idDrive;
+    const m = String(c.url || "").match(/\/d\/([\w\-]+)/) || String(c.url || "").match(/[?&]id=([\w\-]+)/);
+    return m ? m[1] : "";
+  }
+
+  /* Drive no sirve la foto en el link de ver; para mostrarla hay que pedir la miniatura */
+  function fotoClase(c) {
+    const id = idDrive(c);
+    return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w1200" : "";
+  }
+
+  /* una por día, igual que las frases y las prácticas */
+  function claseDelDia(fecha) {
     const L = clasesVisibles();
-    if (!L.length) return "";
+    if (!L.length) return null;
+    const i = sorteoDelDia(L.length, fecha, 41);
+    if (i < 0 || !L[i]) return null;
+    const c = L[i];
+    return { i: i, total: L.length, id: c.id, titulo: c.titulo || c.nombre,
+      nombre: c.nombre, url: c.url, foto: esFoto(c) ? fotoClase(c) : "", peso: c.peso };
+  }
+
+  function cajaClasesHTML() {
+    const c = claseDelDia();
+    if (!c) return "";
+    const t = tipoClase(c.nombre);
+    const cuerpo = c.foto
+      ? `<img src="${esc(c.foto)}" alt="${esc(c.titulo)}" loading="lazy"
+           class="w-full h-full object-cover" onerror="anandaClaseSinFoto(this)">`
+      : `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-5 text-center">
+           <span class="text-5xl">${t.ico}</span>
+           <span class="text-sm font-bold text-zinc-100 leading-snug">${esc(c.titulo)}</span>
+           <span class="text-[11px] text-zinc-500">${esc(t.et)}${c.peso ? " · " + esc(pesoLindo(c.peso)) : ""}</span>
+         </div>`;
+    const otras = clasesVisibles().length - 1;
     return `
       <div id="anandaClases" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border border-emerald-900/40">
         <div class="flex items-center gap-2 mb-2.5">
-          <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Clases para descargar</span>
+          <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Prácticas ilustrativas</span>
+          ${otras > 0 ? `<button onclick="anandaClasesTodas()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver las ${otras + 1}</button>` : ""}
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          ${L.map(c => {
-            const t = tipoClase(c.nombre);
-            return `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
-              class="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 hover:border-emerald-700/60 transition">
-              <span class="text-xl shrink-0">${t.ico}</span>
-              <span class="min-w-0">
-                <span class="block text-xs font-bold text-zinc-100 truncate">${esc(c.titulo || c.nombre)}</span>
-                <span class="block text-[10px] text-zinc-500">${esc(t.et)}${c.peso ? " · " + esc(pesoLindo(c.peso)) : ""} · descargar</span>
-              </span>
-            </a>`;
-          }).join("")}
+        <p class="text-sm font-bold text-zinc-100 mb-2.5 leading-snug">${esc(c.titulo)}</p>
+        <div class="mx-auto w-full max-w-[420px]">
+          <div class="w-full aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex items-center justify-center">
+            ${cuerpo}
+          </div>
+          <div class="flex gap-2 mt-2.5">
+            <button onclick="anandaClaseCompartir('${esc(c.id)}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+            <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Bajar</a>
+          </div>
+          <a id="anandaClaseFirma" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+            class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
+            <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
+            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas ilustrativas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+          </a>
         </div>
       </div>`;
   }
+
+  window.anandaClaseSinFoto = function (img) {
+    try {
+      const caja = img.parentElement;
+      caja.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-5 text-center">
+        <span class="text-5xl">🖼️</span>
+        <span class="text-[11px] text-zinc-500">Tocá Bajar para verla</span></div>`;
+    } catch (e) {}
+  };
+
+  window.anandaClaseCompartir = async function (id) {
+    const c = clases().find(x => String(x.id) === String(id));
+    if (!c) return;
+    const txt = [c.titulo || c.nombre, "", "Práctica ilustrativa de @" + IG_YOGA, c.url].join("\n");
+    try {
+      if (navigator.share) { await navigator.share({ title: c.titulo || c.nombre, text: txt, url: c.url }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(txt); aviso("Link copiado para compartir", "📋"); }
+    catch (e) { window.open(c.url, "_blank"); }
+  };
+
+  window.anandaClasesTodas = function () {
+    const L = clasesVisibles();
+    if (!L.length) return;
+    abrirModal("Prácticas ilustrativas", `
+      <div class="space-y-2">
+        ${L.map(c => {
+          const t = tipoClase(c.nombre);
+          return `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
+            class="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 hover:border-emerald-700/60 transition">
+            <span class="text-xl shrink-0">${t.ico}</span>
+            <span class="min-w-0">
+              <span class="block text-xs font-bold text-zinc-100 truncate">${esc(c.titulo || c.nombre)}</span>
+              <span class="block text-[10px] text-zinc-500">${esc(t.et)}${c.peso ? " · " + esc(pesoLindo(c.peso)) : ""} · descargar</span>
+            </span>
+          </a>`;
+        }).join("")}
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
 
   function pintarClasesTienda() {
     const vieja = el("anandaClases");
@@ -10103,7 +10185,12 @@ Inhalá contando cuatro y sostené cuatro."
         <button data-acc="frase" onclick="anandaFraseEditar('')"
           class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold hover:bg-purple-900/80">+ Frase</button>
         <button data-acc="clase" onclick="anandaIrAClases()"
-          class="px-3 py-2 rounded-xl bg-emerald-900/50 border border-emerald-700/60 text-emerald-100 text-xs font-bold hover:bg-emerald-900/80">+ Clase en PDF o foto</button>`);
+          class="px-3 py-2 rounded-xl bg-emerald-900/50 border border-emerald-700/60 text-emerald-100 text-xs font-bold hover:bg-emerald-900/80">+ Clase en PDF o foto</button>
+        <span class="w-px self-stretch bg-zinc-800 mx-0.5"></span>
+        <button data-acc="posteoP" onclick="anandaPosteo('practica')"
+          class="px-3 py-2 rounded-xl bg-sky-900/50 border border-sky-700/60 text-sky-100 text-xs font-bold hover:bg-sky-900/80">📸 Posteo práctica</button>
+        <button data-acc="posteoF" onclick="anandaPosteo('frase')"
+          class="px-3 py-2 rounded-xl bg-sky-900/50 border border-sky-700/60 text-sky-100 text-xs font-bold hover:bg-sky-900/80">📸 Posteo frase</button>`);
     }
     fila.className = "flex flex-wrap gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2.5";
 
@@ -10172,7 +10259,7 @@ Inhalá contando cuatro y sostené cuatro."
       clases().unshift({
         id: uid("CLA"),
         titulo: ((el("claseTitulo") || {}).value || "").trim() || file.name,
-        nombre: file.name, url: res.url, peso: file.size,
+        nombre: file.name, url: res.url, idDrive: res.id || "", peso: file.size,
         fecha: localDateStr(), visible: true
       });
       if (el("claseTitulo")) el("claseTitulo").value = "";
@@ -10268,5 +10355,5 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
-    clases, clasesVisibles, tipoClase, pesoLindo };
+    clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase };
 })();
