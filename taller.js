@@ -10296,6 +10296,158 @@ Inhalá contando cuatro y sostené cuatro."
     aviso("Clase sacada de la lista. El archivo sigue en tu Drive.", "🗑️");
   };
 
+  /* ======================= bajar una copia del código ======================= */
+
+  const ARCHIVOS_APP = [
+    "index.html", "taller.js", "lookup.js", "catalogo.js",
+    "sw.js", "manifest.json", "manifest.webmanifest",
+    "logo.png", "logo-yoga.png", "logo-profe.png",
+    "icon-192.png", "icon-512.png", "icon-maskable-512.png"
+  ];
+
+  /* tabla de CRC32, la que pide el formato zip */
+  let TABLA_CRC = null;
+  function tablaCRC() {
+    if (TABLA_CRC) return TABLA_CRC;
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    TABLA_CRC = t;
+    return t;
+  }
+
+  function crc32(bytes) {
+    const t = tablaCRC();
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* arma un .zip sin comprimir: no necesita ninguna librería de afuera */
+  function armarZip(entradas) {
+    const partes = [], central = [];
+    let pos = 0;
+    const txt = new TextEncoder();
+    const u16 = v => [v & 0xFF, (v >>> 8) & 0xFF];
+    const u32 = v => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+
+    entradas.forEach(e => {
+      const nom = txt.encode(e.nombre);
+      const c = crc32(e.datos);
+      const cab = [].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0),
+        u32(c), u32(e.datos.length), u32(e.datos.length), u16(nom.length), u16(0));
+      partes.push(new Uint8Array(cab), nom, e.datos);
+      central.push({ nom: nom, crc: c, largo: e.datos.length, pos: pos });
+      pos += cab.length + nom.length + e.datos.length;
+    });
+
+    const dir = [];
+    central.forEach(e => {
+      const cab = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0),
+        u32(e.crc), u32(e.largo), u32(e.largo),
+        u16(e.nom.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(e.pos));
+      dir.push(new Uint8Array(cab), e.nom);
+    });
+    let largoDir = 0;
+    dir.forEach(d => { largoDir += d.length; });
+    const fin = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0),
+      u16(central.length), u16(central.length), u32(largoDir), u32(pos), u16(0)));
+
+    let total = pos + largoDir + fin.length;
+    const out = new Uint8Array(total);
+    let o = 0;
+    partes.concat(dir, [fin]).forEach(p => { out.set(p, o); o += p.length; });
+    return out;
+  }
+
+  window.anandaBajarCodigo = async function () {
+    const btn = el("btnBajarCodigo");
+    const antes = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Juntando los archivos…"; }
+    const entradas = [], faltan = [];
+    try {
+      for (const nombre of ARCHIVOS_APP) {
+        try {
+          const r = await fetch(nombre + "?copia=" + Date.now(), { cache: "no-store" });
+          if (!r.ok) { faltan.push(nombre); continue; }
+          const b = new Uint8Array(await r.arrayBuffer());
+          if (!b.length) { faltan.push(nombre); continue; }
+          entradas.push({ nombre: nombre, datos: b });
+        } catch (e) { faltan.push(nombre); }
+      }
+      if (!entradas.length) return aviso("No pude leer ningún archivo.", "⚠️");
+
+      /* una hoja con lo que no se puede bajar de acá */
+      const leeme = [
+        "Copia del código de Creaciones Ananda.uy",
+        "Bajada el " + localDateStr(),
+        "",
+        "Archivos incluidos:",
+        entradas.map(e => "  - " + e.nombre + " (" + pesoLindo(e.datos.length) + ")").join("\n"),
+        "",
+        faltan.length ? "No estaban en el servidor: " + faltan.join(", ") : "",
+        "",
+        "LO QUE NO ESTÁ EN ESTA COPIA",
+        "El Código.gs de Google Apps Script no se puede bajar desde acá: vive en tu",
+        "cuenta de Google y no es público. Para guardarlo, abrí tu proyecto en",
+        "script.google.com, copiá el contenido de Código.gs y pegalo en un archivo",
+        "al lado de este.",
+        "",
+        "Tus datos (artículos, stock, ventas, prácticas) tampoco están acá: se",
+        "guardan en tu Drive y la app ya hace respaldos en la carpeta Respaldos.",
+        "",
+        "CÓMO VOLVER ATRÁS CON ESTA COPIA",
+        "Entrá a github.com/creacionesanandauy/ananda3d, tocá Add file, Upload files,",
+        "arrastrá los archivos de esta carpeta y confirmá. En unos minutos la página",
+        "queda como estaba el día que bajaste esta copia."
+      ].join("\n");
+      entradas.unshift({ nombre: "LEEME.txt", datos: new TextEncoder().encode(leeme) });
+
+      const zip = armarZip(entradas);
+      const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ananda3d-codigo-" + localDateStr() + ".zip";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      aviso("Copia bajada: " + entradas.length + " archivos.", "💾");
+    } catch (e) {
+      aviso("No se pudo armar la copia: " + (e && e.message ? e.message : e), "⚠️");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = antes || "Bajar una copia del código"; }
+    }
+  };
+
+  function cajaCopiaHTML() {
+    return `
+      <div id="anandaCopiaCodigo" class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Copia de seguridad del código</h3>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Te baja un .zip con todos los archivos de la app como están publicados ahora. Guardalo cada tanto: si algo se rompe, con eso volvés atrás.</p>
+        </div>
+        <button id="btnBajarCodigo" onclick="anandaBajarCodigo()"
+          class="px-4 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar una copia del código</button>
+        <p class="text-[10px] text-zinc-500">No incluye el Código.gs de Apps Script (vive en tu cuenta de Google) ni tus datos (ésos ya se respaldan solos en Drive). Adentro del zip va un LEEME con los pasos para restaurar.</p>
+      </div>`;
+  }
+
+  function pintarCopiaCodigo() {
+    const panel = el("panel-seg");
+    if (!panel) return;
+    const ya = el("anandaCopiaCodigo");
+    if (ya) ya.outerHTML = cajaCopiaHTML();
+    else panel.insertAdjacentHTML("beforeend", cajaCopiaHTML());
+  }
+
+  const segCopia = pintarSeguridad;
+  pintarSeguridad = function () {
+    segCopia.apply(this, arguments);
+    try { pintarCopiaCodigo(); } catch (e) { console.warn("copia codigo:", e); }
+  };
+
   /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
   let yendoWA = false;
   const refrescoWA = typeof refreshAllUI === "function" ? refreshAllUI : null;
@@ -10355,5 +10507,6 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
-    clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase };
+    clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
+    armarZip, crc32, ARCHIVOS_APP };
 })();
