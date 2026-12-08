@@ -10725,6 +10725,325 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+  /* ======================= kriyas ilustrados =======================
+     La lámina de un kriya: una imagen con todo el detalle del movimiento,
+     más su texto. El cliente ve SOLO la imagen; en el taller va la imagen
+     con el texto debajo. Una por día, sorteada igual que la frase y la
+     práctica, así cuando haya muchas van rotando solas. */
+
+  const KRIYA_MAX = 25 * 1024 * 1024;
+
+  function kriyas() {
+    if (!state.settings) state.settings = {};
+    if (!Array.isArray(state.settings.kriyas)) state.settings.kriyas = [];
+    return state.settings.kriyas;
+  }
+
+  function kriyasVisibles() {
+    return kriyas().filter(k => k && k.url && k.visible !== false);
+  }
+
+  function fotoKriya(k) {
+    const id = idDrive(k);
+    return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w1200" : "";
+  }
+
+  /* la del día. Sal propia (59) para que no caiga siempre junto a la misma
+     frase ni a la misma práctica. */
+  function kriyaDelDia(fecha) {
+    const L = kriyasVisibles();
+    if (!L.length) return null;
+    const i = sorteoDelDia(L.length, fecha, 59);
+    if (i < 0 || !L[i]) return null;
+    const k = L[i];
+    return { i: i, total: L.length, id: k.id, titulo: k.titulo || k.nombre,
+      nombre: k.nombre, url: k.url, texto: k.texto || "",
+      foto: fotoKriya(k), peso: k.peso };
+  }
+
+  function textoKriyaWA(k) {
+    if (!k) return "";
+    const L = [k.titulo];
+    if (String(k.texto || "").trim()) L.push("", String(k.texto).trim());
+    L.push("", "Kriya de @" + IG_YOGA, k.url);
+    return L.join("\n");
+  }
+
+  /* ---------- lo que se ve en la tienda ---------- */
+
+  function cajaKriyaHTML() {
+    const k = kriyaDelDia();
+    if (!k) return "";
+    const soy = typeof soyYo === "function" && soyYo();
+    const otras = kriyasVisibles().length - 1;
+    const cuerpo = k.foto
+      ? `<img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy"
+           class="w-full h-auto block" onerror="anandaKriyaSinFoto(this)">`
+      : `<div class="w-full aspect-square flex flex-col items-center justify-center gap-2 px-5 text-center">
+           <span class="text-5xl">🪷</span>
+           <span class="text-sm font-bold text-zinc-100 leading-snug">${esc(k.titulo)}</span>
+         </div>`;
+    /* el texto: escondido para el cliente (lo lee Google y el lector de
+       pantalla), a la vista cuando soy yo */
+    const texto = String(k.texto || "").trim();
+    const bloque = texto
+      ? (soy
+        ? `<div class="mt-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5">
+             <p class="text-[10px] uppercase tracking-wide text-purple-300/80 font-bold mb-1">El texto (solo lo ves vos)</p>
+             <p class="text-[11px] leading-relaxed text-zinc-300 whitespace-pre-line">${esc(texto)}</p>
+           </div>`
+        : `<div class="anandaOculto">${esc(k.titulo + "\n" + texto)}</div>`)
+      : "";
+    return `
+      <div id="anandaKriya" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-purple-950/30 via-zinc-900/80 to-zinc-950 border border-purple-900/40">
+        <div class="flex items-center gap-2 mb-2.5">
+          <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">Kriya del día</span>
+          ${otras > 0 ? `<button onclick="anandaKriyasTodos()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver los ${otras + 1}</button>` : ""}
+        </div>
+        <div class="mx-auto w-full max-w-[420px]">
+          <div class="w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+            ${cuerpo}
+          </div>
+          ${bloque}
+          <div class="flex gap-2 mt-2.5">
+            <button onclick="anandaKriyaCompartir('${esc(k.id)}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-purple-900/40 border border-purple-700/60 text-purple-200 text-[11px] font-bold hover:bg-purple-900/70">Compartir</button>
+            <a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Bajar</a>
+          </div>
+          <a href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+            class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
+            <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
+            <span class="text-[11px] leading-snug text-zinc-300">Los kriyas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+          </a>
+        </div>
+      </div>`;
+  }
+
+  window.anandaKriyaSinFoto = function (img) {
+    try {
+      img.parentElement.innerHTML =
+        `<div class="w-full aspect-square flex flex-col items-center justify-center gap-2 px-5 text-center">
+           <span class="text-5xl">🪷</span>
+           <span class="text-[11px] text-zinc-500">Tocá Bajar para verla</span></div>`;
+    } catch (e) {}
+  };
+
+  window.anandaKriyaCompartir = async function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (!k) return;
+    const txt = textoKriyaWA(k);
+    try {
+      if (navigator.share) { await navigator.share({ title: k.titulo || k.nombre, text: txt, url: k.url }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(txt); aviso("Texto copiado para compartir", "📋"); }
+    catch (e) { window.open(k.url, "_blank"); }
+  };
+
+  window.anandaKriyasTodos = function () {
+    const L = kriyasVisibles();
+    if (!L.length) return;
+    abrirModal("Kriyas ilustrados", `
+      <div class="space-y-2">
+        ${L.map(k => `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
+            class="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 hover:border-purple-700/60 transition">
+            <span class="text-xl shrink-0">🪷</span>
+            <span class="min-w-0">
+              <span class="block text-xs font-bold text-zinc-100 truncate">${esc(k.titulo || k.nombre)}</span>
+              <span class="block text-[10px] text-zinc-500">${k.peso ? esc(pesoLindo(k.peso)) + " · " : ""}abrir la lámina</span>
+            </span>
+          </a>`).join("")}
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  /* va debajo de la práctica; si están las prácticas ilustrativas, abajo de ellas */
+  function pintarKriyaTienda() {
+    /* sin este estilo el texto "escondido" se ve igual */
+    try { estiloOculto(); } catch (e) {}
+    const vieja = el("anandaKriya");
+    if (vieja) vieja.remove();
+    const html = cajaKriyaHTML();
+    if (!html) return;
+    const ref = el("anandaClases") || el("anandaPractica");
+    if (ref) return ref.insertAdjacentHTML("afterend", html);
+    const grid = el("publicGrid");
+    if (grid) return grid.insertAdjacentHTML("beforebegin", html);
+    const sec = el("publicStoreView");
+    if (sec) sec.insertAdjacentHTML("afterbegin", html);
+  }
+
+  const tiendaKriya = cajaPractica;
+  cajaPractica = function () {
+    tiendaKriya.apply(this, arguments);
+    try { pintarKriyaTienda(); } catch (e) { console.warn("kriya:", e); }
+  };
+
+  /* ---------- el panel del taller ---------- */
+
+  function cajaKriyaPanelHTML() {
+    const L = kriyas();
+    return `
+      <div id="anandaKriyaPanel" class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Kriyas ilustrados</h3>
+          <p class="text-[11px] text-zinc-400 mt-0.5">La lámina del kriya y su texto. En la tienda sale una por día, sola. El cliente ve la imagen; el texto lo ves solo vos.</p>
+        </div>
+        <input id="kriyaTitulo" type="text" placeholder="Nombre del kriya (ej: Kriya articular de cuello)"
+          class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+        <textarea id="kriyaTexto" rows="4" placeholder="El texto del kriya: qué trabaja, el ciclo de respiración, las contraindicaciones…"
+          class="input-dark w-full px-3 py-2 rounded-xl text-xs leading-relaxed"></textarea>
+        <input id="kriyaArchivo" type="file" accept="image/*,.pdf,application/pdf"
+          class="input-dark w-full px-3 py-2 rounded-xl text-xs">
+        <div class="flex justify-end">
+          <button onclick="anandaKriyaSubir()" id="btnKriyaSubir"
+            class="px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold whitespace-nowrap">Subir el kriya</button>
+        </div>
+        <p class="text-[10px] text-zinc-500">JPG, PNG, WEBP o PDF. Hasta 25 MB. Se guarda en tu Drive, no adentro de la app.</p>
+        <div class="space-y-2 pt-1">
+          ${L.length ? L.map((k, i) => `
+            <div class="flex items-center gap-2 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2">
+              <span class="text-lg shrink-0">🪷</span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-zinc-100 truncate">${esc(k.titulo || k.nombre)}</p>
+                <p class="text-[10px] text-zinc-500 truncate">${k.peso ? esc(pesoLindo(k.peso)) : ""}${k.fecha ? " · " + esc(k.fecha) : ""}${String(k.texto || "").trim() ? " · con texto" : " · sin texto"}</p>
+              </div>
+              <a href="${esc(k.url || "#")}" target="_blank" rel="noopener noreferrer"
+                class="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-[10px] font-bold">Ver</a>
+              <button onclick="anandaKriyaVisible(${i})"
+                class="px-2 py-1.5 rounded-lg text-[10px] font-bold ${k.visible === false ? "bg-zinc-800 text-zinc-500" : "bg-purple-900/50 text-purple-200"}">${k.visible === false ? "Oculto" : "En la tienda"}</button>
+              <button onclick="anandaKriyaBorrar(${i})"
+                class="px-2 py-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-rose-300 text-[10px] font-bold">✕</button>
+            </div>`).join("")
+            : `<p class="text-[11px] text-zinc-500">Todavía no subiste ningún kriya.</p>`}
+        </div>
+      </div>`;
+  }
+
+  function estiloKriya() {
+    if (el("anandaEstiloKriya")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloKriya";
+    s.textContent = "#anandaKriyaPanel input[type=file]{width:100%;max-width:100%;"
+      + "box-sizing:border-box;overflow:hidden}";
+    document.head.appendChild(s);
+  }
+
+  function pintarKriyaPanel() {
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    estiloKriya();
+    const ya = el("anandaKriyaPanel");
+    if (ya) ya.outerHTML = cajaKriyaPanelHTML();
+    else panel.insertAdjacentHTML("beforeend", cajaKriyaPanelHTML());
+  }
+
+  window.anandaIrAKriyas = function () {
+    const c = el("anandaKriyaPanel");
+    if (!c) return;
+    c.scrollIntoView({ behavior: "smooth", block: "center" });
+    const f = el("kriyaTitulo");
+    if (f) setTimeout(() => { try { f.focus(); } catch (e) {} }, 350);
+  };
+
+  /* el botón nuevo en la fila de arriba, y el panel justo abajo del de clases */
+  const ordenKriya = typeof ordenarYoga === "function" ? ordenarYoga : null;
+  ordenarYoga = function () {
+    if (ordenKriya) ordenKriya.apply(this, arguments);
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    const hijos = [].slice.call(panel.children);
+    const fila = hijos.find(d => d.querySelector && d.querySelector('[data-acc="clase"]'));
+    if (fila && !fila.querySelector('[data-acc="kriya"]')) {
+      const btn = fila.querySelector('[data-acc="clase"]');
+      btn.insertAdjacentHTML("afterend", `
+        <button data-acc="kriya" onclick="anandaIrAKriyas()"
+          class="px-3 py-2 rounded-xl bg-fuchsia-900/50 border border-fuchsia-700/60 text-fuchsia-100 text-xs font-bold hover:bg-fuchsia-900/80">+ Kriya</button>`);
+    }
+    const kp = el("anandaKriyaPanel");
+    const ref = el("anandaClasesPanel") || el("anandaBtnPosteo") || fila;
+    if (kp && ref && ref.parentNode === panel) panel.insertBefore(kp, ref.nextSibling);
+  };
+
+  const yogaKriya = pintarYoga;
+  pintarYoga = function () {
+    yogaKriya.apply(this, arguments);
+    try { pintarKriyaPanel(); } catch (e) { console.warn("panel kriyas:", e); }
+    try { ordenarYoga(); } catch (e) { console.warn("orden kriyas:", e); }
+  };
+
+  window.anandaKriyaSubir = async function () {
+    const inp = el("kriyaArchivo");
+    const file = inp && inp.files && inp.files[0];
+    if (!file) return aviso("Elegí la lámina del kriya.", "⚠️");
+    if (file.size > KRIYA_MAX) return aviso("La imagen pesa más de 25 MB. Probá con una más liviana.", "⚠️");
+    if (typeof hasGas === "function" && !hasGas())
+      return aviso("Necesitás estar conectado para subir el kriya.", "⚠️");
+    if (!adminToken) return aviso("Entrá al taller para subir el kriya.", "⚠️");
+
+    const btn = el("btnKriyaSubir");
+    const antes = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Subiendo…"; }
+    try {
+      const dataUrl = await leerArchivo(file);
+      if (!dataUrl) return aviso("No pude leer la imagen.", "⚠️");
+      const limpio = String(file.name).replace(/[^\w.\-]+/g, "_");
+      const nombre = "kriya_" + Date.now() + "_" + limpio;
+      const b64 = dataUrl.split(",")[1];
+      let res = null;
+      try {
+        res = await gas("subirClaseADrive", adminToken, nombre, b64,
+          file.type || "application/octet-stream");
+      } catch (e) { res = null; }
+      if (!res || !res.ok || !res.url) {
+        if (res && res.expired) return aviso("Se venció la sesión. Entrá de nuevo al taller.", "⚠️");
+        try { res = await gas("subirArchivo3MFADrive", adminToken, nombre, b64); }
+        catch (e) { res = null; }
+      }
+      if (!res || !res.ok || !res.url)
+        return aviso("Drive no aceptó la imagen: " + ((res && res.error) || "error"), "⚠️");
+      kriyas().unshift({
+        id: uid("KRI"),
+        titulo: ((el("kriyaTitulo") || {}).value || "").trim() || file.name,
+        texto: ((el("kriyaTexto") || {}).value || "").trim(),
+        nombre: file.name, url: res.url, idDrive: res.id || "", peso: file.size,
+        fecha: localDateStr(), visible: true
+      });
+      if (el("kriyaTitulo")) el("kriyaTitulo").value = "";
+      if (el("kriyaTexto")) el("kriyaTexto").value = "";
+      inp.value = "";
+      persistState();
+      pintarKriyaPanel();
+      pintarKriyaTienda();
+      aviso("Kriya subido. Ya sale en la tienda.", "🪷");
+    } catch (e) {
+      aviso("No se pudo subir: " + (e && e.message ? e.message : e), "⚠️");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = antes || "Subir el kriya"; }
+    }
+  };
+
+  window.anandaKriyaVisible = function (i) {
+    const L = kriyas();
+    if (!L[i]) return;
+    L[i].visible = L[i].visible === false;
+    persistState();
+    pintarKriyaPanel();
+    pintarKriyaTienda();
+  };
+
+  window.anandaKriyaBorrar = function (i) {
+    const L = kriyas();
+    if (!L[i]) return;
+    if (typeof confirmTwice === "function" && !confirmTwice("kriya-" + (L[i].id || i),
+      'sacar el kriya "' + (L[i].titulo || L[i].nombre) + '"')) return;
+    L.splice(i, 1);
+    persistState();
+    pintarKriyaPanel();
+    pintarKriyaTienda();
+    aviso("Kriya sacado de la lista. La imagen sigue en tu Drive.", "🗑️");
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -10770,5 +11089,6 @@ Inhalá contando cuatro y sostené cuatro."
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
-    nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina };
+    nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
+    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA };
 })();
