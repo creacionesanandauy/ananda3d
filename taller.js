@@ -10923,6 +10923,28 @@ Inhalá contando cuatro y sostené cuatro."
   let yogaEnCurso = false;  /* se están pidiendo ahora */
   let yogaPub = null;       /* la copia, que el sync de la tienda no pisa */
 
+  /* Apps Script tarda unos 2 segundos en contestar, y recién ahí la app sabe
+     qué imagen pedirle a Drive. En el celular eso son 3 ó 4 segundos de
+     recuadro vacío, y la gente no espera. Así que la última respuesta queda
+     guardada en el teléfono: al volver a entrar, la lámina aparece de una y
+     la versión fresca se pide por atrás. */
+  const YOGA_CACHE = "ananda_yoga_pub_v1";
+
+  function leerYogaGuardado() {
+    try {
+      const crudo = localStorage.getItem(YOGA_CACHE);
+      if (!crudo) return null;
+      const d = JSON.parse(crudo);
+      if (!d || typeof d !== "object") return null;
+      return { kriyas: Array.isArray(d.kriyas) ? d.kriyas : [],
+               clases: Array.isArray(d.clases) ? d.clases : [] };
+    } catch (e) { return null; }
+  }
+
+  function guardarYoga(d) {
+    try { localStorage.setItem(YOGA_CACHE, JSON.stringify(d)); } catch (e) {}
+  }
+
   /* el sync con Drive reemplaza el estado entero cada vez que termina, así
      que lo que trajimos aparte se perdía y la tarjeta desaparecía sola.
      Antes de cada pintada lo volvemos a poner. */
@@ -10948,6 +10970,7 @@ Inhalá contando cuatro y sostené cuatro."
       yogaListo = true;
       yogaPub = { kriyas: Array.isArray(r.kriyas) ? r.kriyas : [],
                   clases: Array.isArray(r.clases) ? r.clases : [] };
+      guardarYoga(yogaPub);
       if (!state.settings) state.settings = {};
       state.settings.kriyas = yogaPub.kriyas;
       state.settings.clases = yogaPub.clases;
@@ -10967,8 +10990,14 @@ Inhalá contando cuatro y sostené cuatro."
     traerYogaPublico();
   };
 
-  /* y sin esperar a que se pinte nada: así la imagen empieza a bajar
-     mientras la app todavía está acomodando el resto */
+  /* lo guardado se usa ya mismo, antes de la primera pintada: así la lámina
+     está en pantalla desde el arranque y no después de los dos segundos */
+  try {
+    const guardado = leerYogaGuardado();
+    if (guardado && (guardado.kriyas.length || guardado.clases.length)) yogaPub = guardado;
+  } catch (e) {}
+
+  /* y la versión fresca se pide igual, sin esperar a que se pinte nada */
   try { setTimeout(traerYogaPublico, 0); } catch (e) {}
 
   /* ---------- el panel del taller ---------- */
@@ -11206,5 +11235,5 @@ Inhalá contando cuatro y sostené cuatro."
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
     kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML,
-    traerYogaPublico, aplicarYogaPublico };
+    traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE };
 })();
