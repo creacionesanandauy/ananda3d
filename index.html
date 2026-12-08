@@ -11,6 +11,36 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <!-- Tailwind se baja de internet y arma los estilos DENTRO del navegador.
+       Hasta que termina, el texto sale con el tamaño por defecto y después
+       pega un salto. Tapamos la página ese ratito: mejor medio segundo en
+       negro que ver la letra cambiar de tamaño delante de los ojos. -->
+  <style id="anandaSinSalto">body{visibility:hidden}</style>
+  <script>
+    (function () {
+      var listo = false;
+      function mostrar() {
+        if (listo) return;
+        listo = true;
+        var s = document.getElementById("anandaSinSalto");
+        if (s && s.parentNode) s.parentNode.removeChild(s);
+      }
+      /* red de seguridad: pase lo que pase, a los 1200 ms se muestra */
+      var tope = setTimeout(mostrar, 1200);
+      /* Tailwind ya terminó cuando una clase suya hace efecto de verdad */
+      var mirar = setInterval(function () {
+        try {
+          var p = document.createElement("div");
+          p.className = "hidden";
+          (document.body || document.documentElement).appendChild(p);
+          var ya = getComputedStyle(p).display === "none";
+          p.parentNode.removeChild(p);
+          if (ya) { clearInterval(mirar); clearTimeout(tope); mostrar(); }
+        } catch (e) { clearInterval(mirar); mostrar(); }
+      }, 30);
+      window.addEventListener("load", mostrar);
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.460.0"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8" type="text/javascript"></script>
@@ -2008,6 +2038,6 @@
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", initApp);
     else initApp();
   </script>
-  <script src="lookup.js"></script>
+<script src="lookup.js?v=2"></script>
 </body>
 </html>

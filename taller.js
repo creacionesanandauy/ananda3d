@@ -10743,9 +10743,12 @@ Inhalá contando cuatro y sostené cuatro."
     return kriyas().filter(k => k && k.url && k.visible !== false);
   }
 
-  function fotoKriya(k) {
+  /* Drive sirve la miniatura al ancho que le pidas. La lámina es de 1080 de
+     ancho pero muy alta, así que en la tarjeta alcanza con 600: baja en la
+     mitad de tiempo. La grande se pide recién al abrirla. */
+  function fotoKriya(k, ancho) {
     const id = idDrive(k);
-    return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w1200" : "";
+    return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + (ancho || 600) : "";
   }
 
   /* la del día. Sal propia (59) para que no caiga siempre junto a la misma
@@ -10779,8 +10782,12 @@ Inhalá contando cuatro y sostené cuatro."
     /* la lámina es muy alta: en la tarjeta se ve sólo el arranque, para que
        el cliente llegue cómodo al catálogo. El botón la abre entera. */
     const cuerpo = k.foto
-      ? `<img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy"
-           class="w-full h-full object-cover object-top" onerror="anandaKriyaSinFoto(this)">
+      ? `<div class="anandaKriyaCargando absolute inset-0 flex items-center justify-center">
+           <span class="text-[11px] text-zinc-500">armando la lámina…</span>
+         </div>
+         <img src="${esc(k.foto)}" alt="${esc(k.titulo)}" decoding="async" fetchpriority="high"
+           class="relative w-full h-full object-cover object-top"
+           onload="anandaKriyaLista(this)" onerror="anandaKriyaSinFoto(this)">
          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-zinc-950/90 to-transparent"></div>`
       : `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-5 text-center">
            <span class="text-5xl">🪷</span>
@@ -10813,8 +10820,8 @@ Inhalá contando cuatro y sostené cuatro."
           <div class="flex gap-2 mt-2.5">
             <button onclick="anandaKriyaCompartir('${esc(k.id)}')"
               class="flex-1 px-3 py-2 rounded-xl bg-purple-900/40 border border-purple-700/60 text-purple-200 text-[11px] font-bold hover:bg-purple-900/70">Compartir</button>
-            <a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
-              class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Bajar</a>
+            ${soy ? `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700" title="Solo lo ves vos">Bajar</a>` : ""}
           </div>
           <a href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
             class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
@@ -10824,6 +10831,13 @@ Inhalá contando cuatro y sostené cuatro."
         </div>
       </div>`;
   }
+
+  window.anandaKriyaLista = function (img) {
+    try {
+      const c = img.parentElement.querySelector(".anandaKriyaCargando");
+      if (c) c.remove();
+    } catch (e) {}
+  };
 
   window.anandaKriyaSinFoto = function (img) {
     try {
@@ -10837,14 +10851,17 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaKriyaVer = function (id) {
     const k = kriyas().find(x => String(x.id) === String(id));
     if (!k) return;
-    const f = fotoKriya(k);
+    const f = fotoKriya(k, 1400);
     if (!f) return window.open(k.url, "_blank");
+    const soy = typeof soyYo === "function" && soyYo();
     abrirModal(k.titulo || k.nombre,
       `<div class="max-h-[72vh] overflow-y-auto rounded-xl bg-zinc-950">
          <img src="${esc(f)}" alt="${esc(k.titulo || k.nombre)}" class="w-full h-auto block">
        </div>`,
-      `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
-         class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold">Bajar</a>
+      `<button onclick="anandaKriyaCompartir('${esc(k.id)}')"
+         class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold">Compartir</button>
+       ${soy ? `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
+         class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Bajar</a>` : ""}
        <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
 
@@ -10902,16 +10919,21 @@ Inhalá contando cuatro y sostené cuatro."
      obtenerDatosPublicos sólo manda el whatsapp, así que el cliente nunca
      recibía ni los kriyas ni las clases. Se piden aparte, una sola vez. */
 
-  let yogaPedido = false;
+  let yogaListo = false;    /* ya llegaron */
+  let yogaEnCurso = false;  /* se están pidiendo ahora */
 
   async function traerYogaPublico() {
-    if (yogaPedido) return;
-    yogaPedido = true;
+    /* ojo: sólo se da por hecho cuando de verdad llegaron. Si se llama
+       demasiado temprano y todavía no hay conexión, tiene que poder
+       volver a intentarlo más tarde. */
+    if (yogaListo || yogaEnCurso) return;
+    if (typeof hasGas === "function" && !hasGas()) return;
+    if (adminToken) return;                 /* en el taller ya está todo */
+    yogaEnCurso = true;
     try {
-      if (typeof hasGas === "function" && !hasGas()) return;
-      if (adminToken) return;                 /* en el taller ya está todo */
       const r = await gas("obtenerYogaPublico");
       if (!r || !r.ok) return;
+      yogaListo = true;
       if (!state.settings) state.settings = {};
       if (Array.isArray(r.kriyas)) state.settings.kriyas = r.kriyas;
       if (Array.isArray(r.clases)) state.settings.clases = r.clases;
@@ -10919,6 +10941,8 @@ Inhalá contando cuatro y sostené cuatro."
       try { pintarKriyaTienda(); } catch (e) {}
     } catch (e) {
       console.warn("yoga público:", e);
+    } finally {
+      yogaEnCurso = false;
     }
   }
 
@@ -10927,6 +10951,10 @@ Inhalá contando cuatro y sostené cuatro."
     practicaYogaPub.apply(this, arguments);
     traerYogaPublico();
   };
+
+  /* y sin esperar a que se pinte nada: así la imagen empieza a bajar
+     mientras la app todavía está acomodando el resto */
+  try { setTimeout(traerYogaPublico, 0); } catch (e) {}
 
   /* ---------- el panel del taller ---------- */
 
