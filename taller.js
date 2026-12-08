@@ -11135,17 +11135,24 @@ Inhalá contando cuatro y sostené cuatro."
       const nombre = "kriya_" + Date.now() + "_" + limpio;
       const b64 = dataUrl.split(",")[1];
       let res = null;
+      let porRespaldo = false;
       try {
         res = await gas("subirClaseADrive", adminToken, nombre, b64,
           file.type || "application/octet-stream");
       } catch (e) { res = null; }
       if (!res || !res.ok || !res.url) {
         if (res && res.expired) return aviso("Se venció la sesión. Entrá de nuevo al taller.", "⚠️");
+        /* la vía de respaldo guarda el archivo pero lo deja PRIVADO: el
+           cliente ve el recuadro vacío y no hay forma de saberlo desde acá.
+           Si hay que usarla, avisamos en vez de que pase en silencio. */
+        porRespaldo = true;
         try { res = await gas("subirArchivo3MFADrive", adminToken, nombre, b64); }
         catch (e) { res = null; }
       }
       if (!res || !res.ok || !res.url)
         return aviso("Drive no aceptó la imagen: " + ((res && res.error) || "error"), "⚠️");
+      if (porRespaldo)
+        aviso("Ojo: se guardó por la vía de respaldo y puede quedar privada. Avisame para dejarla pública.", "⚠️");
       kriyas().unshift({
         id: uid("KRI"),
         titulo: ((el("kriyaTitulo") || {}).value || "").trim() || file.name,
