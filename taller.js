@@ -10921,6 +10921,18 @@ Inhalá contando cuatro y sostené cuatro."
 
   let yogaListo = false;    /* ya llegaron */
   let yogaEnCurso = false;  /* se están pidiendo ahora */
+  let yogaPub = null;       /* la copia, que el sync de la tienda no pisa */
+
+  /* el sync con Drive reemplaza el estado entero cada vez que termina, así
+     que lo que trajimos aparte se perdía y la tarjeta desaparecía sola.
+     Antes de cada pintada lo volvemos a poner. */
+  function aplicarYogaPublico() {
+    if (!yogaPub || adminToken) return;
+    if (!state.settings) state.settings = {};
+    const vacio = v => !Array.isArray(v) || !v.length;
+    if (vacio(state.settings.kriyas) && yogaPub.kriyas) state.settings.kriyas = yogaPub.kriyas;
+    if (vacio(state.settings.clases) && yogaPub.clases) state.settings.clases = yogaPub.clases;
+  }
 
   async function traerYogaPublico() {
     /* ojo: sólo se da por hecho cuando de verdad llegaron. Si se llama
@@ -10934,9 +10946,11 @@ Inhalá contando cuatro y sostené cuatro."
       const r = await gas("obtenerYogaPublico");
       if (!r || !r.ok) return;
       yogaListo = true;
+      yogaPub = { kriyas: Array.isArray(r.kriyas) ? r.kriyas : [],
+                  clases: Array.isArray(r.clases) ? r.clases : [] };
       if (!state.settings) state.settings = {};
-      if (Array.isArray(r.kriyas)) state.settings.kriyas = r.kriyas;
-      if (Array.isArray(r.clases)) state.settings.clases = r.clases;
+      state.settings.kriyas = yogaPub.kriyas;
+      state.settings.clases = yogaPub.clases;
       try { pintarClasesTienda(); } catch (e) {}
       try { pintarKriyaTienda(); } catch (e) {}
     } catch (e) {
@@ -10948,6 +10962,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   const practicaYogaPub = cajaPractica;
   cajaPractica = function () {
+    aplicarYogaPublico();              /* primero reponer, después pintar */
     practicaYogaPub.apply(this, arguments);
     traerYogaPublico();
   };
@@ -11191,5 +11206,5 @@ Inhalá contando cuatro y sostené cuatro."
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
     kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML,
-    traerYogaPublico };
+    traerYogaPublico, aplicarYogaPublico };
 })();
