@@ -10186,18 +10186,18 @@ Inhalá contando cuatro y sostené cuatro."
           class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold hover:bg-purple-900/80">+ Frase</button>
         <button data-acc="clase" onclick="anandaIrAClases()"
           class="px-3 py-2 rounded-xl bg-emerald-900/50 border border-emerald-700/60 text-emerald-100 text-xs font-bold hover:bg-emerald-900/80">+ Clase en PDF o foto</button>
-        <span class="w-px self-stretch bg-zinc-800 mx-0.5"></span>
-        <button data-acc="posteoP" onclick="anandaPosteo('practica')"
-          class="px-3 py-2 rounded-xl bg-sky-900/50 border border-sky-700/60 text-sky-100 text-xs font-bold hover:bg-sky-900/80">📸 Posteo práctica</button>
-        <button data-acc="posteoF" onclick="anandaPosteo('frase')"
-          class="px-3 py-2 rounded-xl bg-sky-900/50 border border-sky-700/60 text-sky-100 text-xs font-bold hover:bg-sky-900/80">📸 Posteo frase</button>`);
+`);
     }
     fila.className = "flex flex-wrap gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-2.5";
 
     /* arriba de todo: los botones, después la carga de clases, y last las listas */
     panel.insertBefore(fila, panel.firstChild);
+    let ref = fila;
+    /* el cuadro de Instagram quedaba al final, detrás de toda la lista */
+    const po = el("anandaBtnPosteo");
+    if (po) { panel.insertBefore(po, ref.nextSibling); ref = po; }
     const cl = el("anandaClasesPanel");
-    if (cl) panel.insertBefore(cl, fila.nextSibling);
+    if (cl) panel.insertBefore(cl, ref.nextSibling);
   }
 
   window.anandaIrAClases = function () {
