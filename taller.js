@@ -10814,7 +10814,7 @@ Inhalá contando cuatro y sostené cuatro."
           <a href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
             class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
             <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
-            <span class="text-[11px] leading-snug text-zinc-300">Los kriyas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
           </a>
         </div>
       </div>`;
@@ -10881,10 +10881,28 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ---------- el panel del taller ---------- */
 
+  /* la misma imagen que ve el cliente, para mirarla sin salir del taller */
+  function vistaClienteHTML() {
+    const k = kriyaDelDia();
+    if (!k || !k.foto) return "";
+    return `
+      <div class="rounded-2xl border border-purple-900/40 bg-purple-950/20 p-3">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">Así lo ven tus clientes hoy</span>
+          <span class="ml-auto text-[10px] text-zinc-500">${k.total > 1 ? k.total + " cargados, va rotando" : "el único cargado"}</span>
+        </div>
+        <div class="mx-auto w-full max-w-[420px] rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+          <img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy" class="w-full h-auto block">
+        </div>
+        <p class="text-[10px] text-zinc-500 text-center mt-2">La imagen sola, sin el texto. El texto lo ves solo vos.</p>
+      </div>`;
+  }
+
   function cajaKriyaPanelHTML() {
     const L = kriyas();
     return `
       <div id="anandaKriyaPanel" class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
+        ${vistaClienteHTML()}
         <div>
           <h3 class="text-sm font-bold text-white">Kriyas ilustrados</h3>
           <p class="text-[11px] text-zinc-400 mt-0.5">La lámina del kriya y su texto. En la tienda sale una por día, sola. El cliente ve la imagen; el texto lo ves solo vos.</p>
@@ -11090,5 +11108,5 @@ Inhalá contando cuatro y sostené cuatro."
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA };
+    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML };
 })();
