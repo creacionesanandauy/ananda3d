@@ -10898,6 +10898,36 @@ Inhalá contando cuatro y sostené cuatro."
     try { pintarKriyaTienda(); } catch (e) { console.warn("kriya:", e); }
   };
 
+  /* ---------- traer los kriyas y las clases para el cliente ----------
+     obtenerDatosPublicos sólo manda el whatsapp, así que el cliente nunca
+     recibía ni los kriyas ni las clases. Se piden aparte, una sola vez. */
+
+  let yogaPedido = false;
+
+  async function traerYogaPublico() {
+    if (yogaPedido) return;
+    yogaPedido = true;
+    try {
+      if (typeof hasGas === "function" && !hasGas()) return;
+      if (adminToken) return;                 /* en el taller ya está todo */
+      const r = await gas("obtenerYogaPublico");
+      if (!r || !r.ok) return;
+      if (!state.settings) state.settings = {};
+      if (Array.isArray(r.kriyas)) state.settings.kriyas = r.kriyas;
+      if (Array.isArray(r.clases)) state.settings.clases = r.clases;
+      try { pintarClasesTienda(); } catch (e) {}
+      try { pintarKriyaTienda(); } catch (e) {}
+    } catch (e) {
+      console.warn("yoga público:", e);
+    }
+  }
+
+  const practicaYogaPub = cajaPractica;
+  cajaPractica = function () {
+    practicaYogaPub.apply(this, arguments);
+    traerYogaPublico();
+  };
+
   /* ---------- el panel del taller ---------- */
 
   /* la misma imagen que ve el cliente, para mirarla sin salir del taller */
@@ -11132,5 +11162,6 @@ Inhalá contando cuatro y sostené cuatro."
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML };
+    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML,
+    traerYogaPublico };
 })();
