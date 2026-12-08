@@ -10448,6 +10448,260 @@ Inhalá contando cuatro y sostené cuatro."
     try { pintarCopiaCodigo(); } catch (e) { console.warn("copia codigo:", e); }
   };
 
+  /* ======================= semáforo de bobinas y fotos ======================= */
+
+  const GR_BOBINA = 1000;          // una bobina = 1 kg
+  const PUNTO_BOB = { verde: "🟢", amarillo: "🟡", rojo: "🔴" };
+
+  function bobinasDe(g) { return n(g) / GR_BOBINA; }
+
+  /* verde 2 o más · amarillo menos de 2 · rojo media bobina o menos */
+  function nivelBobina(g) {
+    const b = bobinasDe(g);
+    if (b >= 2) return "verde";
+    if (b > 0.5) return "amarillo";
+    return "rojo";
+  }
+
+  function bobinasTexto(g) {
+    const b = bobinasDe(g);
+    if (b >= 1) return b.toFixed(b % 1 ? 1 : 0).replace(".", ",") + (b >= 2 ? " bobinas" : " bobina");
+    if (b <= 0) return "sin stock";
+    return "media bobina o menos";
+  }
+
+  const COLOR_BOB = {
+    verde: { pastilla: "bg-emerald-900/50 border-emerald-600/70 text-emerald-200", barra: "bg-emerald-500" },
+    amarillo: { pastilla: "bg-amber-900/50 border-amber-600/70 text-amber-200", barra: "bg-amber-500" },
+    rojo: { pastilla: "bg-rose-900/50 border-rose-600/70 text-rose-200", barra: "bg-rose-500" }
+  };
+
+  /* el punto de color viaja con el nombre: aparece en la calculadora y donde se elija */
+  const etiqBob = typeof filamentLabel === "function" ? filamentLabel : null;
+  if (etiqBob) {
+    filamentLabel = function (f) {
+      const base = etiqBob.apply(this, arguments);
+      if (!f) return base;
+      return PUNTO_BOB[nivelBobina(f.remainingGrams)] + " " + base;
+    };
+  }
+
+  /* ---------- la tarjeta del stock: foto y semáforo ---------- */
+
+  /* lo que ya saliste de cada bobina, separado entre piezas y fallas */
+  function gastoBobina(f) {
+    const ini = n(f.initialGrams) || 1000;
+    const gastado = Math.max(0, ini - n(f.remainingGrams));
+    const nombre = [f.brand, f.type, f.color].filter(Boolean).join(" ");
+    let enFallas = 0;
+    fallas().forEach(x => {
+      const mismo = x.filId ? String(x.filId) === String(f.id)
+        : (x.bobina && nombre && String(x.bobina).trim() === nombre);
+      if (mismo) enFallas += n(x.gramos);
+    });
+    enFallas = Math.min(enFallas, gastado);
+    return { gastado: Math.round(gastado), fallas: Math.round(enFallas),
+      piezas: Math.round(gastado - enFallas) };
+  }
+
+  const DEGRADE = {
+    verde: "linear-gradient(90deg,#065f46 0%,#10b981 55%,#34d399 100%)",
+    amarillo: "linear-gradient(90deg,#92400e 0%,#f59e0b 60%,#fbbf24 100%)",
+    rojo: "linear-gradient(90deg,#7f1d1d 0%,#ef4444 60%,#f87171 100%)"
+  };
+
+  /* la barra mide contra las 2 bobinas: llena y verde en 2, por la mitad y
+     amarilla en 1, un cuarto y roja en media */
+  function barraBobinaHTML(f) {
+    const niv = nivelBobina(f.remainingGrams);
+    const b = bobinasDe(f.remainingGrams);
+    const ancho = Math.max(b > 0 ? 3 : 0, Math.min(100, (b / 2) * 100));
+    const g = gastoBobina(f);
+    return `
+      <div class="anandaBarraBob space-y-1">
+        <div class="relative w-full h-3 rounded-full bg-zinc-800 overflow-hidden">
+          <div class="h-full rounded-full transition-all" style="width:${ancho}%;background:${DEGRADE[niv]}"></div>
+          <span class="absolute inset-y-0 w-px bg-zinc-950/70" style="left:25%"></span>
+          <span class="absolute inset-y-0 w-px bg-zinc-950/70" style="left:50%"></span>
+        </div>
+        <div class="flex justify-between text-[9px] text-zinc-600">
+          <span>0</span><span>½</span><span>1 bobina</span><span>2 ✓</span>
+        </div>
+        ${g.gastado > 0 ? `<p class="text-[10px] text-zinc-500">Ya usaste <strong class="text-zinc-300">${g.gastado} g</strong>${g.fallas > 0 ? `: ${g.piezas} g en piezas y <span class="text-rose-400">${g.fallas} g en fallas</span>` : " en piezas"}</p>` : ""}
+      </div>`;
+  }
+
+
+  function adornarBobinas() {
+    const grid = el("filamentsGrid");
+    if (!grid) return;
+    const L = state.filaments || [];
+    [].slice.call(grid.children).forEach((card, i) => {
+      const f = L[i];
+      if (!f || card.querySelector(".anandaBob")) return;
+      const niv = nivelBobina(f.remainingGrams);
+      const c = COLOR_BOB[niv];
+      const foto = String(f.photo || "").trim();
+      const cuerpo = foto
+        ? `<img src="${esc(foto)}" alt="${esc(f.color || "")}" loading="lazy"
+             class="w-full h-full object-cover" onerror="anandaBobSinFoto(this)">`
+        : `<span class="text-[10px] text-zinc-600 text-center px-1 leading-tight">sin foto</span>`;
+      card.insertAdjacentHTML("afterbegin", `
+        <div class="anandaBob flex items-start gap-3">
+          <button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
+            class="w-16 h-16 shrink-0 rounded-xl border border-zinc-700 bg-zinc-900 overflow-hidden flex items-center justify-center hover:border-purple-600/70">
+            ${cuerpo}
+          </button>
+          <div class="min-w-0 flex-1">
+            <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold ${c.pastilla}">
+              ${PUNTO_BOB[niv]} ${esc(bobinasTexto(f.remainingGrams))}
+            </span>
+            <p class="text-[10px] text-zinc-500 mt-1">${niv === "verde" ? "Te alcanza" : niv === "amarillo" ? "Conviene reponer" : "Comprá ya"}</p>
+          </div>
+        </div>`);
+
+      /* la barra vieja medía contra lo que traía la bobina; ahora mide contra las 2 */
+      const vieja = card.querySelector(".bg-zinc-800.h-2");
+      if (vieja) vieja.outerHTML = barraBobinaHTML(f);
+    });
+  }
+
+  window.anandaBobSinFoto = function (img) {
+    try {
+      img.parentElement.innerHTML = '<span class="text-[10px] text-zinc-600 text-center px-1 leading-tight">sin foto</span>';
+    } catch (e) {}
+  };
+
+  window.anandaFotoBobina = function (id) {
+    const f = (state.filaments || []).find(x => String(x.id) === String(id));
+    if (!f) return;
+    if (!esTaller()) return;
+    let inp = el("anandaFotoBobInput");
+    if (!inp) {
+      document.body.insertAdjacentHTML("beforeend",
+        '<input id="anandaFotoBobInput" type="file" accept="image/*" capture="environment" class="hidden">');
+      inp = el("anandaFotoBobInput");
+    }
+    inp.value = "";
+    inp.onchange = async function () {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      aviso("Subiendo la foto…", "⏳");
+      try {
+        const url = await uploadImage(file, "bobina_" + (f.brand || "") + "_" + (f.color || ""));
+        if (!url) return aviso("No se pudo subir la foto.", "⚠️");
+        f.photo = url;
+        persistState();
+        renderStockTab();
+        aviso("Foto guardada.", "📷");
+      } catch (e) {
+        aviso("No se pudo subir la foto: " + (e && e.message ? e.message : e), "⚠️");
+      }
+    };
+    inp.click();
+  };
+
+  const stockBob = typeof renderStockTab === "function" ? renderStockTab : null;
+  if (stockBob) {
+    renderStockTab = function () {
+      const r = stockBob.apply(this, arguments);
+      try { adornarBobinas(); } catch (e) { console.warn("semáforo bobinas:", e); }
+      try { pintarSugeridos(); } catch (e) { console.warn("sugeridos:", e); }
+      return r;
+    };
+  }
+
+  /* ---------- lo que conviene comprar ---------- */
+
+  function claveBob(f) {
+    return [f.brand || "", f.type || "", f.variant || "", f.color || ""]
+      .map(x => String(x).trim()).join(" · ");
+  }
+
+  function sugeridos() {
+    const M = {};
+    (state.filaments || []).forEach(f => {
+      const k = claveBob(f);
+      if (!M[k]) M[k] = { clave: k, brand: f.brand, type: f.type, variant: f.variant,
+        color: f.color, hex: f.hex, gramos: 0, bobinas: 0, precio: 0, foto: "" };
+      M[k].gramos += n(f.remainingGrams);
+      M[k].bobinas += 1;
+      if (n(f.price) > 0) M[k].precio = n(f.price);
+      if (!M[k].foto && f.photo) M[k].foto = f.photo;
+    });
+    return Object.keys(M).map(k => M[k])
+      .map(x => {
+        const b = bobinasDe(x.gramos);
+        const faltan = Math.max(0, Math.ceil(2 - b));
+        return Object.assign(x, { enBobinas: b, nivel: nivelBobina(x.gramos), comprar: faltan });
+      })
+      .filter(x => x.comprar > 0)
+      .sort((a, b) => a.enBobinas - b.enBobinas);
+  }
+
+  function cajaSugeridosHTML() {
+    const L = sugeridos();
+    const total = L.reduce((s, x) => s + x.comprar * n(x.precio), 0);
+    return `
+      <div id="anandaSugeridos" class="card-dark rounded-2xl p-5 space-y-3">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-base font-bold text-white">Para comprar</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">De los filamentos que ya usás, los que bajaron de 2 bobinas. La idea es no quedarte nunca abajo de dos.</p>
+          </div>
+          ${L.length ? `<button onclick="anandaCopiarSugeridos()" class="shrink-0 px-3 py-2 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold">Copiar la lista</button>` : ""}
+        </div>
+        ${L.length ? `
+        <div class="space-y-2">
+          ${L.map(x => {
+            const c = COLOR_BOB[x.nivel];
+            return `<div class="flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5">
+              <span class="w-4 h-4 rounded-full border border-white/30 shrink-0" style="background:${esc(x.hex || "#52525b")}"></span>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-zinc-100 truncate">${esc(x.clave)}</p>
+                <p class="text-[10px] text-zinc-500">Tenés ${esc(bobinasTexto(x.gramos))}${x.precio ? " · última compra $" + x.precio : ""}</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold ${c.pastilla}">
+                ${PUNTO_BOB[x.nivel]} comprar ${x.comprar}
+              </span>
+            </div>`;
+          }).join("")}
+        </div>
+        ${total > 0 ? `<p class="text-[11px] text-zinc-400">Si comprás todo a los últimos precios que pagaste, son unos <strong class="text-zinc-200">${pesos(Math.round(total))}</strong>. Es una referencia, no un presupuesto.</p>` : ""}
+        ` : `<p class="text-xs text-emerald-300">Estás bien de todo: tenés 2 bobinas o más de cada filamento. 🟢</p>`}
+      </div>`;
+  }
+
+  window.anandaCopiarSugeridos = async function () {
+    const L = sugeridos();
+    if (!L.length) return;
+    const t = ["Compra de filamento — " + localDateStr(), ""]
+      .concat(L.map(x => "• " + x.comprar + "x " + x.clave + "  (tengo " + bobinasTexto(x.gramos) + ")"))
+      .join("\n");
+    try { await navigator.clipboard.writeText(t); aviso("Lista copiada.", "📋"); }
+    catch (e) { aviso("No pude copiar la lista.", "⚠️"); }
+  };
+
+  function pintarSugeridos() {
+    const panel = el("panel-orders");
+    if (!panel) return;
+    const ya = el("anandaSugeridos");
+    if (ya) ya.outerHTML = cajaSugeridosHTML();
+    else panel.insertAdjacentHTML("afterbegin", cajaSugeridosHTML());
+  }
+
+  const tabBob = typeof setAdminTab === "function" ? setAdminTab : null;
+  if (tabBob) {
+    setAdminTab = function (id) {
+      const r = tabBob.apply(this, arguments);
+      try {
+        if (id === "orders") pintarSugeridos();
+        if (id === "stock") adornarBobinas();
+      } catch (e) { console.warn("bobinas:", e); }
+      return r;
+    };
+  }
+
   /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
   let yendoWA = false;
   const refrescoWA = typeof refreshAllUI === "function" ? refreshAllUI : null;
@@ -10508,5 +10762,6 @@ Inhalá contando cuatro y sostené cuatro."
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
-    armarZip, crc32, ARCHIVOS_APP };
+    armarZip, crc32, ARCHIVOS_APP,
+    nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina };
 })();
