@@ -10776,10 +10776,13 @@ Inhalá contando cuatro y sostené cuatro."
     if (!k) return "";
     const soy = typeof soyYo === "function" && soyYo();
     const otras = kriyasVisibles().length - 1;
+    /* la lámina es muy alta: en la tarjeta se ve sólo el arranque, para que
+       el cliente llegue cómodo al catálogo. El botón la abre entera. */
     const cuerpo = k.foto
       ? `<img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy"
-           class="w-full h-auto block" onerror="anandaKriyaSinFoto(this)">`
-      : `<div class="w-full aspect-square flex flex-col items-center justify-center gap-2 px-5 text-center">
+           class="w-full h-full object-cover object-top" onerror="anandaKriyaSinFoto(this)">
+         <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-zinc-950/90 to-transparent"></div>`
+      : `<div class="w-full h-full flex flex-col items-center justify-center gap-2 px-5 text-center">
            <span class="text-5xl">🪷</span>
            <span class="text-sm font-bold text-zinc-100 leading-snug">${esc(k.titulo)}</span>
          </div>`;
@@ -10801,9 +10804,11 @@ Inhalá contando cuatro y sostené cuatro."
           ${otras > 0 ? `<button onclick="anandaKriyasTodos()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver los ${otras + 1}</button>` : ""}
         </div>
         <div class="mx-auto w-full max-w-[420px]">
-          <div class="w-full rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+          <div class="relative w-full aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
             ${cuerpo}
           </div>
+          ${k.foto ? `<button onclick="anandaKriyaVer('${esc(k.id)}')"
+            class="w-full mt-2.5 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">Ver la lámina completa</button>` : ""}
           ${bloque}
           <div class="flex gap-2 mt-2.5">
             <button onclick="anandaKriyaCompartir('${esc(k.id)}')"
@@ -10827,6 +10832,20 @@ Inhalá contando cuatro y sostené cuatro."
            <span class="text-5xl">🪷</span>
            <span class="text-[11px] text-zinc-500">Tocá Bajar para verla</span></div>`;
     } catch (e) {}
+  };
+
+  window.anandaKriyaVer = function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (!k) return;
+    const f = fotoKriya(k);
+    if (!f) return window.open(k.url, "_blank");
+    abrirModal(k.titulo || k.nombre,
+      `<div class="max-h-[72vh] overflow-y-auto rounded-xl bg-zinc-950">
+         <img src="${esc(f)}" alt="${esc(k.titulo || k.nombre)}" class="w-full h-auto block">
+       </div>`,
+      `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"
+         class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold">Bajar</a>
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
 
   window.anandaKriyaCompartir = async function (id) {
@@ -10891,8 +10910,13 @@ Inhalá contando cuatro y sostené cuatro."
           <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">Así lo ven tus clientes hoy</span>
           <span class="ml-auto text-[10px] text-zinc-500">${k.total > 1 ? k.total + " cargados, va rotando" : "el único cargado"}</span>
         </div>
-        <div class="mx-auto w-full max-w-[420px] rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
-          <img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy" class="w-full h-auto block">
+        <div class="mx-auto w-full max-w-[420px]">
+          <div class="relative w-full aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+            <img src="${esc(k.foto)}" alt="${esc(k.titulo)}" loading="lazy" class="w-full h-full object-cover object-top">
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-zinc-950/90 to-transparent"></div>
+          </div>
+          <button onclick="anandaKriyaVer('${esc(k.id)}')"
+            class="w-full mt-2.5 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">Ver la lámina completa</button>
         </div>
         <p class="text-[10px] text-zinc-500 text-center mt-2">La imagen sola, sin el texto. El texto lo ves solo vos.</p>
       </div>`;
