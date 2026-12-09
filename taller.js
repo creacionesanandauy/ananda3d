@@ -11195,6 +11195,501 @@ Inhalá contando cuatro y sostené cuatro."
     aviso("Kriya sacado de la lista. La imagen sigue en tu Drive.", "🗑️");
   };
 
+  /* ======================= carrusel de kriyas y clases =======================
+     Cada kriya o clase puede tener varias imágenes, como un posteo de
+     Instagram: se suben juntas y el cliente las desliza con el dedo.
+     El cliente ve sólo las imágenes; el texto va escondido para Google y a la
+     vista en el taller. Lo que se comparte es el link a la propia página, no el
+     archivo: el que lo recibe cae en la tienda. */
+
+  /* las imágenes de una entrada. Las viejas tenían una sola, en url/idDrive */
+  function imagenesDe(x) {
+    if (!x) return [];
+    if (Array.isArray(x.imagenes) && x.imagenes.length)
+      return x.imagenes.filter(im => im && (im.idDrive || im.url));
+    if (x.url) return [{ url: x.url, idDrive: x.idDrive || "", nombre: x.nombre || "" }];
+    return [];
+  }
+
+  function fotoDe(im, ancho) {
+    const id = idDrive(im);
+    return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + (ancho || 800) : "";
+  }
+
+  /* orden natural por nombre: "2" va antes que "10" */
+  function ordenNatural(a, b) {
+    return String(a.name || a.nombre || "").localeCompare(String(b.name || b.nombre || ""),
+      "es", { numeric: true, sensitivity: "base" });
+  }
+
+  /* el carrusel anda aunque Tailwind tarde: lo esencial va en CSS propio */
+  function estiloCarrusel() {
+    if (el("anandaEstiloCarrusel")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloCarrusel";
+    s.textContent = [
+      ".anandaCarrusel{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:16px;background:#fff}",
+      ".anandaPista{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;",
+      "scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch}",
+      ".anandaPista::-webkit-scrollbar{display:none}",
+      ".anandaHoja{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:center;position:relative}",
+      ".anandaHoja img{width:100%;height:100%;display:block}",
+      ".anandaHoja .anandaEspera{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;",
+      "font-size:11px;color:#8a7fa0}",
+      ".anandaFlecha{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;",
+      "background:rgba(24,16,36,.55);color:#fff;font-size:22px;line-height:36px;text-align:center;border:0;cursor:pointer;z-index:2}",
+      ".anandaFlecha.izq{left:8px}.anandaFlecha.der{right:8px}",
+      ".anandaFlecha[disabled]{opacity:.25;cursor:default}",
+      ".anandaPuntos{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;z-index:2;pointer-events:none}",
+      ".anandaPuntos i{width:7px;height:7px;border-radius:4px;background:rgba(92,29,162,.28);display:block;transition:width .2s}",
+      ".anandaPuntos i.on{background:#5c1da2;width:18px}"
+    ].join("");
+    document.head.appendChild(s);
+  }
+
+  /* imgs: lista de imágenes. Una sola imagen alta (las láminas viejas) se
+     muestra desde arriba; varias cuadradas se muestran enteras */
+  function carruselHTML(imgs, alt) {
+    estiloCarrusel();
+    if (!imgs.length) return "";
+    const una = imgs.length === 1;
+    const hojas = imgs.map((im, i) => `
+        <div class="anandaHoja">
+          <div class="anandaEspera">armando la lámina…</div>
+          <img src="${esc(fotoDe(im, 800))}" alt="${esc(alt + (una ? "" : " — " + (i + 1) + " de " + imgs.length))}"
+            ${i < 2 ? 'fetchpriority="' + (i ? "low" : "high") + '"' : 'loading="lazy"'} decoding="async"
+            style="object-fit:${una ? "cover;object-position:top" : "contain"};position:relative"
+            onload="anandaHojaLista(this)" onerror="anandaHojaFalla(this)">
+        </div>`).join("");
+    const controles = una ? "" : `
+        <button type="button" class="anandaFlecha izq" aria-label="Anterior" onclick="anandaCarruselIr(this,-1)" disabled>‹</button>
+        <button type="button" class="anandaFlecha der" aria-label="Siguiente" onclick="anandaCarruselIr(this,1)">›</button>
+        <div class="anandaPuntos">${imgs.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>`;
+    return `
+      <div class="anandaCarrusel border border-zinc-800" data-total="${imgs.length}">
+        <div class="anandaPista" onscroll="anandaCarruselMovio(this)">${hojas}</div>
+        ${controles}
+      </div>`;
+  }
+
+  window.anandaHojaLista = function (img) {
+    try { const e = img.parentElement.querySelector(".anandaEspera"); if (e) e.remove(); } catch (e) {}
+  };
+  window.anandaHojaFalla = function (img) {
+    try {
+      const e = img.parentElement.querySelector(".anandaEspera");
+      if (e) e.textContent = "no se pudo cargar esta lámina";
+      img.style.visibility = "hidden";
+    } catch (e) {}
+  };
+
+  window.anandaCarruselIr = function (btn, paso) {
+    const c = btn.closest(".anandaCarrusel");
+    const p = c && c.querySelector(".anandaPista");
+    if (!p) return;
+    const i = Math.round(p.scrollLeft / Math.max(1, p.clientWidth)) + paso;
+    p.scrollTo({ left: Math.max(0, i) * p.clientWidth, behavior: "smooth" });
+  };
+
+  window.anandaCarruselMovio = function (p) {
+    const c = p.closest(".anandaCarrusel");
+    if (!c) return;
+    const n = Number(c.getAttribute("data-total")) || 1;
+    const i = Math.min(n - 1, Math.max(0, Math.round(p.scrollLeft / Math.max(1, p.clientWidth))));
+    c.querySelectorAll(".anandaPuntos i").forEach((d, j) => d.classList.toggle("on", j === i));
+    const iz = c.querySelector(".anandaFlecha.izq"), de = c.querySelector(".anandaFlecha.der");
+    if (iz) iz.disabled = i <= 0;
+    if (de) de.disabled = i >= n - 1;
+  };
+
+  /* ---------- el link que se comparte: a la propia página ---------- */
+
+  function linkPropio(tipo, id) {
+    return location.origin + location.pathname + "?" + tipo + "=" + encodeURIComponent(id);
+  }
+
+  /* si alguien entra por un link compartido, se muestra ese y no el del día */
+  const PEDIDO = (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      return { kriya: q.get("kriya") || "", clase: q.get("clase") || "" };
+    } catch (e) { return { kriya: "", clase: "" }; }
+  })();
+  const yaFui = { kriya: false, clase: false };
+
+  function irAlPedido(tipo, nodo) {
+    if (!PEDIDO[tipo] || yaFui[tipo] || !nodo) return;
+    yaFui[tipo] = true;
+    setTimeout(() => { try { nodo.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 400);
+  }
+
+  async function compartirPropio(tipo, x, firma) {
+    const url = linkPropio(tipo, x.id);
+    const titulo = x.titulo || x.nombre || "Práctica";
+    const txt = titulo + "\n\n" + firma + " @" + IG_YOGA;
+    try {
+      if (navigator.share) { await navigator.share({ title: titulo, text: txt, url: url }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(txt + "\n" + url); aviso("Link copiado para compartir", "📋"); }
+    catch (e) { prompt("Copiá este link:", url); }
+  }
+
+  /* ---------- ver todas en grande ---------- */
+
+  function verEnGrande(x) {
+    const imgs = imagenesDe(x);
+    if (!imgs.length) return;
+    const soy = typeof soyYo === "function" && soyYo();
+    abrirModal(x.titulo || x.nombre, `
+      <div class="max-h-[72vh] overflow-y-auto rounded-xl bg-zinc-950 space-y-2">
+        ${imgs.map((im, i) => `<img src="${esc(fotoDe(im, 1080))}" alt="${esc((x.titulo || "") + " " + (i + 1))}"
+            loading="${i < 2 ? "eager" : "lazy"}" class="w-full h-auto block rounded-lg">`).join("")}
+      </div>`,
+      `${soy ? `<a href="${esc(imgs[0].url || "#")}" target="_blank" rel="noopener noreferrer"
+         class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">Abrir en Drive</a>` : ""}
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  }
+
+  window.anandaKriyaVer = function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (k) verEnGrande(k);
+  };
+  window.anandaClaseVerGrande = function (id) {
+    const c = clases().find(x => String(x.id) === String(id));
+    if (c) verEnGrande(c);
+  };
+  window.anandaKriyaCompartir = function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (k) compartirPropio("kriya", k, "Kriya de");
+  };
+  window.anandaClaseCompartir = function (id) {
+    const c = clases().find(x => String(x.id) === String(id));
+    if (c) compartirPropio("clase", c, "Práctica de");
+  };
+
+  /* ---------- la tarjeta del kriya ---------- */
+
+  function kriyaAMostrar() {
+    if (PEDIDO.kriya) {
+      const k = kriyasVisibles().find(x => String(x.id) === PEDIDO.kriya);
+      if (k) return k;
+    }
+    const d = kriyaDelDia();
+    return d ? kriyas().find(x => String(x.id) === String(d.id)) || null : null;
+  }
+
+  function bloqueTexto(x, soy, tono) {
+    const t = String(x.texto || "").trim();
+    if (!t) return "";
+    return soy
+      ? `<div class="mt-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5">
+           <p class="text-[10px] uppercase tracking-wide ${tono} font-bold mb-1">El texto (solo lo ves vos)</p>
+           <p class="text-[11px] leading-relaxed text-zinc-300 whitespace-pre-line">${esc(t)}</p>
+         </div>`
+      : `<div class="anandaOculto">${esc((x.titulo || "") + "\n" + t)}</div>`;
+  }
+
+  function firmaHTML(que, id) {
+    return `<a ${id ? 'id="' + id + '" ' : ""}href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
+      class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
+      <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
+      <span class="text-[11px] leading-snug text-zinc-300">${que} <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+    </a>`;
+  }
+
+  cajaKriyaHTML = function () {
+    const k = kriyaAMostrar();
+    if (!k) return "";
+    try { estiloOculto(); } catch (e) {}
+    const imgs = imagenesDe(k);
+    const soy = typeof soyYo === "function" && soyYo();
+    const otras = kriyasVisibles().length - 1;
+    const varias = imgs.length > 1;
+    return `
+      <div id="anandaKriya" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-purple-950/30 via-zinc-900/80 to-zinc-950 border border-purple-900/40">
+        <div class="flex items-center gap-2 mb-2.5">
+          <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">${PEDIDO.kriya === String(k.id) ? "Kriya" : "Kriya del día"}</span>
+          ${varias ? `<span class="text-[10px] text-zinc-500">· ${imgs.length} láminas, deslizá</span>` : ""}
+          ${otras > 0 ? `<button onclick="anandaKriyasTodos()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver los ${otras + 1}</button>` : ""}
+        </div>
+        <div class="mx-auto w-full max-w-[420px]">
+          ${carruselHTML(imgs, k.titulo || k.nombre || "Kriya")}
+          <div class="flex gap-2 mt-2.5">
+            <button onclick="anandaKriyaVer('${esc(k.id)}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">${varias ? "Verlas en grande" : "Ver la lámina completa"}</button>
+            <button onclick="anandaKriyaCompartir('${esc(k.id)}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-purple-900/40 border border-purple-700/60 text-purple-200 text-[11px] font-bold hover:bg-purple-900/70">Compartir</button>
+          </div>
+          ${bloqueTexto(k, soy, "text-purple-300/80")}
+          ${firmaHTML("Las prácticas son de")}
+        </div>
+      </div>`;
+  };
+
+  /* la vista previa del taller: el mismo carrusel que ve el cliente */
+  vistaClienteHTML = function () {
+    const k = kriyaAMostrar();
+    if (!k) return "";
+    const imgs = imagenesDe(k);
+    if (!imgs.length) return "";
+    const tot = kriyasVisibles().length;
+    return `
+      <div class="rounded-2xl border border-purple-900/40 bg-purple-950/20 p-3">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-[11px] uppercase tracking-wide text-purple-300/90 font-bold">Así lo ven tus clientes hoy</span>
+          <span class="ml-auto text-[10px] text-zinc-500">${tot > 1 ? tot + " cargados, va rotando" : "el único cargado"}</span>
+        </div>
+        <div class="mx-auto w-full max-w-[420px]">
+          ${carruselHTML(imgs, k.titulo || "Kriya")}
+          <button onclick="anandaKriyaVer('${esc(k.id)}')"
+            class="w-full mt-2.5 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">${imgs.length > 1 ? "Verlas en grande" : "Ver la lámina completa"}</button>
+        </div>
+        <p class="text-[10px] text-zinc-500 text-center mt-2">Las imágenes solas, sin el texto. El texto lo ves solo vos.</p>
+      </div>`;
+  };
+
+  /* ---------- la tarjeta de la clase ---------- */
+
+  function claseAMostrar() {
+    if (PEDIDO.clase) {
+      const c = clasesVisibles().find(x => String(x.id) === PEDIDO.clase);
+      if (c) return c;
+    }
+    const d = claseDelDia();
+    return d ? clases().find(x => String(x.id) === String(d.id)) || null : null;
+  }
+
+  cajaClasesHTML = function () {
+    const c = claseAMostrar();
+    if (!c) return "";
+    try { estiloOculto(); } catch (e) {}
+    const soy = typeof soyYo === "function" && soyYo();
+    const imgs = imagenesDe(c).filter(im => esFoto({ nombre: im.nombre || c.nombre }));
+    const otras = clasesVisibles().length - 1;
+    const t = tipoClase(c.nombre);
+    const varias = imgs.length > 1;
+    /* un PDF no se puede mostrar adentro de la tarjeta: va el ícono y "Abrir" */
+    const cuerpo = imgs.length
+      ? carruselHTML(imgs, c.titulo || c.nombre || "Clase")
+      : `<div class="w-full aspect-square rounded-2xl border border-zinc-800 bg-zinc-900/60 flex flex-col items-center justify-center gap-2 px-5 text-center">
+           <span class="text-5xl">${t.ico}</span>
+           <span class="text-sm font-bold text-zinc-100 leading-snug">${esc(c.titulo || c.nombre)}</span>
+           <span class="text-[11px] text-zinc-500">${esc(t.et)}</span>
+         </div>`;
+    const ver = imgs.length
+      ? `<button onclick="anandaClaseVerGrande('${esc(c.id)}')"
+           class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/60 border border-emerald-700/60 text-emerald-100 text-[11px] font-bold hover:bg-emerald-900">${varias ? "Verlas en grande" : "Verla en grande"}</button>`
+      : `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"
+           class="flex-1 text-center px-3 py-2 rounded-xl bg-emerald-900/60 border border-emerald-700/60 text-emerald-100 text-[11px] font-bold hover:bg-emerald-900">Abrir</a>`;
+    return `
+      <div id="anandaClases" class="rounded-2xl px-5 py-4 bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border border-emerald-900/40">
+        <div class="flex items-center gap-2 mb-2.5">
+          <span class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Prácticas ilustrativas</span>
+          ${varias ? `<span class="text-[10px] text-zinc-500">· ${imgs.length} láminas, deslizá</span>` : ""}
+          ${otras > 0 ? `<button onclick="anandaClasesTodas()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver las ${otras + 1}</button>` : ""}
+        </div>
+        <p class="text-sm font-bold text-zinc-100 mb-2.5 leading-snug">${esc(c.titulo || c.nombre)}</p>
+        <div class="mx-auto w-full max-w-[420px]">
+          ${cuerpo}
+          <div class="flex gap-2 mt-2.5">
+            ${ver}
+            <button onclick="anandaClaseCompartir('${esc(c.id)}')"
+              class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          </div>
+          ${bloqueTexto(c, soy, "text-emerald-300/80")}
+          ${firmaHTML("Las prácticas ilustrativas son de", "anandaClaseFirma")}
+        </div>
+      </div>`;
+  };
+
+  /* después de pintar, si vinieron por un link, los llevo hasta ahí */
+  const pintaCarrusel = cajaPractica;
+  cajaPractica = function () {
+    pintaCarrusel.apply(this, arguments);
+    try { irAlPedido("kriya", el("anandaKriya")); } catch (e) {}
+    try { irAlPedido("clase", el("anandaClases")); } catch (e) {}
+  };
+
+  /* ---------- subir varias imágenes juntas ---------- */
+
+  async function subirVarias(files, prefijo, btn) {
+    const lista = [].slice.call(files).sort(ordenNatural);
+    const hechas = [];
+    let porRespaldo = false;
+    for (let i = 0; i < lista.length; i++) {
+      const file = lista[i];
+      if (btn) btn.textContent = lista.length > 1 ? "Subiendo " + (i + 1) + " de " + lista.length + "…" : "Subiendo…";
+      const dataUrl = await leerArchivo(file);
+      if (!dataUrl) throw new Error("no pude leer " + file.name);
+      const limpio = String(file.name).replace(/[^\w.\-]+/g, "_");
+      const nombre = prefijo + "_" + Date.now() + "_" + limpio;
+      const b64 = dataUrl.split(",")[1];
+      let res = null;
+      try { res = await gas("subirClaseADrive", adminToken, nombre, b64, file.type || "application/octet-stream"); }
+      catch (e) { res = null; }
+      if (!res || !res.ok || !res.url) {
+        if (res && res.expired) throw new Error("se venció la sesión, entrá de nuevo al taller");
+        porRespaldo = true;
+        try { res = await gas("subirArchivo3MFADrive", adminToken, nombre, b64); } catch (e) { res = null; }
+      }
+      if (!res || !res.ok || !res.url)
+        throw new Error("Drive no aceptó " + file.name + ((res && res.error) ? ": " + res.error : ""));
+      hechas.push({ url: res.url, idDrive: res.id || "", nombre: file.name, peso: file.size });
+    }
+    return { hechas: hechas, porRespaldo: porRespaldo };
+  }
+
+  function revisarArchivos(files, max) {
+    if (!files || !files.length) return "Elegí al menos una imagen.";
+    for (const f of files) if (f.size > max) return f.name + " pesa más de 25 MB.";
+    if (typeof hasGas === "function" && !hasGas()) return "Necesitás estar conectado para subir.";
+    if (!adminToken) return "Entrá al taller para subir.";
+    return "";
+  }
+
+  window.anandaKriyaSubir = async function () {
+    const inp = el("kriyaArchivo");
+    const files = inp && inp.files;
+    const mal = revisarArchivos(files, KRIYA_MAX);
+    if (mal) return aviso(mal, "⚠️");
+    const btn = el("btnKriyaSubir");
+    const antes = btn ? btn.textContent : "";
+    if (btn) btn.disabled = true;
+    try {
+      const r = await subirVarias(files, "kriya", btn);
+      const p = r.hechas[0];
+      kriyas().unshift({
+        id: uid("KRI"),
+        titulo: ((el("kriyaTitulo") || {}).value || "").trim() || p.nombre,
+        texto: ((el("kriyaTexto") || {}).value || "").trim(),
+        nombre: p.nombre, url: p.url, idDrive: p.idDrive,
+        peso: r.hechas.reduce((a, h) => a + (h.peso || 0), 0),
+        imagenes: r.hechas, fecha: localDateStr(), visible: true
+      });
+      if (el("kriyaTitulo")) el("kriyaTitulo").value = "";
+      if (el("kriyaTexto")) el("kriyaTexto").value = "";
+      inp.value = "";
+      persistState();
+      pintarKriyaPanel();
+      pintarKriyaTienda();
+      aviso(r.hechas.length > 1 ? "Carrusel de " + r.hechas.length + " láminas subido." : "Kriya subido.", "🪷");
+      if (r.porRespaldo)
+        aviso("Ojo: alguna se guardó por la vía de respaldo y puede quedar privada. Avisame para dejarla pública.", "⚠️");
+    } catch (e) {
+      aviso("No se pudo subir: " + (e && e.message ? e.message : e), "⚠️");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = antes || "Subir el kriya"; }
+    }
+  };
+
+  window.anandaClaseSubir = async function () {
+    const inp = el("claseArchivo");
+    const files = inp && inp.files;
+    const mal = revisarArchivos(files, CLASE_MAX);
+    if (mal) return aviso(mal, "⚠️");
+    const btn = el("btnClaseSubir");
+    const antes = btn ? btn.textContent : "";
+    if (btn) btn.disabled = true;
+    try {
+      const r = await subirVarias(files, "clase", btn);
+      const p = r.hechas[0];
+      clases().unshift({
+        id: uid("CLA"),
+        titulo: ((el("claseTitulo") || {}).value || "").trim() || p.nombre,
+        texto: ((el("claseTexto") || {}).value || "").trim(),
+        nombre: p.nombre, url: p.url, idDrive: p.idDrive,
+        peso: r.hechas.reduce((a, h) => a + (h.peso || 0), 0),
+        imagenes: r.hechas, fecha: localDateStr(), visible: true
+      });
+      if (el("claseTitulo")) el("claseTitulo").value = "";
+      if (el("claseTexto")) el("claseTexto").value = "";
+      inp.value = "";
+      persistState();
+      pintarClasesPanel();
+      pintarClasesTienda();
+      aviso(r.hechas.length > 1 ? "Carrusel de " + r.hechas.length + " láminas subido." : "Clase subida.", "🪷");
+      if (r.porRespaldo)
+        aviso("Ojo: alguna se guardó por la vía de respaldo y puede quedar privada. Avisame para dejarla pública.", "⚠️");
+    } catch (e) {
+      aviso("No se pudo subir: " + (e && e.message ? e.message : e), "⚠️");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = antes || "Subir la clase"; }
+    }
+  };
+
+  /* ---------- los paneles: elegir varias y escribir el texto ---------- */
+
+  function ajustarPaneles() {
+    const ka = el("kriyaArchivo");
+    if (ka) { ka.multiple = true; ka.accept = "image/*"; }
+    const ca = el("claseArchivo");
+    if (ca) ca.multiple = true;
+    const kp = el("anandaKriyaPanel");
+    if (kp && !kp.querySelector("[data-ayuda-carrusel]") && ka)
+      ka.insertAdjacentHTML("afterend", `<p data-ayuda-carrusel class="text-[10px] text-zinc-400">
+        Podés elegir varias imágenes juntas: se arma un carrusel en el orden del nombre (1, 2, 3…).</p>`);
+    const cp = el("anandaClasesPanel");
+    if (cp) {
+      const h3 = cp.querySelector("h3");
+      if (h3 && h3.textContent.indexOf("descargar") >= 0) h3.textContent = "Prácticas ilustrativas";
+      const pe = h3 && h3.parentElement.querySelector("p");
+      if (pe) pe.textContent = "Subí una o varias imágenes (o un PDF). En la tienda se ven como carrusel; el texto lo ves solo vos.";
+      if (!el("claseTexto") && ca)
+        ca.insertAdjacentHTML("beforebegin", `<textarea id="claseTexto" rows="3"
+          placeholder="El texto de la práctica: qué trabaja, cómo se hace, contraindicaciones…"
+          class="input-dark w-full px-3 py-2 rounded-xl text-xs leading-relaxed"></textarea>`);
+      if (!cp.querySelector("[data-ayuda-carrusel]") && ca)
+        ca.insertAdjacentHTML("afterend", `<p data-ayuda-carrusel class="text-[10px] text-zinc-400">
+          Elegí varias imágenes juntas y se arma un carrusel en el orden del nombre (1, 2, 3…).</p>`);
+    }
+  }
+
+  const yogaCarrusel = pintarYoga;
+  pintarYoga = function () {
+    yogaCarrusel.apply(this, arguments);
+    try { ajustarPaneles(); } catch (e) { console.warn("paneles carrusel:", e); }
+  };
+
+  /* los paneles se vuelven a dibujar después de cada subida o cambio: hay
+     que volver a ajustarlos cada vez, no sólo al entrar a Yoga */
+  const panelKriyaCar = pintarKriyaPanel;
+  pintarKriyaPanel = function () {
+    panelKriyaCar.apply(this, arguments);
+    try { ajustarPaneles(); } catch (e) {}
+  };
+  const panelClasesCar = pintarClasesPanel;
+  pintarClasesPanel = function () {
+    panelClasesCar.apply(this, arguments);
+    try { ajustarPaneles(); } catch (e) {}
+  };
+
+  /* "Ver los N": abre cada una adentro de la app, no el archivo en Drive */
+  function listaTodas(titulo, L, abrir, ico) {
+    abrirModal(titulo, `
+      <div class="space-y-2">
+        ${L.map(x => {
+          const n = imagenesDe(x).length;
+          return `<button onclick="anandaCerrarModalT();setTimeout(function(){${abrir}('${esc(x.id)}')},150)"
+            class="w-full text-left flex items-center gap-3 rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 hover:border-purple-700/60 transition">
+            <span class="text-xl shrink-0">${ico}</span>
+            <span class="min-w-0">
+              <span class="block text-xs font-bold text-zinc-100 truncate">${esc(x.titulo || x.nombre)}</span>
+              <span class="block text-[10px] text-zinc-500">${n > 1 ? n + " láminas" : "1 lámina"}</span>
+            </span>
+          </button>`;
+        }).join("")}
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  }
+  window.anandaKriyasTodos = function () {
+    const L = kriyasVisibles();
+    if (L.length) listaTodas("Kriyas ilustrados", L, "anandaKriyaVer", "🪷");
+  };
+  window.anandaClasesTodas = function () {
+    const L = clasesVisibles();
+    if (L.length) listaTodas("Prácticas ilustrativas", L, "anandaClaseVerGrande", "🧘");
+  };
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -11242,5 +11737,6 @@ Inhalá contando cuatro y sostené cuatro."
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
     kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML,
-    traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE };
+    traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE,
+    imagenesDe, fotoDe, carruselHTML, ordenNatural };
 })();
