@@ -13197,6 +13197,137 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+  /* ======================= práctica del día: letra grande y scroll =======================
+     Los clientes decían que la letra de la práctica era chica: en la imagen
+     cuadrada el texto se achica para entrar. La imagen queda (es la que se
+     comparte), pero tocándola o con el botón "Leer la práctica con letra
+     grande" se abre a pantalla completa, con scroll y A− / A+ (el tamaño
+     elegido queda en el teléfono). La caja ya no se corta con "Leer completa". */
+
+  delete CAJAS_CLIENTE.practica;           // ya no se corta con "Leer la práctica completa"
+
+  const LETRA_PRAC_KEY = "ananda_letra_practica";
+  function letraLector() {
+    const v = n(localStorage.getItem(LETRA_PRAC_KEY));
+    return v >= 16 && v <= 34 ? v : 21;
+  }
+
+  function estiloLector() {
+    if (el("anandaEstiloLector")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloLector";
+    s.textContent = `
+      #anandaPractica.ananda-plegada { max-height: none !important; overflow: visible !important; }
+      #anandaPractica.ananda-plegada::after { display: none !important; }
+      #anandaPractica #anandaPracCuerpo { font-size: 1.15rem !important; line-height: 1.6 !important; color: rgb(228,228,231) !important;
+        max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        padding: .2rem .6rem .6rem 0; margin-right: -.3rem; }
+      #anandaPractica #anandaPracCuerpo p { line-height: 1.6 !important; margin: 0 0 .15rem 0; }
+      #anandaPractica #anandaPracCuerpo::-webkit-scrollbar { width: 6px; }
+      #anandaPractica #anandaPracCuerpo::-webkit-scrollbar-thumb { background: rgba(52,211,153,.45); border-radius: 6px; }
+      #anandaPractica ol { font-size: 1.1rem !important; line-height: 1.6 !important; }
+      .ananda-prac-boton { display: block; width: 100%; margin-top: .6rem; padding: .6rem .8rem; border-radius: .8rem;
+        font-size: .95rem; font-weight: 700; color: rgb(209,250,229); background: rgba(6,78,59,.55);
+        border: 1px solid rgba(16,185,129,.5); }
+      .ananda-lector { position: fixed; inset: 0; z-index: 9999; background: #09090b; display: flex; flex-direction: column; }
+      .ananda-lector-barra { display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem;
+        border-bottom: 1px solid #27272a; background: #0f0f12; }
+      .ananda-lector-barra button { min-width: 2.8rem; height: 2.8rem; border-radius: .8rem; font-weight: 800; font-size: 1.05rem;
+        color: #fafafa; background: #27272a; border: 1px solid #3f3f46; }
+      .ananda-lector-barra .ananda-lector-cerrar { margin-left: auto; padding: 0 1rem; background: #065f46; border-color: #10b981; }
+      .ananda-lector-texto { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        padding: 1.2rem 1.2rem 3rem; color: #e4e4e7; line-height: 1.65; }
+      .ananda-lector-texto h2 { font-size: 1.35em; font-weight: 800; color: #fafafa; line-height: 1.3; margin: 0 0 .3rem; }
+      .ananda-lector-texto .ananda-lector-dato { font-size: .8em; color: #9FE1CB; margin-bottom: 1rem; }
+      .ananda-lector-texto p { margin: 0 0 .2rem; }
+      .ananda-lector-texto strong { color: #9FE1CB; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  function letraGrande() {
+    estiloLector();
+    const caja = el("anandaPractica");
+    if (!caja) return;
+    caja.classList.remove("ananda-plegada");
+    caja.style.maxHeight = "";
+    const sig = caja.nextElementSibling;
+    if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) sig.remove();
+    const boton = `<button type="button" class="ananda-prac-boton" onclick="anandaLeerPractica()">📖 Leer la práctica con letra grande</button>`;
+    /* la práctica se muestra como imagen (la que se comparte): tocarla abre el lector */
+    const lado = caja.querySelector(".anandaLado");
+    if (lado) {
+      const mini = lado.querySelector(".anandaMiniCaja");
+      if (mini && !mini.dataset.lector) {
+        mini.dataset.lector = "1";
+        mini.style.cursor = "zoom-in";
+        mini.addEventListener("click", () => anandaLeerPractica());
+      }
+      if (!caja.querySelector(".ananda-prac-boton")) {
+        if (mini) mini.insertAdjacentHTML("afterend", boton); else lado.insertAdjacentHTML("beforeend", boton);
+      }
+      return;
+    }
+    /* si la imagen no se pudo armar, queda el texto: grande y con scroll */
+    const cuerpo = caja.querySelector("#anandaPracCuerpo");
+    if (!cuerpo) return;
+    cuerpo.classList.add("ananda-prac-grande");
+    if (!caja.querySelector(".ananda-prac-boton")) cuerpo.insertAdjacentHTML("afterend", boton);
+  }
+
+  function pintarLector() {
+    const t = el("anandaLectorTexto");
+    if (t) t.style.fontSize = letraLector() + "px";
+  }
+
+  window.anandaLeerPractica = function () {
+    estiloLector();
+    const p = practicaDelDia();
+    if (!p) return;
+    const viejo = el("anandaLector");
+    if (viejo) viejo.remove();
+    const dato = [p.tipo, p.min ? minutosTexto(p.min) : ""].filter(Boolean).join(" · ");
+    const texto = tieneCuerpo(p) ? cuerpoHTML(cuerpoConGracias(p))
+      : (p.pasos || []).map((x, i) => "<p>" + (i + 1) + ". " + esc(x) + "</p>").join("");
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaLector" class="ananda-lector" role="dialog" aria-label="Práctica del día">
+        <div class="ananda-lector-barra">
+          <button type="button" onclick="anandaLetraPractica(-2)" aria-label="Letra más chica">A−</button>
+          <button type="button" onclick="anandaLetraPractica(2)" aria-label="Letra más grande">A+</button>
+          <button type="button" class="ananda-lector-cerrar" onclick="anandaCerrarLector()">Cerrar ✕</button>
+        </div>
+        <div id="anandaLectorTexto" class="ananda-lector-texto">
+          <h2>${esc(p.titulo || "Práctica del día")}</h2>
+          ${dato ? `<div class="ananda-lector-dato">${esc(dato)}</div>` : ""}
+          ${texto}
+        </div>
+      </div>`);
+    pintarLector();
+    document.documentElement.style.overflow = "hidden";
+  };
+
+  window.anandaLetraPractica = function (d) {
+    const v = Math.max(16, Math.min(34, letraLector() + d));
+    try { localStorage.setItem(LETRA_PRAC_KEY, String(v)); } catch (e) {}
+    pintarLector();
+  };
+
+  window.anandaCerrarLector = function () {
+    const l = el("anandaLector");
+    if (l) l.remove();
+    document.documentElement.style.overflow = "";
+  };
+
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && el("anandaLector")) anandaCerrarLector(); });
+
+  const practicaLetra = cajaPractica;
+  cajaPractica = function () {
+    const r = practicaLetra.apply(this, arguments);
+    try { letraGrande(); } catch (e) { console.warn("letra práctica:", e); }
+    return r;
+  };
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
