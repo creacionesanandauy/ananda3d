@@ -13,8 +13,13 @@ npx tailwindcss@3.4.17 -c herramientas/tailwind.config.js -i herramientas/tailwi
 
 y subí el número `?v=` de `vendor/tailwind.css` en `index.html` y en `sw.js`.
 
+## Íconos y librerías pesadas
+- Íconos: `vendor/lucide-0.460.0-iconos.min.js` tiene SOLO los íconos que usa la app. Si agregás un `data-lucide="..."` nuevo, corré `sh herramientas/armar-iconos.sh` y subí su `?v=` en `index.html` y `sw.js`.
+- El lector QR y el ZIP (.3MF) se bajan recién cuando se usan (`cargarLib` en `index.html`).
+
 ## Antes de publicar
 1. `node --check taller.js`
 2. Rearmar `vendor/tailwind.css` si hubo clases nuevas.
 3. `npx http-server -p 8765 -c-1 .` y `node herramientas/prueba-app.js`: tiene que decir "sin errores de página" y en "SIN REGLA" no debe aparecer ninguna clase de Tailwind.
 4. Subir a `main`, esperar ~4 min y recargar sin caché.
+5. GitHub corre `.github/workflows/prueba-app.yml` en cada subida: si falla, avisa por mail.

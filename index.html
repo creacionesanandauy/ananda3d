@@ -46,9 +46,7 @@
       window.addEventListener("load", mostrar);
     })();
   </script>
-  <script src="vendor/lucide-0.460.0.min.js"></script>
-  <script src="vendor/html5-qrcode-2.3.8.min.js" type="text/javascript"></script>
-  <script src="vendor/jszip-3.10.1.min.js"></script>
+  <script src="vendor/lucide-0.460.0-iconos.min.js?v=1"></script>
   <style>
     .hidden { display: none !important; } /* respaldo si Tailwind no carga */
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -944,6 +942,19 @@
     window.addEventListener("error", (e) => { try { showToast("Error: " + (e.message || "desconocido"), "❌"); } catch (x) {} });
     window.addEventListener("unhandledrejection", (e) => { try { showToast("Error: " + errMsg(e.reason), "❌"); } catch (x) {} });
 
+    /* el lector QR y el ZIP pesan mucho y casi nunca se usan: se bajan recién cuando hacen falta */
+    const LIB_QR = "vendor/html5-qrcode-2.3.8.min.js", LIB_ZIP = "vendor/jszip-3.10.1.min.js";
+    const _libs = {};
+    function cargarLib(src) {
+      if (!_libs[src]) _libs[src] = new Promise((ok) => {
+        const sc = document.createElement("script");
+        sc.src = src; sc.onload = () => ok(true);
+        sc.onerror = () => { delete _libs[src]; ok(false); };
+        document.head.appendChild(sc);
+      });
+      return _libs[src];
+    }
+
     function safeIcons() { try { if (typeof lucide !== "undefined") lucide.createIcons(); } catch (e) {} }
     function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
     function sanitizeWhatsAppNumber(raw) { return String(raw || "59898047404").replace(/\D/g, "") || "59898047404"; }
@@ -1472,7 +1483,9 @@
       statusEl.classList.remove("hidden");
       statusEl.textContent = `Archivo listo: ${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
       if (file.size > 35 * 1048576) statusEl.textContent += " — ⚠️ muy pesado para subir desde la app (máx. ~35 MB).";
-      if (!file.name.toLowerCase().endsWith(".3mf") || typeof JSZip === "undefined") return;
+      if (!file.name.toLowerCase().endsWith(".3mf")) return;
+      if (typeof JSZip === "undefined") await cargarLib(LIB_ZIP);
+      if (typeof JSZip === "undefined") return;
       try {
         const zip = await JSZip.loadAsync(file);
         const sliceInfoFile = zip.file("Metadata/slice_info.config");
@@ -1669,6 +1682,7 @@
         document.getElementById("barcodeImageFile").click();
         return;
       }
+      if (typeof Html5Qrcode === "undefined") await cargarLib(LIB_QR);
       if (typeof Html5Qrcode === "undefined") return showToast("El lector de códigos no cargó. Usá 'Foto Etiqueta' o escribí el código.", "⚠️");
       document.getElementById("barcodeScannerModal").classList.remove("hidden");
       if (!window.isSecureContext && location.hostname !== "localhost") {
@@ -1697,6 +1711,7 @@
     async function scanBarcodeFromImage(input) {
       const file = input.files && input.files[0];
       if (!file) return;
+      if (typeof Html5Qrcode === "undefined") await cargarLib(LIB_QR);
       if (typeof Html5Qrcode === "undefined") { input.value = ""; return showToast("El lector de códigos no cargó. Escribí el código a mano.", "⚠️"); }
       showToast("Analizando código de barras en la imagen...", "🔍");
       try {

@@ -15,8 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await pg.waitForTimeout(3000);
   const recolectar = () => pg.evaluate(() => { const S = new Set(); document.querySelectorAll('[class]').forEach(e => String(e.getAttribute('class')).split(/\s+/).forEach(c => c && S.add(c))); return [...S]; });
   let todas = new Set(await recolectar());
-  await pg.screenshot({ path: './cliente.png' });
-  const info = await pg.evaluate(() => ({ lucide: typeof lucide, qr: typeof Html5Qrcode, zip: typeof JSZip, icons: document.querySelectorAll('svg.lucide').length }));
+  const info = await pg.evaluate(() => ({ lucide: typeof lucide, qrAlAbrir: typeof Html5Qrcode, zipAlAbrir: typeof JSZip, icons: document.querySelectorAll('svg.lucide').length }));
   await pg.evaluate(() => {
     state = normalizeState({ settings: {}, articles: [{ id: 'A1', name: 'Yerbera', stock: 1, retailPrice: 500, inStockCatalog: true }], orders: [{ id: 'O1', articleName: 'Yerbera', client: 'Ana', total: 500, status: 'En Producción' }], supplies: [], expenses: [],
       filaments: [{ id: 'F1', brand: 'Bambu Lab', type: 'PLA', variant: 'Basic', color: 'Negro', remainingGrams: 800, price: 900 }] });
@@ -31,7 +30,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   }
   await pg.evaluate(() => { anandaCerrarModalT(); setAdminTab('inicio'); });
   await pg.waitForTimeout(300);
-  await pg.screenshot({ path: './taller.png' });
+  const iconos = await pg.evaluate(async () => {
+    const sinIcono = [...new Set([...document.querySelectorAll('i[data-lucide]')].map(i => i.getAttribute('data-lucide')))];
+    const qr = await cargarLib(LIB_QR), zip = await cargarLib(LIB_ZIP);
+    return { sinIcono, qr: qr && typeof Html5Qrcode, zip: zip && typeof JSZip };
+  });
+  console.log('ICONOS SIN DIBUJAR:', iconos.sinIcono.join(' ') || 'ninguno', '| QR al pedirlo:', iconos.qr, '| ZIP al pedirlo:', iconos.zip);
   const faltan = await pg.evaluate(cls => {
     const sels = [];
     for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) collect(r); } catch (e) {} }
@@ -45,4 +49,11 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log('EXTERNOS:', [...new Set(ext)].join(' '));
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
+  const propias = /^(lucide|ananda|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
+  const twFaltan = faltan.filter(c => !propias.test(c));
+  if (errs.length || iconos.sinIcono.length || twFaltan.length) {
+    console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
+    process.exit(1);
+  }
+  console.log('TODO BIEN');
 })();

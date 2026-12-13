@@ -1,0 +1,29 @@
+# Cada vez que se publica algo en main, prueba la app con datos inventados
+# (no toca Drive). Si algo se rompe, GitHub te avisa por mail.
+name: Prueba de la app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sintaxis
+        run: for f in taller.js lookup.js catalogo.js sw.js; do node --check "$f"; done
+      - name: Instalar navegador de prueba
+        run: |
+          npm i --no-save playwright@1.49.1 http-server@14.1.1
+          npx playwright install --with-deps chromium
+      - name: Probar tienda y taller
+        run: |
+          npx http-server -p 8765 -c-1 -s . &
+          sleep 2
+          node herramientas/prueba-app.js
