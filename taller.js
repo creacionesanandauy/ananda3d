@@ -11806,6 +11806,184 @@ Inhalá contando cuatro y sostené cuatro."
   };
   window.anandaArrancarCero = window.anandaResetCalc;
 
+
+  /* ======================= proyectos sin terminar en la calculadora =======================
+     state.settings.proyectosCalc = [{ id, nombre, foto, fecha, datos }]
+     datos guarda TODO lo de la calculadora: filas de filamento, insumos,
+     diseño, márgenes y los datos del artículo. Se abre, se cambia lo que haga
+     falta y se vuelve a guardar en el mismo proyecto.                        */
+
+  const CAMPOS_PROY = ["calcDesignCost", "calcDesignUnits", "calcMarginWholesale", "calcMarginRetail", "calcCardFee",
+    "artCategory", "artName", "artDimensions", "artInitialStock", "artInStockCatalog", "artInGallery", "artPriceMode",
+    "artDescripcion", "anandaDescontar"];
+
+  function proyectos() {
+    if (!Array.isArray(state.settings.proyectosCalc)) state.settings.proyectosCalc = [];
+    return state.settings.proyectosCalc;
+  }
+
+  function leerCalc() {
+    const campos = {};
+    CAMPOS_PROY.forEach(id => { const e2 = el(id); if (e2) campos[id] = e2.value; });
+    const filas = [...document.querySelectorAll("#anandaRecetaFilas .rc-fila")].map(r => ({
+      filId: (r.querySelector(".rc-fil") || {}).value || "",
+      g: n((r.querySelector(".rc-g") || {}).value),
+      h: n((r.querySelector(".rc-h") || {}).value) + n((r.querySelector(".rc-m") || {}).value) / 60
+    }));
+    const insumos = [...document.querySelectorAll(".calc-supply-row")].map(r => ({
+      supId: (r.querySelector(".sup-select") || {}).value || "",
+      cant: n((r.querySelector(".sup-qty") || {}).value)
+    }));
+    return { campos, filas, insumos };
+  }
+
+  function ponerCalc(d) {
+    d = d || {};
+    try { if (typeof vaciarCalc === "function") vaciarCalc(); } catch (e) {}
+    Object.keys(d.campos || {}).forEach(id => { const e2 = el(id); if (e2 && d.campos[id] != null) e2.value = d.campos[id]; });
+    const cont = el("anandaRecetaFilas");
+    if (cont) {
+      cont.innerHTML = "";
+      (d.filas || []).forEach(f => cont.insertAdjacentHTML("beforeend", filaFilamento(f.filId, f.g, f.h)));
+      /* la bobina pudo haberse borrado: queda la primera y se avisa */
+      const faltan = (d.filas || []).filter(f => f.filId && !state.filaments.some(x => x.id === f.filId)).length;
+      if (faltan) aviso(`${faltan} filamento(s) del proyecto ya no están en el stock. Elegí otro en esa fila.`, "⚠️");
+    }
+    const sup = el("calcSuppliesList");
+    if (sup) {
+      sup.innerHTML = "";
+      (d.insumos || []).forEach(x => {
+        if (!state.supplies.some(s => s.id === x.supId)) return;
+        try { addCalcSupplyRow(); } catch (e) { return; }
+        const filas = sup.querySelectorAll(".calc-supply-row"), r = filas[filas.length - 1];
+        if (!r) return;
+        r.querySelector(".sup-select").value = x.supId;
+        r.querySelector(".sup-qty").value = x.cant;
+      });
+    }
+    try { armarCalcSinPrincipal(); recalculate(); } catch (e) {}
+  }
+
+  function cajaProyectos() {
+    const ancla = el("anandaReceta");
+    if (!ancla) return;
+    const panel = ancla.closest(".card-dark");
+    if (!panel) return;
+    let caja = el("anandaProyectos");
+    if (!caja) {
+      panel.insertAdjacentHTML("beforebegin", `<div id="anandaProyectos" class="card-dark rounded-2xl p-4 space-y-3"></div>`);
+      caja = el("anandaProyectos");
+    }
+    const L = proyectos().slice().sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+    const actual = window.__proyActual && L.find(p => p.id === window.__proyActual);
+    caja.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-white">📁 Proyectos sin terminar</h3>
+        <button type="button" onclick="anandaProyGuardar()" class="px-3 py-1.5 rounded-xl ananda-gradient text-white text-xs font-bold">${actual ? "Guardar cambios" : "Guardar proyecto"}</button>
+      </div>
+      ${actual ? `<p class="text-[11px] text-purple-300">Estás editando: <strong>${esc(actual.nombre)}</strong> · <button type="button" onclick="anandaProyNuevo()" class="underline text-zinc-400">empezar uno nuevo</button></p>`
+               : `<p class="text-[11px] text-zinc-500">Si todavía no terminaste la pieza, guardala acá con una foto. Después la abrís y cambiás lo que necesites.</p>`}
+      ${L.length ? `<div class="space-y-1.5">${L.map(p => `
+        <div class="flex items-center gap-2 p-2 rounded-xl border ${actual && actual.id === p.id ? "border-purple-500 bg-purple-950/30" : "border-zinc-800 bg-zinc-900/60"}">
+          ${p.foto ? `<img src="${esc(p.foto)}" referrerpolicy="no-referrer" class="w-11 h-11 rounded-lg object-cover bg-zinc-800 shrink-0" />`
+                   : `<div class="w-11 h-11 rounded-lg bg-zinc-800 flex items-center justify-center text-lg shrink-0">🧩</div>`}
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-white truncate">${esc(p.nombre)}</p>
+            <p class="text-[10px] text-zinc-500">${esc(String(p.fecha || "").slice(0, 10))} · ${(p.datos && p.datos.filas || []).length} filamento(s)</p>
+          </div>
+          <button type="button" onclick="anandaProyAbrir('${esc(p.id)}')" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Abrir</button>
+          <button type="button" onclick="anandaProyBorrar('${esc(p.id)}')" class="px-2 py-1 rounded-lg bg-red-950/60 text-red-300 text-[11px] font-bold">✕</button>
+        </div>`).join("")}</div>` : ""}`;
+  }
+
+  window.anandaProyGuardar = function () {
+    const actual = window.__proyActual && proyectos().find(p => p.id === window.__proyActual);
+    const nombreSug = ((el("artName") || {}).value || "").trim() || (actual ? actual.nombre : "");
+    abrirModal(actual ? "Guardar cambios del proyecto" : "Guardar proyecto sin terminar", `
+      <label class="block"><span class="text-zinc-400">Nombre</span>
+        <input id="pyNombre" type="text" value="${esc(nombreSug)}" placeholder="Ej: Ganesha grande" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      <label class="block"><span class="text-zinc-400">Foto (opcional)${actual && actual.foto ? " · ya tiene una, elegí otra para cambiarla" : ""}</span>
+        <input id="pyFoto" type="file" accept="image/*" class="input-dark w-full px-2.5 py-1.5 rounded-xl mt-0.5 text-xs" /></label>
+      <p class="text-[11px] text-zinc-500">Se guarda todo lo que cargaste en la calculadora. No descuenta nada del stock.</p>`, `
+      <button type="button" id="pyBtn" onclick="anandaProyConfirmar()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar</button>`);
+  };
+
+  window.anandaProyConfirmar = async function () {
+    const nombre = ((el("pyNombre") || {}).value || "").trim();
+    if (!nombre) return aviso("Poné un nombre al proyecto.", "⚠️");
+    const btn = el("pyBtn"); if (btn) { btn.disabled = true; btn.textContent = "Guardando…"; }
+    const archivo = ((el("pyFoto") || {}).files || [])[0];
+    let foto = "";
+    try { if (archivo) foto = await uploadImage(archivo, "proyecto_" + nombre); } catch (e) {}
+    const L = proyectos();
+    let p = window.__proyActual && L.find(x => x.id === window.__proyActual);
+    if (!p) { p = { id: "PRY-" + Date.now().toString(36).toUpperCase() }; L.push(p); }
+    p.nombre = nombre;
+    if (foto) p.foto = foto;
+    p.fecha = new Date().toISOString();
+    p.datos = leerCalc();
+    window.__proyActual = p.id;
+    persistState();
+    cerrarModalT();
+    cajaProyectos();
+    aviso(`Proyecto "${nombre}" guardado.`, "📁");
+  };
+
+  window.anandaProyAbrir = function (id) {
+    const p = proyectos().find(x => x.id === id);
+    if (!p) return;
+    window.__proyActual = p.id;
+    ponerCalc(p.datos);
+    cajaProyectos();
+    aviso(`Abrí "${p.nombre}". Cambiá lo que necesites y tocá Guardar cambios.`, "📂");
+  };
+
+  window.anandaProyNuevo = function () {
+    window.__proyActual = "";
+    ["artName", "artCategory", "artDimensions", "artDescripcion"].forEach(id => { const e2 = el(id); if (e2) e2.value = ""; });
+    try { vaciarCalc(); armarCalcSinPrincipal(); recalculate(); } catch (e) {}
+    cajaProyectos();
+  };
+
+  window.anandaProyBorrar = function (id) {
+    const L = proyectos(), i = L.findIndex(x => x.id === id);
+    if (i < 0) return;
+    if (typeof confirmTwice === "function" && !confirmTwice("proy-" + id, `borrar "${L[i].nombre}"`)) return;
+    L.splice(i, 1);
+    if (window.__proyActual === id) window.__proyActual = "";
+    persistState();
+    cajaProyectos();
+  };
+
+  /* al guardar el artículo, el proyecto que estaba abierto queda terminado */
+  const guardarProy = window.saveArticleFromCalc;
+  if (typeof guardarProy === "function") {
+    window.saveArticleFromCalc = async function () {
+      const antes = state.articles.length;
+      const r = await guardarProy.apply(this, arguments);
+      if (state.articles.length > antes && window.__proyActual) {
+        const L = proyectos(), i = L.findIndex(x => x.id === window.__proyActual);
+        const art = state.articles[0];
+        if (i >= 0) {
+          if (!art.mediaUrl && L[i].foto && !String(L[i].foto).startsWith("data:")) art.mediaUrl = L[i].foto;
+          L.splice(i, 1);
+        }
+        window.__proyActual = "";
+        persistState();
+        try { cajaProyectos(); } catch (e) {}
+      }
+      return r;
+    };
+  }
+
+  const calcProy = window.populateCalcSelects;
+  if (typeof calcProy === "function") {
+    window.populateCalcSelects = function () {
+      calcProy.apply(this, arguments);
+      try { cajaProyectos(); } catch (e) {}
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -11835,7 +12013,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { cabeceraTienda(); campoDescripcionCalc(); pintarTotalesReceta(); aplicarRol(); bloqueUsuarios(); } catch (e) {}
       try { cajaFrase(); } catch (e) {}
       try { arrancarEnCero(); } catch (e) {}
-      try { armarCalcSinPrincipal(); recalculate(); } catch (e) {}
+      try { armarCalcSinPrincipal(); recalculate(); cajaProyectos(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
