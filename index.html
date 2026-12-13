@@ -46,10 +46,9 @@
       window.addEventListener("load", mostrar);
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@0.460.0"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8" type="text/javascript"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="vendor/lucide-0.460.0.min.js"></script>
+  <script src="vendor/html5-qrcode-2.3.8.min.js" type="text/javascript"></script>
+  <script src="vendor/jszip-3.10.1.min.js"></script>
   <style>
     .hidden { display: none !important; } /* respaldo si Tailwind no carga */
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -63,6 +62,8 @@
     ::-webkit-scrollbar-track { background: #09090b; }
     ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
   </style>
+  <!-- Tailwind armado (antes era cdn.tailwindcss.com). Va al final, como lo ponía el CDN. -->
+  <link rel="stylesheet" href="vendor/tailwind.css?v=1" />
 </head>
 <body class="min-h-screen flex flex-col">
 

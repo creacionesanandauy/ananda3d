@@ -1,0 +1,48 @@
+/* Prueba rápida antes de publicar. Con un servidor local en el puerto 8765
+   (npx http-server -p 8765 -c-1 .) correr: node herramientas/prueba-app.js
+   Usa datos inventados: nunca toca Drive (bloquea script.google.com).
+   Tiene que decir "sin errores de página" y en SIN REGLA solo clases propias
+   (lucide-*, ananda*, rc-*, vm-*, etc.), ninguna de Tailwind. */
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
+  const pg = await b.newPage({ viewport: { width: 420, height: 900 } });
+  const errs = [], ext = [];
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  pg.on('request', r => { const u = r.url(); if (!u.startsWith('http://localhost')) ext.push(u.split('?')[0]); });
+  await pg.route(/script\.google\.com/, r => r.abort());
+  await pg.goto('http://localhost:8765/index.html');
+  await pg.waitForTimeout(3000);
+  const recolectar = () => pg.evaluate(() => { const S = new Set(); document.querySelectorAll('[class]').forEach(e => String(e.getAttribute('class')).split(/\s+/).forEach(c => c && S.add(c))); return [...S]; });
+  let todas = new Set(await recolectar());
+  await pg.screenshot({ path: './cliente.png' });
+  const info = await pg.evaluate(() => ({ lucide: typeof lucide, qr: typeof Html5Qrcode, zip: typeof JSZip, icons: document.querySelectorAll('svg.lucide').length }));
+  await pg.evaluate(() => {
+    state = normalizeState({ settings: {}, articles: [{ id: 'A1', name: 'Yerbera', stock: 1, retailPrice: 500, inStockCatalog: true }], orders: [{ id: 'O1', articleName: 'Yerbera', client: 'Ana', total: 500, status: 'En Producción' }], supplies: [], expenses: [],
+      filaments: [{ id: 'F1', brand: 'Bambu Lab', type: 'PLA', variant: 'Basic', color: 'Negro', remainingGrams: 800, price: 900 }] });
+    currentUser = { name: 'Prueba', email: 'x' }; isAdminView = true; updateModeVisibility(); refreshAllUI(); });
+  for (const t of ['inicio', 'calc', 'stock', 'orders', 'ventas', 'yoga', 'seguridad']) {
+    await pg.evaluate(t => { try { setAdminTab(t); } catch (e) {} }, t); await pg.waitForTimeout(300);
+    (await recolectar()).forEach(c => todas.add(c));
+  }
+  for (const f of ['anandaCalidad()', "anandaVerParametros('F1')", 'anandaFalla()', 'anandaVerFallas()', 'anandaPresupuesto()', 'anandaVentaMulti()', 'anandaCola()']) {
+    await pg.evaluate(f => { try { eval(f); } catch (e) {} }, f); await pg.waitForTimeout(200);
+    (await recolectar()).forEach(c => todas.add(c));
+  }
+  await pg.evaluate(() => { anandaCerrarModalT(); setAdminTab('inicio'); });
+  await pg.waitForTimeout(300);
+  await pg.screenshot({ path: './taller.png' });
+  const faltan = await pg.evaluate(cls => {
+    const sels = [];
+    for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) collect(r); } catch (e) {} }
+    function collect(r) { if (r.selectorText) sels.push(r.selectorText); if (r.cssRules) for (const x of r.cssRules) collect(x); }
+    const txt = sels.join('\n');
+    const escCss = c => CSS.escape(c);
+    return cls.filter(c => !txt.includes('.' + escCss(c)));
+  }, [...todas]);
+  console.log(JSON.stringify(info), 'clases:', todas.size);
+  console.log('SIN REGLA:', faltan.join(' '));
+  console.log('EXTERNOS:', [...new Set(ext)].join(' '));
+  console.log(errs.join('\n') || 'sin errores de página');
+  await b.close();
+})();

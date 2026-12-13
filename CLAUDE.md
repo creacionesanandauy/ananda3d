@@ -1,0 +1,20 @@
+# Ananda 3D — reglas para trabajar en este repo
+
+- Responder siempre en español, simple y paso a paso. Nunca perder datos guardados (están en Drive, vía Apps Script).
+- La rama `main` es lo que publica GitHub Pages. Los módulos nuevos de `taller.js` van antes de la línea `/* ======================= arranque ======================= */`.
+
+## Librerías: todo local, nada de CDN
+Desde el 13/12/2026 no se carga nada de cdn.tailwindcss.com, unpkg ni cdnjs. Las copias están en `vendor/` (sacadas de npm, versiones fijas).
+**Tailwind está armado**: si agregás clases nuevas en `index.html`, `taller.js` o `lookup.js`, volvé a armar el CSS:
+
+```
+npx tailwindcss@3.4.17 -c herramientas/tailwind.config.js -i herramientas/tailwind.in.css -o vendor/tailwind.css --minify
+```
+
+y subí el número `?v=` de `vendor/tailwind.css` en `index.html` y en `sw.js`.
+
+## Antes de publicar
+1. `node --check taller.js`
+2. Rearmar `vendor/tailwind.css` si hubo clases nuevas.
+3. `npx http-server -p 8765 -c-1 .` y `node herramientas/prueba-app.js`: tiene que decir "sin errores de página" y en "SIN REGLA" no debe aparecer ninguna clase de Tailwind.
+4. Subir a `main`, esperar ~4 min y recargar sin caché.
