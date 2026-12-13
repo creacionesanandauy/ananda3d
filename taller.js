@@ -12575,6 +12575,622 @@ Inhalá contando cuatro y sostené cuatro."
     e.innerHTML = extrasHTML(m);
   };
 
+  /* ======================= calidad de impresión: perfiles, humedad, calibración y holguras =======================
+     Sale de las guías de impresión (temperaturas, calibración y tolerancias).
+     Todo lo nuevo se guarda en state.settings (perfilesImp, impresoras, holguras)
+     y en dos campos nuevos de cada bobina (abierta, secada). No borra ni cambia
+     nada de lo que ya estaba guardado.                                           */
+
+  /* tabla de la guía de temperaturas: solo se usa si la bobina no está en el catálogo */
+  const TEMP_GUIA = {
+    PLA:  { n: [190, 220], c: [50, 60],   ini: 200, tip: "Repetí la prueba al cambiar marca, color o tipo de PLA." },
+    PETG: { n: [225, 250], c: [70, 85],   ini: 235, tip: "Secalo antes de usar: evita burbujas y acabado irregular." },
+    ABS:  { n: [235, 260], c: [90, 110],  ini: 245, tip: "Cámara cerrada y sin corrientes de aire." },
+    TPU:  { n: [210, 240], c: [40, 60],   ini: 225, tip: "Imprimí lento y con poca retracción." },
+    ASA:  { n: [240, 265], c: [90, 110],  ini: 250, tip: "Cámara cerrada y buena ventilación: libera vapores." },
+    PA:   { n: [250, 290], c: [70, 100],  ini: 270, tip: "Totalmente seco; boquilla endurecida si tiene fibra." },
+    PC:   { n: [260, 310], c: [100, 120], ini: 280, tip: "Cámara cerrada, cama caliente y filamento seco." }
+  };
+
+  function matGuia(tipo) {
+    const s = limpio(tipo).toUpperCase().replace(/\s+/g, "");
+    if (!s) return "";
+    if (/^(PA|NYLON)/.test(s)) return "PA";
+    if (/^PVA/.test(s)) return "PVA";
+    if (/^PETG|^PCTG|^PET/.test(s)) return "PETG";
+    if (/^PLA/.test(s)) return "PLA";
+    if (/^ABS/.test(s)) return "ABS";
+    if (/^ASA/.test(s)) return "ASA";
+    if (/^TPU|^TPE/.test(s)) return "TPU";
+    if (/^PC/.test(s)) return "PC";
+    return "";
+  }
+
+  const rangoTxt = (a, u) => a ? `${a[0]}–${a[1]} ${u}` : "";
+  const hoyCal = () => localDateStr();
+  const diasDesde = f => { const d = diasHasta(f); return d == null ? null : -d; };
+  const lista = k => Array.isArray(state.settings[k]) ? state.settings[k] : [];
+
+  /* ---------- perfiles probados (la "ficha final de configuración") ---------- */
+
+  const clavePerfil = f => [f.brand, f.type, f.variant, f.color].map(limpio).join("|");
+  const claveLinea = k => String(k || "").split("|").slice(0, 3).join("|");
+
+  /* el más nuevo de ese color; si no hay, uno de la misma línea (otro color) */
+  function perfilDe(f) {
+    if (!f || !f.brand) return null;
+    const k = clavePerfil(f), L = lista("perfilesImp");
+    const exacto = L.find(p => p.clave === k);
+    if (exacto) return { p: exacto, exacto: true };
+    const linea = L.find(p => claveLinea(p.clave) === claveLinea(k));
+    return linea ? { p: linea, exacto: false } : null;
+  }
+
+  /* el perfil probado manda; si la bobina no está en el catálogo, uso la guía */
+  const paramsDeBase = paramsBobina;
+  paramsBobina = function (f) {
+    const p = paramsDeBase(f);
+    try {
+      const pr = perfilDe(f);
+      if (pr && pr.exacto) {
+        const P = pr.p;
+        if (P.boquilla) p.boquilla = P.boquilla + " °C";
+        if (P.cama) p.cama = P.cama + " °C";
+        if (P.velocidad) p.velocidad = P.velocidad + " mm/s";
+        if (P.flujo) p.flujo = String(P.flujo);
+        if (P.retraccion) p.retraccion = P.retraccion + " mm";
+        if (P.ventilacion) p.ventilador = P.ventilacion + " %";
+        p.probado = P;
+      }
+      if (!p.boquilla) {
+        const g = TEMP_GUIA[matGuia(f && f.type)];
+        if (g) {
+          p.boquilla = rangoTxt(g.n, "°C"); p.cama = p.cama || rangoTxt(g.c, "°C");
+          p.rangoBoquilla = p.boquilla; p.rangoCama = rangoTxt(g.c, "°C"); p.guia = true;
+        }
+      }
+    } catch (e) { console.warn("perfil:", e); }
+    return p;
+  };
+
+  function opcionesImpresora(sel) {
+    const L = lista("impresoras");
+    return `<option value="">— sin indicar —</option>` + L.map(i =>
+      `<option value="${esc(i.nombre)}" ${i.nombre === sel ? "selected" : ""}>${esc(i.nombre)}</option>`).join("");
+  }
+
+  const CHECK_PRUEBA = [["superficie", "Superficie"], ["puentes", "Puentes"], ["hilos", "Sin hilos"], ["union", "Unión entre capas"]];
+
+  function campo(id, etiqueta, valor, ph, tipo) {
+    return `<label class="block"><span class="text-[11px] text-zinc-400">${etiqueta}</span>
+      <input id="${id}" type="${tipo || "text"}" value="${esc(valor == null ? "" : valor)}" placeholder="${esc(ph || "")}"
+        class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 text-xs" /></label>`;
+  }
+
+  const numDe = s => { const m = String(s || "").match(/-?\d+(?:[.,]\d+)?/); return m ? m[0].replace(",", ".") : ""; };
+
+  window.anandaPerfil = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const pr = perfilDe(f);
+    const P = (pr && pr.exacto) ? pr.p : {};
+    const base = paramsDeBase(f);
+    const g = TEMP_GUIA[matGuia(f.type)];
+    const mid = base.rangoBoquilla ? numDe(base.rangoBoquilla) : "";
+    const torre = g ? `Torre de temperatura: empezá cerca de ${g.ini} °C y cambiá de a 5 °C por tramo (rango ${rangoTxt(g.n, "°C")}).`
+      : (mid ? `Torre de temperatura: empezá en el medio del rango (${esc(base.rangoBoquilla)}) y cambiá de a 5 °C.` : "");
+    const res = P.resultado || {};
+    abrirModal(`Perfil probado: ${f.brand} ${f.type} ${f.variant || ""} ${f.color}`, `
+      <p class="text-[11px] text-zinc-400">Anotá lo que te funcionó. La próxima vez que uses este filamento (aunque sea otra bobina del mismo color) la app te lo muestra en el stock y en la calculadora.</p>
+      ${pr && !pr.exacto ? `<p class="text-[11px] text-amber-300">Hay un perfil de la misma línea en otro color (${esc(pr.p.color || "")}): ${esc(pr.p.boquilla || "?")} °C / ${esc(pr.p.cama || "?")} °C. Sirve de punto de partida.</p>` : ""}
+      ${torre ? `<p class="text-[11px] text-sky-300">${esc(torre)}</p>` : ""}
+      <label class="block"><span class="text-[11px] text-zinc-400">Impresora</span>
+        <select id="pfImp" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 text-xs">${opcionesImpresora(P.impresora)}</select></label>
+      <div class="grid grid-cols-2 gap-2">
+        ${campo("pfBoq", "Boquilla (°C)", P.boquilla || numDe(base.boquilla), "215", "number")}
+        ${campo("pfCama", "Cama (°C)", P.cama || numDe(base.cama), "60", "number")}
+        ${campo("pfVent", "Ventilación (%)", P.ventilacion, "100", "number")}
+        ${campo("pfRet", "Retracción (mm)", P.retraccion || numDe(base.retraccion), "0.8")}
+        ${campo("pfFlujo", "Flujo", P.flujo || base.flujo, "0.98")}
+        ${campo("pfVel", "Velocidad (mm/s)", P.velocidad || numDe(base.velocidad), "200")}
+        ${campo("pfZ", "Offset Z (mm)", P.offsetZ, "-1.20")}
+        ${campo("pfFecha", "Fecha de la prueba", P.fecha || hoyCal(), "", "date")}
+      </div>
+      <div><p class="text-[11px] text-zinc-400 mb-1">Resultado de la prueba (tildá lo que salió bien)</p>
+        <div class="grid grid-cols-2 gap-1.5">${CHECK_PRUEBA.map(([k, t]) => `
+          <label class="flex items-center gap-2 rounded-lg bg-zinc-900/60 border border-zinc-800 px-2 py-1.5">
+            <input type="checkbox" class="pfRes w-4 h-4 accent-purple-500" data-k="${k}" ${res[k] ? "checked" : ""}>
+            <span class="text-zinc-200 text-[11px]">${t}</span></label>`).join("")}</div></div>
+      ${campo("pfNotas", "Notas", P.notas, "Ej: con 210 °C salían hilos")}`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaGuardarPerfil('${esc(f.id)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar perfil</button>`);
+  };
+
+  window.anandaGuardarPerfil = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const v = k => String((el(k) || {}).value || "").trim();
+    if (!v("pfBoq") && !v("pfCama")) return aviso("Poné al menos la temperatura de boquilla o de cama.", "⚠️");
+    const resultado = {};
+    document.querySelectorAll("#anandaModalT .pfRes").forEach(c => { resultado[c.dataset.k] = !!c.checked; });
+    const P = {
+      id: uid("PRF"), clave: clavePerfil(f),
+      marca: f.brand || "", material: f.type || "", linea: f.variant || "", color: f.color || "",
+      impresora: v("pfImp"), boquilla: v("pfBoq"), cama: v("pfCama"), ventilacion: v("pfVent"),
+      retraccion: v("pfRet"), flujo: v("pfFlujo"), velocidad: v("pfVel"), offsetZ: v("pfZ"),
+      fecha: v("pfFecha") || hoyCal(), resultado, notas: v("pfNotas")
+    };
+    /* el nuevo va primero; los anteriores quedan como historial */
+    const L = lista("perfilesImp").slice();
+    L.unshift(P);
+    if (L.length > 300) L.length = 300;
+    state.settings.perfilesImp = L;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso("Perfil guardado. Ya lo ves en el stock y en la calculadora.", "✅");
+  };
+
+  /* en la ventana de Parámetros: el perfil probado y el botón para guardarlo */
+  const verParamsBase = window.anandaVerParametros;
+  if (typeof verParamsBase === "function") {
+    window.anandaVerParametros = function (id) {
+      const r = verParamsBase.apply(this, arguments);
+      try {
+        const f = state.filaments.find(x => x.id === id);
+        const card = document.querySelector("#anandaModalT .card-dark");
+        if (!f || !card || !card.lastElementChild) return r;
+        const pr = perfilDe(f);
+        const h = humedadBobina(f);
+        const P = pr && pr.p;
+        card.lastElementChild.insertAdjacentHTML("beforebegin", `
+          <div class="rounded-xl border ${pr && pr.exacto ? "border-emerald-700/60 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/50"} p-2.5 space-y-1">
+            <p class="text-[11px] font-bold ${pr && pr.exacto ? "text-emerald-300" : "text-zinc-300"}">${pr && pr.exacto ? "✓ Perfil probado" : "Sin perfil probado para este color"}</p>
+            ${P ? `<p class="text-[11px] text-zinc-400">${esc(P.boquilla || "?")} °C / cama ${esc(P.cama || "?")} °C${P.impresora ? " · " + esc(P.impresora) : ""} · ${esc(P.fecha || "")}${pr.exacto ? "" : " (otro color: " + esc(P.color || "") + ")"}</p>` : ""}
+            ${P && P.notas ? `<p class="text-[10px] text-zinc-500">${esc(P.notas)}</p>` : ""}
+            ${h ? `<p class="text-[11px] ${h.estado === "secar" ? "text-amber-300" : "text-zinc-400"}">💧 ${esc(textoHumedad(h))}</p>` : ""}
+          </div>`);
+        const pie = card.lastElementChild;
+        pie.insertAdjacentHTML("afterbegin", `
+          <button onclick="anandaPerfil('${esc(f.id)}')" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold">${pr && pr.exacto ? "Actualizar perfil" : "Guardar perfil probado"}</button>
+          <button onclick="anandaHumedad('${esc(f.id)}')" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">💧 Humedad</button>`);
+      } catch (e) { console.warn("perfil en parámetros:", e); }
+      return r;
+    };
+  }
+
+  /* ---------- filamento húmedo ---------- */
+
+  /* días que aguanta abierto (o desde el último secado) antes de avisar */
+  const DIAS_SECO = { PLA: 90, PETG: 30, TPU: 14, PA: 7, PC: 14, ABS: 60, ASA: 60, PVA: 7 };
+
+  function humedadBobina(f) {
+    if (!f) return null;
+    const lim = DIAS_SECO[matGuia(f.type)];
+    if (!lim) return null;
+    const ref = f.secada || f.abierta;
+    if (!ref) return { estado: "sin", lim };
+    const d = diasDesde(ref);
+    if (d == null) return { estado: "sin", lim };
+    return { estado: d >= lim ? "secar" : (d >= lim * 0.75 ? "pronto" : "ok"), dias: d, lim,
+             desde: f.secada ? "secada" : "abierta" };
+  }
+
+  function textoHumedad(h) {
+    if (!h) return "";
+    if (h.estado === "sin") return `Sin fecha de apertura (aguanta unos ${h.lim} días abierta).`;
+    const que = h.desde === "secada" ? "secada" : "abierta";
+    if (h.estado === "secar") return `${que === "secada" ? "Secada" : "Abierta"} hace ${h.dias} días: conviene secarla antes de imprimir.`;
+    if (h.estado === "pronto") return `${que === "secada" ? "Secada" : "Abierta"} hace ${h.dias} días: en ${h.lim - h.dias} días toca secarla.`;
+    return `${que === "secada" ? "Secada" : "Abierta"} hace ${h.dias} días: está bien.`;
+  }
+
+  window.anandaHumedad = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const h = humedadBobina(f);
+    const p = paramsDeBase(f);
+    abrirModal(`Humedad: ${f.brand} ${f.type} ${f.color}`, `
+      <p class="text-[11px] text-zinc-400">El filamento húmedo hace hilos, burbujas y capas débiles. Anotá cuándo abriste la bobina y cuándo la secaste: la app te avisa cuando toca secarla.</p>
+      ${h ? `<p class="text-[11px] ${h.estado === "secar" ? "text-amber-300" : "text-zinc-300"}">${esc(textoHumedad(h))}</p>`
+          : `<p class="text-[11px] text-zinc-500">Este material casi no absorbe humedad: no hace falta seguirlo.</p>`}
+      ${p.secado ? `<p class="text-[11px] text-sky-300">Secado recomendado por el fabricante: ${esc(p.secado)}</p>` : ""}
+      <div class="grid grid-cols-2 gap-2">
+        ${campo("huAbierta", "Abierta el", f.abierta || "", "", "date")}
+        ${campo("huSecada", "Último secado", f.secada || "", "", "date")}
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="document.getElementById('huAbierta').value='${hoyCal()}'" class="py-2 rounded-xl bg-zinc-800 text-zinc-200 text-[11px] font-bold">La abrí hoy</button>
+        <button type="button" onclick="document.getElementById('huSecada').value='${hoyCal()}'" class="py-2 rounded-xl bg-zinc-800 text-zinc-200 text-[11px] font-bold">La sequé hoy</button>
+      </div>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cancelar</button>
+       <button onclick="anandaGuardarHumedad('${esc(f.id)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+  };
+
+  window.anandaGuardarHumedad = function (id) {
+    const f = state.filaments.find(x => x.id === id);
+    if (!f) return;
+    const a = String((el("huAbierta") || {}).value || "").trim();
+    const s = String((el("huSecada") || {}).value || "").trim();
+    if (a) f.abierta = a; else delete f.abierta;
+    if (s) f.secada = s; else delete f.secada;
+    persistState();
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    aviso("Fechas de humedad guardadas.", "💧");
+  };
+
+  function bobinasParaSecar() {
+    return state.filaments.filter(f => n(f.remainingGrams) > 0 && (humedadBobina(f) || {}).estado === "secar");
+  }
+
+  /* en cada tarjeta del stock: perfil probado y humedad */
+  function calidadEnStock() {
+    const grid = el("filamentsGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      const ref = card.querySelector("[data-id]");
+      if (!ref) return;
+      const f = state.filaments.find(x => x.id === ref.dataset.id);
+      if (!f) return;
+      const viejo = card.querySelector(".anandaCalidadBob");
+      if (viejo) viejo.remove();
+      const pr = perfilDe(f), h = humedadBobina(f);
+      const chips = [];
+      if (pr && pr.exacto) chips.push(`<span class="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-[11px] font-bold">✓ Perfil probado ${esc(pr.p.fecha || "")}</span>`);
+      if (h && h.estado === "secar") chips.push(`<button data-id="${esc(f.id)}" onclick="anandaHumedad(this.dataset.id)" class="px-2 py-1 rounded-lg bg-amber-950/60 border border-amber-600/70 text-amber-200 text-[11px] font-bold">💧 Secar (${h.dias} días)</button>`);
+      else if (h && h.estado === "pronto") chips.push(`<button data-id="${esc(f.id)}" onclick="anandaHumedad(this.dataset.id)" class="px-2 py-1 rounded-lg bg-zinc-900/80 border border-zinc-700/60 text-zinc-300 text-[11px]">💧 Secar en ${h.lim - h.dias} días</button>`);
+      else if (h && h.estado === "sin" && n(f.remainingGrams) > 0) chips.push(`<button data-id="${esc(f.id)}" onclick="anandaHumedad(this.dataset.id)" class="px-2 py-1 rounded-lg bg-zinc-900/80 border border-zinc-700/60 text-zinc-500 text-[11px]">💧 ¿Cuándo la abriste?</button>`);
+      if (!chips.length) return;
+      card.insertAdjacentHTML("beforeend", `<div class="anandaCalidadBob flex flex-wrap gap-1.5 pt-2">${chips.join("")}</div>`);
+    });
+  }
+
+  const stockCalidad = typeof renderStockTab === "function" ? renderStockTab : null;
+  if (stockCalidad) {
+    renderStockTab = function () {
+      const r = stockCalidad.apply(this, arguments);
+      try { calidadEnStock(); } catch (e) { console.warn("calidad stock:", e); }
+      return r;
+    };
+  }
+
+  /* ---------- en la calculadora: con qué temperatura imprimir cada filamento ---------- */
+
+  function paramsEnCalc() {
+    document.querySelectorAll("#anandaRecetaFilas .rc-fila").forEach(fila => {
+      const sel = fila.querySelector(".rc-fil");
+      let caja = fila.querySelector(".rc-param");
+      const f = sel && state.filaments.find(x => x.id === sel.value);
+      if (!f) { if (caja) caja.remove(); return; }
+      const p = paramsBobina(f), h = humedadBobina(f);
+      const partes = [];
+      if (p.boquilla) partes.push(`🌡 ${esc(p.boquilla)}`);
+      if (p.cama) partes.push(`cama ${esc(p.cama)}`);
+      let etiqueta = p.probado ? `<span class="text-emerald-300 font-bold">✓ probado</span>`
+        : (p.guia ? `<span class="text-zinc-500">guía general</span>` : `<span class="text-zinc-500">del fabricante</span>`);
+      let txt = partes.length ? partes.join(" · ") + " · " + etiqueta : "";
+      if (h && h.estado === "secar") txt += `${txt ? " · " : ""}<span class="text-amber-300 font-bold">💧 secar antes</span>`;
+      if (!txt) { if (caja) caja.remove(); return; }
+      if (!caja) {
+        fila.insertAdjacentHTML("beforeend", `<p class="rc-param text-[10px] text-zinc-400"></p>`);
+        caja = fila.querySelector(".rc-param");
+      }
+      if (caja.innerHTML !== txt) caja.innerHTML = txt;
+    });
+  }
+
+  const recalcCalidad = window.recalculate;
+  if (typeof recalcCalidad === "function") {
+    window.recalculate = function () {
+      const r = recalcCalidad.apply(this, arguments);
+      try { paramsEnCalc(); } catch (e) { console.warn("calc params:", e); }
+      return r;
+    };
+  }
+
+  /* ---------- fallas: más motivos y cómo evitarlas ---------- */
+
+  ["Hilos (stringing)", "Capas separadas", "Primera capa fea", "Huecos / poco material"].forEach(m => {
+    if (MOTIVOS.indexOf(m) < 0) MOTIVOS.splice(Math.max(0, MOTIVOS.indexOf("Otro")), 0, m);
+  });
+
+  const COMO_EVITAR = {
+    "No pegó a la cama": "Limpiá la cama, revisá nivelación y offset Z, y la temperatura de cama del material.",
+    "Se despegó a mitad": "Más temperatura de cama, borde (brim) y sin corrientes de aire.",
+    "Warping": "Cámara cerrada o cerrada con tapa, brim, cama más caliente y sin corrientes de aire.",
+    "Se tapó el pico": "Filamento seco, temperatura dentro del rango y limpiá la boquilla. Revisá la retracción.",
+    "Se cortó el filamento": "Filamento seco (quebradizo = húmedo) y bobina que gire libre.",
+    "Se quedó sin filamento": "Antes de imprimir, compará los gramos de la pieza con lo que queda en la bobina.",
+    "Hilos (stringing)": "Secá el filamento, bajá 5 °C la boquilla y ajustá la retracción de a poco (torres de retracción).",
+    "Capas separadas": "Subí 5 °C la boquilla, menos ventilación y revisá que el filamento esté seco.",
+    "Primera capa fea": "Nivelá la cama y ajustá el offset Z con una prueba de primera capa.",
+    "Huecos / poco material": "Calibrá la extrusión y el flujo (cubo de pared simple). Revisá que la boquilla no esté tapada.",
+    "Soportes mal puestos": "Revisá la orientación de la pieza y los soportes en el laminador antes de mandar.",
+    "Error de modelo": "Revisá el modelo en el laminador (vista previa de capas) antes de imprimir."
+  };
+
+  function tipFalla() {
+    const s = el("faMotivo"), t = el("faTip");
+    if (!s || !t) return;
+    const c = COMO_EVITAR[s.value];
+    t.textContent = c ? "Cómo evitarlo: " + c : "";
+    t.classList.toggle("hidden", !c);
+  }
+
+  const fallaCalidad = window.anandaFalla;
+  if (typeof fallaCalidad === "function") {
+    window.anandaFalla = function () {
+      const r = fallaCalidad.apply(this, arguments);
+      try {
+        const s = el("faMotivo");
+        if (s && !el("faTip")) {
+          s.insertAdjacentHTML("afterend", `<p id="faTip" class="text-[11px] text-sky-300 mt-1 hidden"></p>`);
+          s.addEventListener("change", tipFalla);
+          tipFalla();
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+
+  const verFallasCalidad = window.anandaVerFallas;
+  if (typeof verFallasCalidad === "function") {
+    window.anandaVerFallas = function () {
+      const r = verFallasCalidad.apply(this, arguments);
+      try {
+        const R = resumenFallas();
+        const top = R.motivos[0];
+        const card = document.querySelector("#anandaModalT .card-dark");
+        if (top && COMO_EVITAR[top[0]] && card && card.lastElementChild) {
+          card.lastElementChild.insertAdjacentHTML("beforebegin", `
+            <div class="rounded-xl border border-sky-800/60 bg-sky-950/20 p-2.5">
+              <p class="text-[11px] font-bold text-sky-300">Tu falla más común: ${esc(top[0])}</p>
+              <p class="text-[11px] text-zinc-300">${esc(COMO_EVITAR[top[0]])}</p>
+            </div>`);
+        }
+      } catch (e) {}
+      return r;
+    };
+  }
+
+  /* ---------- impresoras y checklist de calibración ---------- */
+
+  const PASOS_CALIB = [
+    "Cama limpia y firme, boquilla sin residuos, correas tensas",
+    "Nivelar la cama (en caliente) o correr la malla automática",
+    "Ajustar el offset Z con una prueba de primera capa",
+    "Revisar el filamento: material, diámetro, seco y que avance libre",
+    "Temperaturas de boquilla y cama dentro del rango",
+    "Prueba de primera capa: líneas unidas, esquinas sin levantar",
+    "Calibrar la extrusión (medir lo que entra realmente)",
+    "Ajustar el flujo (cubo de pared simple)",
+    "Calibrar la retracción (torres de retracción)",
+    "Revisar velocidad y ventilación (puentes y esquinas)",
+    "Imprimir una pieza de prueba corta",
+    "Guardar el perfil (temperaturas, flujo, retracción, offset Z)"
+  ];
+  const DIAS_CALIB = 30;
+
+  function impresoras() { return lista("impresoras"); }
+
+  function calibVencidas() {
+    return impresoras().filter(i => !i.calibrada || (diasDesde(i.calibrada) || 0) >= DIAS_CALIB);
+  }
+
+  window.anandaNuevaImpresora = function () {
+    const nom = String((el("caNuevaImp") || {}).value || "").trim();
+    if (!nom) return aviso("Escribí el nombre de la impresora.", "⚠️");
+    const L = impresoras().slice();
+    if (L.some(i => limpio(i.nombre) === limpio(nom))) return aviso("Esa impresora ya está.", "ℹ️");
+    L.push({ id: uid("IMP"), nombre: nom, calibrada: "", historial: [] });
+    state.settings.impresoras = L;
+    persistState();
+    window.anandaCalidad();
+  };
+
+  window.anandaQuitarImpresora = function (id) {
+    const i = impresoras().find(x => x.id === id);
+    if (!i || !confirm(`¿Quitar la impresora "${i.nombre}" de la lista? (los perfiles y holguras que la nombran se quedan)`)) return;
+    state.settings.impresoras = impresoras().filter(x => x.id !== id);
+    persistState();
+    window.anandaCalidad();
+  };
+
+  window.anandaCalibrar = function (id) {
+    const i = impresoras().find(x => x.id === id);
+    if (!i) return;
+    abrirModal(`Calibrar: ${i.nombre}`, `
+      <p class="text-[11px] text-zinc-400">Los 12 pasos de la lista de calibración. Cambiá un solo ajuste por prueba. ${i.calibrada ? "Última vez: " + esc(i.calibrada) + "." : "Nunca se anotó una calibración."}</p>
+      <div class="space-y-1.5">${PASOS_CALIB.map((t, k) => `
+        <label class="flex items-start gap-2 rounded-lg bg-zinc-900/60 border border-zinc-800 px-2 py-1.5">
+          <input type="checkbox" class="caPaso w-4 h-4 mt-0.5 accent-purple-500">
+          <span class="text-zinc-200 text-[11px]"><strong>${k + 1}.</strong> ${esc(t)}</span></label>`).join("")}</div>
+      ${campo("caNota", "Nota (opcional)", "", "Ej: cambié la boquilla, offset Z -1.20")}`,
+      `<button onclick="anandaCalidad()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Volver</button>
+       <button onclick="anandaGuardarCalib('${esc(i.id)}')" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar calibración</button>`);
+  };
+
+  window.anandaGuardarCalib = function (id) {
+    const L = impresoras().slice();
+    const i = L.find(x => x.id === id);
+    if (!i) return;
+    const hechos = document.querySelectorAll("#anandaModalT .caPaso:checked").length;
+    if (!hechos) return aviso("Tildá los pasos que hiciste.", "⚠️");
+    i.calibrada = hoyCal();
+    i.historial = Array.isArray(i.historial) ? i.historial : [];
+    i.historial.unshift({ fecha: i.calibrada, hechos, total: PASOS_CALIB.length,
+                          nota: String((el("caNota") || {}).value || "").trim() });
+    if (i.historial.length > 50) i.historial.length = 50;
+    state.settings.impresoras = L;
+    persistState();
+    aviso(`Calibración anotada (${hechos} de ${PASOS_CALIB.length} pasos).`, "🛠️");
+    window.anandaCalidad();
+  };
+
+  /* ---------- holguras para piezas con encaje ---------- */
+
+  function holguras() { return lista("holguras"); }
+
+  /* promedio por impresora + material: cuánto sale chico el agujero y la holgura */
+  function resumenHolguras() {
+    const g = {};
+    holguras().forEach(h => {
+      const k = (h.impresora || "sin impresora") + " · " + (h.material || "?");
+      const o = g[k] || (g[k] = { k, n: 0, achica: 0, holg: 0, conNom: 0 });
+      o.n++;
+      o.holg += n(h.orificio) - n(h.pasador);
+      if (n(h.nominal) > 0) { o.achica += n(h.nominal) - n(h.orificio); o.conNom++; }
+    });
+    return Object.keys(g).map(k => {
+      const o = g[k];
+      return { k, n: o.n, holgura: Math.round(o.holg / o.n * 100) / 100,
+               achica: o.conNom ? Math.round(o.achica / o.conNom * 100) / 100 : null };
+    });
+  }
+
+  window.anandaHolgura = function () {
+    const mats = [...new Set(state.filaments.map(f => f.type).filter(Boolean))];
+    abrirModal("Anotar prueba de holgura", `
+      <p class="text-[11px] text-zinc-400">Imprimí una muestra con orificios y pasadores, dejala enfriar y medí con el calibre. Holgura = orificio real − pasador real.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block"><span class="text-[11px] text-zinc-400">Impresora</span>
+          <select id="hoImp" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 text-xs">${opcionesImpresora("")}</select></label>
+        <label class="block"><span class="text-[11px] text-zinc-400">Material</span>
+          <input id="hoMat" list="hoMats" placeholder="PLA" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 text-xs" />
+          <datalist id="hoMats">${mats.map(m => `<option value="${esc(m)}">`).join("")}</datalist></label>
+        ${campo("hoNom", "Orificio en el diseño (mm)", "", "10", "number")}
+        ${campo("hoOri", "Orificio real (mm)", "", "9.8", "number")}
+        ${campo("hoPas", "Pasador real (mm)", "", "9.6", "number")}
+        <label class="block"><span class="text-[11px] text-zinc-400">Cómo encajó</span>
+          <select id="hoEnc" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5 text-xs">
+            <option>Justo</option><option>Apretado</option><option>Suelto</option><option>No entra</option></select></label>
+      </div>
+      ${campo("hoNota", "Nota (opcional)", "", "Ej: orientación vertical")}`,
+      `<button onclick="anandaCalidad()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Volver</button>
+       <button onclick="anandaGuardarHolgura()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Guardar</button>`);
+  };
+
+  window.anandaGuardarHolgura = function () {
+    const v = k => String((el(k) || {}).value || "").trim();
+    const ori = n(v("hoOri")), pas = n(v("hoPas"));
+    if (!(ori > 0) || !(pas > 0)) return aviso("Poné el orificio real y el pasador real.", "⚠️");
+    const L = holguras().slice();
+    L.unshift({ id: uid("HOL"), fecha: hoyCal(), impresora: v("hoImp"), material: v("hoMat"),
+                nominal: n(v("hoNom")) || "", orificio: ori, pasador: pas, encaje: v("hoEnc"), nota: v("hoNota") });
+    if (L.length > 300) L.length = 300;
+    state.settings.holguras = L;
+    persistState();
+    aviso(`Holgura anotada: ${Math.round((ori - pas) * 100) / 100} mm.`, "📏");
+    window.anandaCalidad();
+  };
+
+  window.anandaBorrarHolgura = function (id) {
+    if (!confirm("¿Borrar esta medición?")) return;
+    state.settings.holguras = holguras().filter(h => h.id !== id);
+    persistState();
+    window.anandaCalidad();
+  };
+
+  window.anandaBorrarPerfil = function (id) {
+    if (!confirm("¿Borrar este perfil probado?")) return;
+    state.settings.perfilesImp = lista("perfilesImp").filter(p => p.id !== id);
+    persistState();
+    window.anandaCalidad();
+  };
+
+  /* ---------- la ventana que junta todo ---------- */
+
+  window.anandaCalidad = function () {
+    const secar = bobinasParaSecar();
+    const imps = impresoras();
+    const perf = lista("perfilesImp");
+    const hol = holguras();
+    const R = resumenHolguras();
+    const sec = (t, cuerpo) => `<div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 space-y-2"><p class="text-xs font-bold text-white">${t}</p>${cuerpo}</div>`;
+    const filaImp = i => {
+      const d = i.calibrada ? diasDesde(i.calibrada) : null;
+      const vence = d == null || d >= DIAS_CALIB;
+      return `<div class="flex items-center gap-2">
+        <div class="flex-1 min-w-0"><p class="text-zinc-100 font-bold truncate">${esc(i.nombre)}</p>
+          <p class="text-[10px] ${vence ? "text-amber-300" : "text-zinc-500"}">${i.calibrada ? `Calibrada hace ${d} día(s)` : "Nunca calibrada"}${vence ? " · toca calibrar" : ""}</p></div>
+        <button onclick="anandaCalibrar('${esc(i.id)}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Calibrar</button>
+        <button onclick="anandaQuitarImpresora('${esc(i.id)}')" class="text-zinc-500 hover:text-red-300 text-[11px] px-1" title="Quitar">✕</button></div>`;
+    };
+    abrirModal("Calidad de impresión", `
+      ${sec("💧 Bobinas para secar", secar.length
+        ? secar.map(f => { const h = humedadBobina(f); return `<div class="flex items-center gap-2"><p class="flex-1 text-[11px] text-zinc-200">${esc(f.brand)} ${esc(f.type)} ${esc(f.color)} <span class="text-amber-300">(${h.dias} días)</span></p>
+            <button onclick="anandaHumedad('${esc(f.id)}')" class="px-2 py-1 rounded-lg bg-zinc-800 text-zinc-100 text-[11px]">Anotar</button></div>`; }).join("")
+        : `<p class="text-[11px] text-zinc-500">Ninguna. Anotá cuándo abrís cada bobina (botón 💧 en el stock) y te aviso cuando toque secarla.</p>`)}
+      ${sec("🛠️ Impresoras y calibración", `
+        ${imps.length ? imps.map(filaImp).join("") : `<p class="text-[11px] text-zinc-500">Cargá tus impresoras para llevar la calibración y usarlas en perfiles y holguras.</p>`}
+        <div class="flex gap-2 pt-1"><input id="caNuevaImp" placeholder="Ej: K1 Max" class="input-dark flex-1 px-2.5 py-2 rounded-xl text-xs" />
+          <button onclick="anandaNuevaImpresora()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Agregar</button></div>`)}
+      ${sec(`✓ Perfiles probados (${perf.length})`, perf.length
+        ? `<div class="space-y-1 max-h-48 overflow-y-auto pr-1">${perf.slice(0, 40).map(p => `<div class="flex items-center gap-2">
+            <p class="flex-1 min-w-0 text-[11px] text-zinc-200 truncate">${esc(p.marca)} ${esc(p.material)} ${esc(p.linea)} ${esc(p.color)} — <strong>${esc(p.boquilla || "?")}°/${esc(p.cama || "?")}°</strong> <span class="text-zinc-500">${esc(p.impresora || "")} ${esc(p.fecha || "")}</span></p>
+            <button onclick="anandaBorrarPerfil('${esc(p.id)}')" class="text-zinc-500 hover:text-red-300 text-[11px] px-1">✕</button></div>`).join("")}</div>`
+        : `<p class="text-[11px] text-zinc-500">Todavía ninguno. En el stock, tocá "Parámetros" en una bobina y después "Guardar perfil probado".</p>`)}
+      ${sec("📏 Holguras para piezas con encaje", `
+        ${R.length ? R.map(r => `<p class="text-[11px] text-zinc-200"><strong>${esc(r.k)}</strong>: holgura ${r.holgura} mm${r.achica != null && r.achica > 0 ? ` · los agujeros salen ${r.achica} mm más chicos: agrandalos eso en el diseño` : ""} <span class="text-zinc-500">(${r.n} prueba/s)</span></p>`).join("")
+          : `<p class="text-[11px] text-zinc-500">Sin mediciones. Sirve para vidrios de yerbera, vela LED, argollas y todo lo que encastra.</p>`}
+        ${hol.length ? `<details><summary class="text-[11px] text-zinc-400 cursor-pointer">Ver mediciones</summary><div class="space-y-1 pt-1">${hol.slice(0, 30).map(h => `<div class="flex items-center gap-2"><p class="flex-1 text-[11px] text-zinc-300">${esc(h.fecha)} · ${esc(h.impresora || "-")} · ${esc(h.material || "-")} · ${h.nominal ? esc(h.nominal) + " → " : ""}${esc(h.orificio)} / ${esc(h.pasador)} mm · ${esc(h.encaje || "")}</p><button onclick="anandaBorrarHolgura('${esc(h.id)}')" class="text-zinc-500 hover:text-red-300 text-[11px] px-1">✕</button></div>`).join("")}</div></details>` : ""}
+        <button onclick="anandaHolgura()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Anotar una prueba de holgura</button>`)}
+      <details class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3"><summary class="text-xs font-bold text-white cursor-pointer">🌡 Guía rápida de temperaturas</summary>
+        <div class="pt-2 space-y-1">${Object.keys(TEMP_GUIA).map(k => { const g = TEMP_GUIA[k]; return `<p class="text-[11px] text-zinc-300"><strong>${k === "PA" ? "Nylon" : k}</strong>: boquilla ${rangoTxt(g.n, "°C")}, cama ${rangoTxt(g.c, "°C")}, empezar en ${g.ini} °C. <span class="text-zinc-500">${esc(g.tip)}</span></p>`; }).join("")}
+        <p class="text-[10px] text-zinc-500 pt-1">Valores generales de partida. Cambiá un solo ajuste por prueba (de a 5 °C). Orden: temperatura → retracción → flujo → velocidad. El perfil de la marca y tu perfil probado mandan.</p></div></details>`,
+      `<button onclick="anandaVerFallas()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">Impresiones falladas</button>
+       <button onclick="anandaCerrarModalT()" class="flex-1 px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
+  };
+
+  /* ---------- en Inicio: avisos y el botón ---------- */
+
+  function calidadEnInicio() {
+    const caja = el("panel-inicio");
+    if (!caja) return;
+    const cards = caja.querySelectorAll(":scope > .card-dark");
+    const resolver = [...cards].find(c => /Para resolver/.test((c.querySelector("h3") || {}).textContent || ""));
+    if (resolver && !resolver.querySelector(".anandaAvisoCalidad")) {
+      const A = [];
+      const secar = bobinasParaSecar();
+      if (secar.length) A.push(alerta("medio", "💧", `${secar.length} bobina(s) para secar`,
+        secar.slice(0, 3).map(f => `${esc(f.type)} ${esc(f.color)}`).join(" · "), "anandaCalidad()", "Ver"));
+      const venc = calibVencidas();
+      if (venc.length) A.push(alerta("bajo", "🛠️", `${venc.length} impresora(s) para calibrar`,
+        venc.slice(0, 3).map(i => esc(i.nombre)).join(" · "), "anandaCalidad()", "Ver"));
+      if (A.length) {
+        const nada = [...resolver.querySelectorAll("p")].find(p => /No hay nada pendiente/.test(p.textContent));
+        if (nada) nada.remove();
+        resolver.insertAdjacentHTML("beforeend", `<div class="anandaAvisoCalidad space-y-2">${A.join("")}</div>`);
+      }
+    }
+    if (!el("anandaBtnCalidad")) {
+      const atajos = [...cards].find(c => /Atajos/.test((c.querySelector("h3") || {}).textContent || ""));
+      const grid = atajos && atajos.querySelector(".grid");
+      if (grid) grid.insertAdjacentHTML("beforeend", `
+        <button id="anandaBtnCalidad" onclick="anandaCalidad()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Calidad de impresión</button>`);
+    }
+  }
+
+  const inicioCalidad = pintarInicio;
+  pintarInicio = function () {
+    const r = inicioCalidad.apply(this, arguments);
+    try { calidadEnInicio(); } catch (e) { console.warn("calidad inicio:", e); }
+    return r;
+  };
+
+  const tabCalidad = typeof setAdminTab === "function" ? setAdminTab : null;
+  if (tabCalidad) {
+    setAdminTab = function (id) {
+      const r = tabCalidad.apply(this, arguments);
+      try {
+        if (id === "inicio") calidadEnInicio();
+        if (id === "stock") calidadEnStock();
+      } catch (e) {}
+      return r;
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
