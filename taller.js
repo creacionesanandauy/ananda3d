@@ -373,7 +373,7 @@
       const c = map[k] || (map[k] = { nombre: nom, pedidos: 0, gastado: 0, ultimo: "", debe: 0 });
       c.pedidos++;
       if (o.status === "Vendido") c.gastado += n(o.total);
-      if (o.status !== "Cancelado") c.debe += Math.max(0, n(o.total) - n(o.deposit));
+      if (o.status !== "Cancelado" && o.status !== "Vendido" && o.status !== "Regalo") c.debe += Math.max(0, n(o.total) - n(o.deposit));
       const f = o.soldDate || o.date || "";
       if (f > c.ultimo) c.ultimo = f;
     });
@@ -11990,8 +11990,9 @@ Inhalá contando cuatro y sostené cuatro."
        "En Producción" · "Listo" (se ve "Pronto") · "Vendido" (se ve "Pago")
        "Regalo" (nuevo: regalo o gratis, cobra $0) · "Cancelado"               */
 
-  const NOMBRE_ESTADO = { "En Producción": "En producción", "Listo": "Pronto", "Vendido": "Pago", "Regalo": "Regalo / gratis", "Cancelado": "Cancelado" };
+  const NOMBRE_ESTADO = { "En Producción": "En producción", "Listo": "Pronto", "Entregado": "Entregado sin cobrar", "Vendido": "Pago", "Regalo": "Regalo / gratis", "Cancelado": "Cancelado" };
   try { if (typeof ORDER_STATUSES !== "undefined" && !ORDER_STATUSES.includes("Regalo")) ORDER_STATUSES.splice(3, 0, "Regalo"); } catch (e) {}
+  try { if (typeof ORDER_STATUSES !== "undefined" && !ORDER_STATUSES.includes("Entregado")) ORDER_STATUSES.splice(ORDER_STATUSES.indexOf("Vendido"), 0, "Entregado"); } catch (e) {}
 
   function opcionesEstado(sel) {
     return Object.keys(NOMBRE_ESTADO).map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${NOMBRE_ESTADO[k]}</option>`).join("");
@@ -12477,6 +12478,102 @@ Inhalá contando cuatro y sostené cuatro."
       return r;
     };
   }
+
+
+  /* ======================= balance: sin cobrar, descuentos y regalos =======================
+     - "Entregado sin cobrar": nuevo estado de pedido; se lista como deuda hasta que pasa a Pago.
+     - Descuentos: diferencia entre precio de lista y lo cobrado en las ventas pagas del mes.
+     - Regalos / 100%: lo que valían, lo que costó hacerlos (material, luz, máquina).
+     - Costo de producción total = costo de lo vendido + costo de lo regalado.
+     Los regalos con estado "Regalo" no estaban en el costo: ahora restan de la ganancia real. */
+
+  function valorLista(o) {
+    if (n(o.listTotal) > 0) return n(o.listTotal);
+    if (n(o.precioAntesRegalo) > 0) return n(o.precioAntesRegalo);
+    const art = state.articles.find(a => a.id === o.articleId);
+    const q = n(o.qty) || 1;
+    try { if (art && typeof getUnitTierPrice === "function") return n(getUnitTierPrice(art, q)) * q; } catch (e) {}
+    return n(o.total) + n(o.discount);
+  }
+  const esRegalo = o => o.status === "Regalo" || (o.modo100 && o.status !== "Cancelado");
+
+  function extrasMes(m) {
+    const pagas = ventasDelMes(m).filter(o => !o.modo100);
+    let lista = 0, cobrado = 0, desc = 0, conDesc = 0;
+    pagas.forEach(o => {
+      const li = valorLista(o), co = n(o.total);
+      const d = Math.max(0, n(o.discount) || (li - co));
+      lista += co + d; cobrado += co; desc += d; if (d > 0) conDesc++;
+    });
+    const regalos = state.orders.filter(o => esRegalo(o) && delMes(o.soldDate || o.date, m));
+    const regValor = regalos.reduce((a, o) => a + valorLista(o), 0);
+    const regCosto = regalos.reduce((a, o) => a + costoDeVenta(o), 0);
+    const regFuera = regalos.filter(o => o.status === "Regalo").reduce((a, o) => a + costoDeVenta(o), 0);
+    const deben = state.orders.filter(o => o.status === "Entregado");
+    const debeTotal = deben.reduce((a, o) => a + Math.max(0, n(o.total) - n(o.deposit)), 0);
+    const costoVendido = ventasDelMes(m).reduce((a, o) => a + costoDeVenta(o), 0);
+    return {
+      desc, conDesc, lista, cobrado, descPct: lista > 0 ? Math.round(desc * 1000 / lista) / 10 : 0,
+      regalos, regValor, regCosto, regFuera,
+      deben, debeTotal,
+      costoProd: costoVendido + regFuera,
+      regaladoTotal: desc + regValor
+    };
+  }
+
+  function extrasHTML(m) {
+    const x = extrasMes(m);
+    const fila = (a, b, c) => `<div class="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 border border-zinc-800">
+        <span class="min-w-0 flex-1"><span class="block text-white truncate">${a}</span><span class="text-zinc-400">${b}</span></span>
+        <span class="font-bold shrink-0">${c}</span></div>`;
+    return `
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        ${tarjeta("Costo de producción total", "-" + pesos(x.costoProd), "text-amber-400", "lo vendido + lo regalado")}
+        ${tarjeta("Descuentos dados", "-" + pesos(x.desc), "text-amber-400", x.conDesc ? `${x.conDesc} venta(s) · ${x.descPct}% de lo que valían` : "sin descuentos este mes")}
+        ${tarjeta("Regalos / 100%", x.regalos.length + " artículo(s)", "text-pink-300", x.regalos.length ? `valían ${pesos(x.regValor)} · costaron ${pesos(x.regCosto)}` : "nada regalado este mes")}
+        ${tarjeta("Plata que dejaste de cobrar", pesos(x.regaladoTotal), "text-pink-300", "descuentos + valor de lo regalado")}
+        ${tarjeta("Entregado sin cobrar", pesos(x.debeTotal), x.debeTotal > 0 ? "text-rose-400" : "text-emerald-400", x.deben.length ? x.deben.length + " pedido(s), de cualquier mes" : "nadie te debe")}
+      </div>
+      ${x.deben.length ? `<div class="card-dark rounded-2xl p-4 space-y-2">
+        <h4 class="font-bold text-white text-sm">Entregado y todavía sin cobrar</h4>
+        <div class="space-y-1.5 text-xs">${x.deben.map(o => fila(esc((o.client || "Cliente") + " · " + (o.articleName || "")),
+          esc(o.date || "") + (n(o.deposit) > 0 ? " · seña " + pesos(o.deposit) : ""),
+          `<span class="text-rose-400">${pesos(Math.max(0, n(o.total) - n(o.deposit)))}</span>`)).join("")}</div>
+        <p class="text-[11px] text-zinc-500">Cuando te paguen, cambiá el pedido a "Pago" y pasa a las ventas.</p></div>` : ""}
+      ${x.regalos.length ? `<div class="card-dark rounded-2xl p-4 space-y-2">
+        <h4 class="font-bold text-white text-sm">Regalado en ${esc(m)}</h4>
+        <div class="space-y-1.5 text-xs">${x.regalos.map(o => fila(esc((o.articleName || "") + " · " + (o.client || "")),
+          `${n(o.qty) || 1} unid. · valía ${pesos(valorLista(o))}`,
+          `<span class="text-amber-400">-${pesos(costoDeVenta(o))}</span>`)).join("")}</div>
+        <p class="text-[11px] text-zinc-500">El número de la derecha es lo que te costó hacerlo. Ya está restado de la ganancia real.</p></div>` : ""}`;
+  }
+
+  const pintarBalanceBase = pintarBalance;
+  pintarBalance = function () {
+    pintarBalanceBase();
+    const c = el("anandaBalanceExtra");
+    if (!c) return;
+    const m = mesElegido();
+    const x = extrasMes(m);
+    /* ganancia real: también resta lo que costaron los regalos que no estaban en las ventas */
+    if (x.regFuera > 0) {
+      const r = resumenMes(m);
+      const neto = r.neto - x.regFuera;
+      c.querySelectorAll(".card-dark").forEach(t => {
+        const s = t.querySelector("span");
+        if (s && s.textContent.trim() === "Ganancia real") {
+          const p = t.querySelector("p");
+          p.textContent = pesos(neto);
+          p.className = "text-xl font-extrabold mt-1 " + (neto >= 0 ? "text-white" : "text-rose-400");
+          const pie = t.querySelectorAll("p")[1];
+          if (pie) pie.textContent = "margen - gastos - comisiones - merma - regalos + envíos";
+        }
+      });
+    }
+    let e = el("anandaBalanceExtra2");
+    if (!e) { e = document.createElement("div"); e.id = "anandaBalanceExtra2"; e.className = "space-y-3"; c.prepend(e); }
+    e.innerHTML = extrasHTML(m);
+  };
 
   /* ======================= arranque ======================= */
 
