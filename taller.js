@@ -5348,7 +5348,7 @@
     const L = [];
     if (mat) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="layers" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Material: <strong class="text-white">${esc(mat)}</strong></span></p>`);
     if (ins.length) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="package" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Incluye: <strong class="text-white">${esc(ins.join(", "))}</strong></span></p>`);
-    if (art.descripcion) L.push(`<p class="text-xs text-zinc-400 leading-relaxed">${esc(art.descripcion)}</p>`);
+    if (art.descripcion) L.push(`<p class="ananda-desc text-xs text-zinc-400 leading-relaxed whitespace-pre-line" onclick="this.classList.toggle('abierta')">${esc(art.descripcion)}</p>`);
     return L.join("");
   }
 
@@ -12253,6 +12253,119 @@ Inhalá contando cuatro y sostené cuatro."
     window.renderOrders = function () {
       const r = pedidos100.apply(this, arguments);
       try { casillaPedido100(); } catch (e) {}
+      return r;
+    };
+  }
+
+
+  /* ======================= vista del cliente más compacta =======================
+     En el celular la cabecera ocupaba media pantalla. Para el cliente (sin
+     sesión): letra y botones más chicos, la cabecera no queda pegada arriba,
+     primero la frase, después la práctica y las láminas resumidas con
+     "ver completa", y abajo todo el catálogo.                               */
+
+  const ABIERTAS = {};   /* lo que el cliente desplegó, para que no se cierre al repintar */
+
+  function estiloCliente() {
+    if (el("anandaEstiloCliente")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloCliente";
+    s.textContent = `
+      @media (max-width: 768px) {
+        html.ananda-cliente:root { font-size: 15px !important; }
+        html.ananda-cliente header { position: static !important; }
+        html.ananda-cliente header > div { padding-top: .5rem; padding-bottom: .5rem; gap: .5rem; }
+        html.ananda-cliente header a, html.ananda-cliente header button {
+          min-height: 0 !important; padding: .3rem .6rem !important; font-size: .75rem !important; border-radius: .7rem !important; }
+        html.ananda-cliente header h1 { font-size: 1.05rem !important; }
+        html.ananda-cliente header p { font-size: .68rem !important; }
+        html.ananda-cliente header img, html.ananda-cliente header svg { max-height: 2.4rem; }
+        html.ananda-cliente header .w-11 { width: 2.4rem; height: 2.4rem; }
+        html.ananda-cliente #publicStoreView button, html.ananda-cliente #publicStoreView a { min-height: 0 !important; }
+      }
+      .ananda-plegada { position: relative; overflow: hidden; }
+      .ananda-plegada::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4rem;
+        background: linear-gradient(to bottom, rgba(13,13,18,0), rgba(13,13,18,.97)); pointer-events: none; }
+      .ananda-desplegar { display: block; width: 100%; margin-top: .4rem; padding: .45rem .8rem; border-radius: .8rem;
+        font-size: .78rem; font-weight: 700; color: rgb(233,213,255); background: rgba(88,28,135,.35);
+        border: 1px solid rgba(126,34,206,.5); }
+      html.ananda-cliente .ananda-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+      html.ananda-cliente .ananda-desc.abierta { display: block; -webkit-line-clamp: unset; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  function esCliente() {
+    try { return !(typeof isAdminView !== "undefined" && isAdminView); } catch (e) { return true; }
+  }
+
+  function plegar(caja, clave, alto, textoVer) {
+    if (!caja) return;
+    const sig = caja.nextElementSibling;
+    if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) sig.remove();
+    if (ABIERTAS[clave]) { caja.classList.remove("ananda-plegada"); caja.style.maxHeight = ""; }
+    else { caja.classList.add("ananda-plegada"); caja.style.maxHeight = alto; }
+    caja.insertAdjacentHTML("afterend",
+      `<button type="button" class="ananda-desplegar" onclick="anandaDesplegar('${clave}')">${ABIERTAS[clave] ? "Mostrar menos ▲" : textoVer + " ▼"}</button>`);
+  }
+
+  window.anandaDesplegar = function (clave) {
+    ABIERTAS[clave] = !ABIERTAS[clave];
+    try { ordenCliente(); } catch (e) {}
+    if (!ABIERTAS[clave]) { const c = el(CAJAS_CLIENTE[clave].id); if (c) c.scrollIntoView({ block: "nearest" }); }
+  };
+
+  const CAJAS_CLIENTE = {
+    practica: { id: "anandaPractica", alto: "11rem", ver: "Leer la práctica completa" },
+    kriya: { id: "anandaKriya", alto: "15rem", ver: "Ver la práctica ilustrada" },
+    clases: { id: "anandaClases", alto: "15rem", ver: "Ver la clase ilustrativa" }
+  };
+
+  function ordenCliente() {
+    const html = document.documentElement;
+    if (!esCliente()) { html.classList.remove("ananda-cliente"); return; }
+    html.classList.add("ananda-cliente");
+    estiloCliente();
+    document.querySelectorAll(".ananda-desplegar").forEach(b => b.remove());
+    /* la frase, la práctica y las láminas van antes del catálogo */
+    const tabs = el("pubSec-stock");
+    const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
+    const piezas = ["anandaFrase", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    if (catalogo && catalogo.parentElement) {
+      piezas.forEach(p => {
+        /* el botón de desplegar viaja con su caja */
+        const sig = p.nextElementSibling;
+        catalogo.parentElement.insertBefore(p, catalogo);
+        if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) catalogo.parentElement.insertBefore(sig, catalogo);
+      });
+    }
+    Object.keys(CAJAS_CLIENTE).forEach(k => {
+      const c = CAJAS_CLIENTE[k];
+      plegar(el(c.id), k, c.alto, c.ver);
+    });
+  }
+
+  const practicaCompacta = cajaPractica;
+  cajaPractica = function () {
+    const r = practicaCompacta.apply(this, arguments);
+    try { ordenCliente(); } catch (e) { console.warn("cliente compacto:", e); }
+    return r;
+  };
+
+  const tiendaCompacta = window.renderPublicStore;
+  if (typeof tiendaCompacta === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaCompacta.apply(this, arguments);
+      try { ordenCliente(); } catch (e) {}
+      return r;
+    };
+  }
+
+  const modoCompacto = window.updateModeVisibility;
+  if (typeof modoCompacto === "function") {
+    window.updateModeVisibility = function () {
+      const r = modoCompacto.apply(this, arguments);
+      try { ordenCliente(); } catch (e) {}
       return r;
     };
   }
