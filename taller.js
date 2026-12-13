@@ -11984,6 +11984,155 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= pedidos arriba, editables y con más estados =======================
+     Estados guardados (no cambian, para no romper el balance):
+       "En Producción" · "Listo" (se ve "Pronto") · "Vendido" (se ve "Pago")
+       "Regalo" (nuevo: regalo o gratis, cobra $0) · "Cancelado"               */
+
+  const NOMBRE_ESTADO = { "En Producción": "En producción", "Listo": "Pronto", "Vendido": "Pago", "Regalo": "Regalo / gratis", "Cancelado": "Cancelado" };
+  try { if (typeof ORDER_STATUSES !== "undefined" && !ORDER_STATUSES.includes("Regalo")) ORDER_STATUSES.splice(3, 0, "Regalo"); } catch (e) {}
+
+  function opcionesEstado(sel) {
+    return Object.keys(NOMBRE_ESTADO).map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${NOMBRE_ESTADO[k]}</option>`).join("");
+  }
+
+  /* regalo: el total pasa a 0 y se guarda lo que valía, por si se vuelve atrás */
+  const estadoOriginalReg = window.setOrderStatus;
+  if (typeof estadoOriginalReg === "function") {
+    window.setOrderStatus = function (id, status) {
+      const o = state.orders.find(x => x.id === id);
+      if (o && status === "Regalo" && o.status !== "Regalo") {
+        o.precioAntesRegalo = n(o.total);
+        o.total = 0;
+        o.soldDate = localDateStr();
+      } else if (o && o.status === "Regalo" && status !== "Regalo" && o.precioAntesRegalo != null) {
+        o.total = n(o.precioAntesRegalo);
+        delete o.precioAntesRegalo;
+      }
+      return estadoOriginalReg.apply(this, arguments);
+    };
+  }
+
+  function ordenarPanelPedidos() {
+    const panel = el("panel-orders"), lista = el("ordersListContainer");
+    if (!panel || !lista) return;
+    let tit = el("anandaTituloPedidos");
+    if (!tit) {
+      lista.insertAdjacentHTML("beforebegin", `<h2 id="anandaTituloPedidos" class="text-base font-bold text-white">Pedidos</h2>`);
+      tit = el("anandaTituloPedidos");
+    }
+    const form = el("ordDate") && el("ordDate").closest(".card-dark");
+    const clientes = el("anandaBtnClientes") && el("anandaBtnClientes").parentElement;
+    /* orden: título, botones, lista de pedidos, cargar pedido, y después lo demás (para comprar al final) */
+    const arriba = [tit, clientes, lista, form].filter(Boolean);
+    arriba.slice().reverse().forEach(x => panel.prepend(x));
+    const compras = el("anandaSugeridos");
+    if (compras) panel.appendChild(compras);
+    /* las etiquetas de estado con los nombres nuevos */
+    lista.querySelectorAll("select[data-id]").forEach(sel => {
+      [...sel.options].forEach(o => { if (NOMBRE_ESTADO[o.value]) o.textContent = NOMBRE_ESTADO[o.value]; });
+    });
+    const est = el("ordStatus");
+    if (est && !est.dataset.nuevo) { est.dataset.nuevo = "1"; est.innerHTML = opcionesEstado("En Producción").replace(/<option value="Cancelado"[^>]*>[^<]*<\/option>/, ""); }
+  }
+
+  function adornarPedidos() {
+    const cajas = document.querySelectorAll("#ordersListContainer > .card-dark");
+    state.orders.forEach((o, i) => {
+      const caja = cajas[i];
+      if (!caja || caja.querySelector(".ped-editar")) return;
+      const txt = caja.querySelector("div");
+      if (txt && o.color && !caja.querySelector(".ped-color")) {
+        txt.insertAdjacentHTML("beforeend", `<p class="ped-color text-[11px] text-zinc-300 mt-0.5">🎨 ${esc(o.color)}</p>`);
+      }
+      if (o.status === "Regalo" && txt) txt.insertAdjacentHTML("beforeend", `<p class="text-[11px] text-pink-300 mt-0.5">🎁 Regalo / gratis${o.precioAntesRegalo ? ` (valía ${pesos(o.precioAntesRegalo)})` : ""}</p>`);
+      const borrar = caja.querySelector('[onclick^="deleteOrder"]');
+      const btn = `<button type="button" data-id="${esc(o.id)}" onclick="anandaEditarPedido(this.dataset.id)" class="ped-editar px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>`;
+      if (borrar) borrar.insertAdjacentHTML("beforebegin", btn);
+      else caja.insertAdjacentHTML("beforeend", btn);
+    });
+  }
+
+  window.anandaEditarPedido = function (id) {
+    const o = state.orders.find(x => x.id === id);
+    if (!o) return;
+    const art = state.articles.find(a => a.id === o.articleId);
+    let cols = [];
+    try { cols = art ? coloresOfrecidos(art).map(c => c.color) : []; } catch (e) {}
+    if (!cols.length) cols = coloresDisponibles().map(f => f.color);
+    window.__pedEdit = id;
+    abrirModal(`Editar pedido ${o.id}`, `
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block col-span-2"><span class="text-zinc-400">Cliente</span>
+          <input id="peCliente" type="text" value="${esc(o.client || "")}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block"><span class="text-zinc-400">Día del pedido</span>
+          <input id="peFecha" type="date" value="${esc(o.date || "")}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block"><span class="text-zinc-400">Entregar el</span>
+          <input id="peEntrega" type="date" value="${esc(o.dueDate || "")}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block col-span-2"><span class="text-zinc-400">Color</span>
+          <input id="peColor" type="text" list="peColores" value="${esc(o.color || "")}" placeholder="Elegí o escribí el color" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" />
+          <datalist id="peColores">${cols.map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist></label>
+        <label class="block"><span class="text-zinc-400">Estado</span>
+          <select id="peEstado" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5">${opcionesEstado(o.status)}</select></label>
+        <label class="block"><span class="text-zinc-400">Total ($)</span>
+          <input id="peTotal" type="number" min="0" value="${n(o.total)}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+        <label class="block col-span-2"><span class="text-zinc-400">Seña cobrada ($)</span>
+          <input id="peSenia" type="number" min="0" value="${n(o.deposit)}" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
+      </div>
+      <p class="text-[11px] text-zinc-500">"Regalo / gratis" deja el total en $0 y no suma a las ventas, pero el material sí se descuenta.</p>`, `
+      <button type="button" onclick="anandaGuardarPedido()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Guardar</button>`);
+  };
+
+  window.anandaGuardarPedido = function () {
+    const o = state.orders.find(x => x.id === window.__pedEdit);
+    if (!o) return cerrarModalT();
+    const v = id => ((el(id) || {}).value || "").trim();
+    o.client = v("peCliente") || o.client;
+    if (v("peFecha")) o.date = v("peFecha");
+    if (v("peEntrega")) o.dueDate = v("peEntrega"); else delete o.dueDate;
+    if (v("peColor")) o.color = v("peColor"); else delete o.color;
+    const senia = n(v("peSenia")); if (senia > 0) o.deposit = senia; else delete o.deposit;
+    const estado = v("peEstado") || o.status;
+    if (estado !== "Regalo") o.total = n(v("peTotal"));
+    cerrarModalT();
+    if (estado !== o.status) setOrderStatus(o.id, estado);
+    else { persistState(); try { refreshAllUI(); } catch (e) {} aviso("Pedido actualizado.", "✅"); }
+  };
+
+  const crearRegalo = window.createOrder;
+  if (typeof crearRegalo === "function") {
+    window.createOrder = function () {
+      const regalo = ((el("ordStatus") || {}).value) === "Regalo";
+      const antes = state.orders.length;
+      const r = crearRegalo.apply(this, arguments);
+      if (regalo && state.orders.length > antes) {
+        const o = state.orders[0];
+        o.precioAntesRegalo = n(o.total); o.total = 0; o.soldDate = o.date || localDateStr();
+        persistState(); try { refreshAllUI(); } catch (e) {}
+      }
+      return r;
+    };
+  }
+
+  const ordenesArriba = window.renderOrders;
+  if (typeof ordenesArriba === "function") {
+    window.renderOrders = function () {
+      ordenesArriba.apply(this, arguments);
+      try { adornarPedidos(); ordenarPanelPedidos(); } catch (e) { console.warn("pedidos arriba:", e); }
+      try { const b = el("badgePendingOrders"); if (b) b.textContent = state.orders.filter(o => o.status === "En Producción" || o.status === "Listo").length; } catch (e) {}
+    };
+  }
+
+  const tabPedidos = typeof setAdminTab === "function" ? setAdminTab : null;
+  if (tabPedidos) {
+    setAdminTab = function (id) {
+      const r = tabPedidos.apply(this, arguments);
+      if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} }
+      return r;
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
