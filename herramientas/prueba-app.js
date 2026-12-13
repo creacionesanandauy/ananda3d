@@ -24,7 +24,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     await pg.evaluate(t => { try { setAdminTab(t); } catch (e) {} }, t); await pg.waitForTimeout(300);
     (await recolectar()).forEach(c => todas.add(c));
   }
-  for (const f of ['anandaCalidad()', "anandaVerParametros('F1')", 'anandaFalla()', 'anandaVerFallas()', 'anandaPresupuesto()', 'anandaVentaMulti()', 'anandaCola()']) {
+  for (const f of ['anandaCalidad()', "anandaVerParametros('F1')", 'anandaFalla()', 'anandaVerFallas()', 'anandaPresupuesto()', 'anandaVentaMulti()', 'anandaCola()', 'anandaReporteLikes()']) {
     await pg.evaluate(f => { try { eval(f); } catch (e) {} }, f); await pg.waitForTimeout(200);
     (await recolectar()).forEach(c => todas.add(c));
   }

@@ -12418,10 +12418,22 @@ Inhalá contando cuatro y sostené cuatro."
     const mio = !!misLikes()[clave];
     const tot = n(LIKES[clave]);
     return `<button type="button" data-like="${esc(clave)}" onclick="event.stopPropagation(); anandaLike(this.dataset.like)"
-      class="ananda-like inline-flex items-center gap-1 ${chico ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"} rounded-full border font-bold transition
-      ${mio ? "bg-pink-600/30 border-pink-500/70 text-pink-200" : "bg-zinc-900/80 border-zinc-700 text-zinc-300 hover:border-pink-500/60"}"
-      title="${mio ? "Ya te gusta · tocá para sacarlo" : "Me gusta"}">${mio ? "♥" : "♡"}<span>${tot > 0 ? tot : ""}</span></button>`;
+      class="ananda-like inline-flex items-center justify-center gap-1.5 rounded-full border-2 font-bold shadow-lg transition active:scale-95
+      ${mio ? "bg-pink-600/40 border-pink-500 text-pink-100" : "bg-zinc-900/90 border-zinc-600 text-zinc-200 hover:border-pink-500/70"}"
+      title="${mio ? "Ya te gusta · tocá para sacarlo" : "Me gusta"}" aria-label="${mio ? "Quitar me gusta" : "Me gusta"}"><span>${mio ? "♥" : "♡"}</span><span>${tot > 0 ? tot : ""}</span></button>`;
   }
+
+  /* el corazón grande y fácil de tocar (le gana a las reglas compactas de la vista del cliente) */
+  (function estiloLike() {
+    if (el("anandaEstiloLike")) return;
+    const st = document.createElement("style");
+    st.id = "anandaEstiloLike";
+    st.textContent = `
+      .ananda-like, html.ananda-cliente #publicStoreView button.ananda-like { min-height: 46px !important; min-width: 58px; padding: .35rem .95rem !important;
+        font-size: 1.05rem !important; line-height: 1 !important; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+      .ananda-like > span:first-child { font-size: 1.6rem; line-height: 1; }`;
+    document.head.appendChild(st);
+  })();
 
   function ponerLikes() {
     const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases" };
@@ -12456,17 +12468,63 @@ Inhalá contando cuatro y sostené cuatro."
     } catch (e) { likesPedidos = false; }
   }
 
-  window.anandaLike = async function (clave) {
+  /* quién da el me gusta: un código al azar de este teléfono y, si quiere, su nombre.
+     Solo lo ve el administrador (obtenerReporteLikes pide la sesión del taller). */
+  const QUIEN_ID_KEY = "ananda_like_id", QUIEN_NOM_KEY = "ananda_like_nombre", QUIEN_PREG_KEY = "ananda_like_pregunte";
+  function miQuien() {
+    let id = "";
+    try { id = localStorage.getItem(QUIEN_ID_KEY) || ""; } catch (e) {}
+    if (!/^[a-z0-9]{8,24}$/.test(id)) {
+      id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/g, "").slice(0, 20);
+      try { localStorage.setItem(QUIEN_ID_KEY, id); } catch (e) {}
+    }
+    let nombre = "";
+    try { nombre = localStorage.getItem(QUIEN_NOM_KEY) || ""; } catch (e) {}
+    if (!nombre) nombre = ((el("cartCustomerName") || {}).value || "").trim();
+    return { id, nombre: nombre.slice(0, 40) };
+  }
+  function yaPregunte() { try { return !!localStorage.getItem(QUIEN_PREG_KEY); } catch (e) { return true; } }
+
+  function preguntarNombre(listo) {
+    if (miQuien().nombre || yaPregunte()) return listo();
+    try { localStorage.setItem(QUIEN_PREG_KEY, "1"); } catch (e) {}
+    const v = document.createElement("div");
+    v.id = "anandaLikeNombre";
+    v.className = "fixed inset-x-0 bottom-0 z-[60] p-3";
+    v.innerHTML = `<div class="card-dark max-w-md mx-auto rounded-2xl border border-pink-500/50 p-4 space-y-2 shadow-2xl">
+        <p class="text-sm font-bold text-white">♥ ¡Gracias por tu me gusta!</p>
+        <p class="text-xs text-zinc-400">¿Querés dejar tu nombre? Es opcional y solo lo vemos nosotros.</p>
+        <input id="anandaLikeNom" maxlength="40" placeholder="Tu nombre" class="input-dark w-full px-3 py-2 rounded-xl text-sm" />
+        <div class="flex gap-2"><button type="button" data-r="0" class="flex-1 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">Ahora no</button>
+          <button type="button" data-r="1" class="flex-1 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Listo</button></div></div>`;
+    document.body.appendChild(v);
+    const fin = (guardar) => {
+      const nom = String((el("anandaLikeNom") || {}).value || "").trim().slice(0, 40);
+      if (guardar && nom) try { localStorage.setItem(QUIEN_NOM_KEY, nom); } catch (e) {}
+      v.remove();
+      listo();
+    };
+    v.querySelectorAll("button[data-r]").forEach(b => b.addEventListener("click", () => fin(b.dataset.r === "1")));
+    const inp = el("anandaLikeNom");
+    if (inp) inp.addEventListener("keydown", e => { if (e.key === "Enter") fin(true); });
+  }
+
+  async function mandarLike(clave, delta) {
+    try {
+      const r = await gas("darLike", clave, delta, miQuien());
+      if (r && r.ok) { LIKES[clave] = n(r.total); ponerLikes(); }
+    } catch (e) { /* sin señal: queda marcado en el teléfono igual */ }
+  }
+
+  window.anandaLike = function (clave) {
     const m = misLikes();
     const sacar = !!m[clave];
     if (sacar) delete m[clave]; else m[clave] = 1;
     guardarMios(m);
     LIKES[clave] = Math.max(0, n(LIKES[clave]) + (sacar ? -1 : 1));
     ponerLikes();
-    try {
-      const r = await gas("darLike", clave, sacar ? -1 : 1);
-      if (r && r.ok) { LIKES[clave] = n(r.total); ponerLikes(); }
-    } catch (e) { /* sin señal: queda marcado en el teléfono igual */ }
+    if (sacar) mandarLike(clave, -1);
+    else preguntarNombre(() => mandarLike(clave, 1));
   };
 
   const practicaLikes = cajaPractica;
@@ -13326,6 +13384,135 @@ Inhalá contando cuatro y sostené cuatro."
     try { letraGrande(); } catch (e) { console.warn("letra práctica:", e); }
     return r;
   };
+
+
+  /* ======================= reporte de me gusta (solo taller) =======================
+     Quién dio me gusta a cada artículo, frase, práctica, práctica ilustrada (kriya) y clase.
+     Los nombres vienen del Apps Script (obtenerReporteLikes) y piden la sesión del taller:
+     ningún cliente puede ver lo que marcó otro. Los me gusta de antes del 13/12/2026 solo
+     tienen el total (en ese momento no se guardaba quién). */
+
+  function nombresDeClaves() {
+    const N = {};
+    const pon = (k, tipo, txt) => { if (k && !N[k]) N[k] = { tipo, txt: String(txt || "").trim() || "(sin título)" }; };
+    try { (state.articles || []).forEach(a => pon(claveLimpia("art", a.id), "Mercadería", a.name)); } catch (e) {}
+    try { FRASES.forEach(f => pon(claveLimpia("frase", hashTexto(f[0])), "Frase", f[0])); } catch (e) {}
+    try { [...practicas(), ...practicasBase()].forEach(p => p && pon(claveLimpia("practica", hashTexto(p.titulo)), "Práctica", p.titulo)); } catch (e) {}
+    try { kriyas().forEach(k => pon(claveLimpia("kriya", k.id), "Ilustración", k.titulo || k.nombre)); } catch (e) {}
+    try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
+    return N;
+  }
+  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase" };
+
+  function armarReporteLikes(likes, quien) {
+    const N = nombresDeClaves();
+    /* el último nombre que dejó cada teléfono, para ponérselo a todos sus me gusta */
+    const nomDe = {};
+    Object.keys(quien || {}).forEach(k => Object.keys(quien[k] || {}).forEach(id => {
+      const q = quien[k][id] || {};
+      if (q.n && (!nomDe[id] || String(q.t) > nomDe[id].t)) nomDe[id] = { n: q.n, t: String(q.t || "") };
+    }));
+    const etiqueta = id => nomDe[id] ? nomDe[id].n : "Sin nombre (" + String(id).slice(-4) + ")";
+    const claves = [...new Set([...Object.keys(likes || {}), ...Object.keys(quien || {})])];
+    const filas = claves.map(k => {
+      const tipoK = k.split(":")[0];
+      const info = N[k] || { tipo: TIPO_DE[tipoK] || tipoK, txt: "(ya no está en la lista)" };
+      const ids = Object.keys((quien || {})[k] || {});
+      const gente = ids.map(id => ({ id, nombre: etiqueta(id), t: String(((quien[k] || {})[id] || {}).t || "") }))
+        .sort((a, b) => b.t.localeCompare(a.t));
+      return { k, tipo: info.tipo, txt: info.txt, total: Math.max(n((likes || {})[k]), gente.length), gente };
+    }).filter(f => f.total > 0).sort((a, b) => b.total - a.total);
+    const personas = {};
+    filas.forEach(f => f.gente.forEach(g => {
+      const p = personas[g.id] || (personas[g.id] = { nombre: g.nombre, cosas: [], ult: "" });
+      p.cosas.push(f.tipo + ": " + f.txt);
+      if (g.t > p.ult) p.ult = g.t;
+    }));
+    return { filas, personas: Object.values(personas).sort((a, b) => b.cosas.length - a.cosas.length || b.ult.localeCompare(a.ult)) };
+  }
+
+  let filtroLikes = "Todos";
+  let ultimoReporteLikes = null;
+
+  function pintarReporteLikes() {
+    const R = ultimoReporteLikes;
+    if (!R) return;
+    const tipos = ["Todos", "Mercadería", "Frase", "Práctica", "Ilustración", "Clase"];
+    const filas = R.filas.filter(f => filtroLikes === "Todos" || f.tipo === filtroLikes);
+    const fecha = t => t ? String(t).slice(0, 10).split("-").reverse().join("/") : "";
+    const chips = tipos.map(t => `<button type="button" onclick="anandaLikesFiltro('${t}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${t === filtroLikes ? "bg-pink-600/40 border-pink-500 text-pink-100" : "bg-zinc-900 border-zinc-700 text-zinc-300"}">${t}</button>`).join("");
+    const lista = filas.length ? filas.map(f => `
+      <details class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-2.5">
+        <summary class="cursor-pointer flex items-center gap-2">
+          <span class="text-pink-300 font-bold text-sm shrink-0">♥ ${f.total}</span>
+          <span class="flex-1 min-w-0 text-[11px] text-zinc-200 truncate"><span class="text-zinc-500">${esc(f.tipo)} ·</span> ${esc(f.txt)}</span>
+        </summary>
+        <div class="pt-2 space-y-1">${f.gente.length
+          ? f.gente.map(g => `<p class="text-[11px] text-zinc-300">• ${esc(g.nombre)} <span class="text-zinc-500">${fecha(g.t)}</span></p>`).join("")
+          : ""}${f.total > f.gente.length ? `<p class="text-[10px] text-zinc-500">${f.total - f.gente.length} me gusta de antes, sin saber de quién.</p>` : ""}</div>
+      </details>`).join("") : `<p class="text-[11px] text-zinc-500">Todavía no hay me gusta acá.</p>`;
+    const gente = R.personas.length ? R.personas.slice(0, 60).map(p => `
+      <details class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-2.5">
+        <summary class="cursor-pointer text-[11px] text-zinc-200"><strong>${esc(p.nombre)}</strong> <span class="text-zinc-500">· ${p.cosas.length} me gusta · último ${fecha(p.ult)}</span></summary>
+        <div class="pt-1.5 space-y-0.5">${p.cosas.map(c => `<p class="text-[11px] text-zinc-400">♥ ${esc(c)}</p>`).join("")}</div>
+      </details>`).join("") : `<p class="text-[11px] text-zinc-500">Nadie todavía. Desde hoy se guarda quién da cada me gusta.</p>`;
+    const caja = el("anandaLikesCuerpo");
+    if (caja) caja.innerHTML = `
+      <div class="flex flex-wrap gap-1.5">${chips}</div>
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900/30 p-3 space-y-2"><p class="text-xs font-bold text-white">Lo que más gusta</p>
+        <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">${lista}</div></div>
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900/30 p-3 space-y-2"><p class="text-xs font-bold text-white">Quiénes dieron me gusta (${R.personas.length})</p>
+        <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">${gente}</div></div>
+      <p class="text-[10px] text-zinc-500">"Sin nombre" es alguien que no quiso dejar su nombre: los 4 caracteres identifican su teléfono. Esto lo ves solo vos en el taller.</p>`;
+  }
+
+  window.anandaLikesFiltro = function (t) { filtroLikes = t; pintarReporteLikes(); };
+
+  window.anandaReporteLikes = async function () {
+    abrirModal("Reporte de me gusta", `<div id="anandaLikesCuerpo" class="space-y-3"><p class="text-[11px] text-zinc-400">Cargando…</p></div>`,
+      `<button onclick="anandaCerrarModalT()" class="flex-1 px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
+    let r = null;
+    try {
+      if (typeof adminToken !== "undefined" && adminToken) r = await gas("obtenerReporteLikes", adminToken);
+    } catch (e) { r = { ok: false, error: errMsg(e) }; }
+    if (!r || !r.ok) {
+      /* sin sesión o Apps Script viejo: al menos los totales públicos */
+      let tot = {};
+      try { const t = await gas("obtenerLikes"); if (t && t.ok) tot = t.likes || {}; } catch (e) {}
+      ultimoReporteLikes = armarReporteLikes(tot, {});
+      pintarReporteLikes();
+      const caja = el("anandaLikesCuerpo");
+      if (caja) caja.insertAdjacentHTML("afterbegin", `<p class="text-[11px] text-amber-300">No pude traer los nombres${r && r.error ? " (" + esc(r.error) + ")" : ""}. Muestro solo los totales.</p>`);
+      return;
+    }
+    ultimoReporteLikes = armarReporteLikes(r.likes || {}, r.quien || {});
+    pintarReporteLikes();
+  };
+
+  function likesEnInicio() {
+    if (el("anandaBtnLikes")) return;
+    const caja = el("panel-inicio");
+    if (!caja) return;
+    const atajos = [...caja.querySelectorAll(":scope > .card-dark")].find(c => /Atajos/.test((c.querySelector("h3") || {}).textContent || ""));
+    const grid = atajos && atajos.querySelector(".grid");
+    if (grid) grid.insertAdjacentHTML("beforeend", `
+      <button id="anandaBtnLikes" onclick="anandaReporteLikes()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-pink-200 text-xs font-bold">♥ Me gusta</button>`);
+  }
+
+  const inicioLikes = pintarInicio;
+  pintarInicio = function () {
+    const r = inicioLikes.apply(this, arguments);
+    try { likesEnInicio(); } catch (e) {}
+    return r;
+  };
+  const tabLikes = typeof setAdminTab === "function" ? setAdminTab : null;
+  if (tabLikes) {
+    setAdminTab = function (id) {
+      const r = tabLikes.apply(this, arguments);
+      try { if (id === "inicio") likesEnInicio(); } catch (e) {}
+      return r;
+    };
+  }
 
 
   /* ======================= arranque ======================= */
