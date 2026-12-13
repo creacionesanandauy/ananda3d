@@ -13515,6 +13515,100 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
 
+  /* ======================= foto completa en el catálogo =======================
+     En la tienda las fotos se ven recortadas (para que las tarjetas queden
+     parejas). Al tocar la foto, o el cartel "Ver tamaño completo", se abre
+     entera a pantalla completa. Se cierra con la X, tocando afuera,
+     con la tecla Esc o con el botón "atrás" del teléfono. */
+
+  const ICONO_AMPLIAR = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>`;
+
+  function marcarFotosTienda() {
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      const img = card.querySelector(".relative > img");
+      if (!img || !img.getAttribute("src")) return;
+      const caja = img.parentElement;
+      if (caja.querySelector(".ananda-ver-foto")) return;
+      const ref = card.querySelector("[data-a]");
+      const art = ref ? (state.articles || []).find(a => a.id === ref.dataset.a) : null;
+      img.dataset.verFoto = "1";
+      if (art && art.name) img.dataset.verTitulo = art.name;
+      img.style.cursor = "zoom-in";
+      img.setAttribute("alt", art && art.name ? art.name : "Foto del producto");
+      caja.insertAdjacentHTML("beforeend",
+        `<button type="button" class="ananda-ver-foto" aria-label="Ver tamaño completo"
+          style="position:absolute; right:.5rem; bottom:.5rem; z-index:4; display:flex; align-items:center; gap:.35rem;
+                 padding:.4rem .7rem; border-radius:9999px; background:rgba(0,0,0,.78); color:#fff;
+                 font-size:12px; font-weight:700; border:1px solid rgba(255,255,255,.25); line-height:1;">${ICONO_AMPLIAR} Ver tamaño completo</button>`);
+    });
+  }
+
+  let fotoAbierta = false;
+  function cerrarFotoCompleta(desdeAtras) {
+    const v = el("anandaFotoCompleta");
+    if (!v) return;
+    v.remove();
+    document.body.style.overflow = v.dataset.overflow || "";
+    fotoAbierta = false;
+    if (!desdeAtras && history.state && history.state.anandaFoto) { try { history.back(); } catch (e) {} }
+  }
+
+  function abrirFotoCompleta(src, titulo) {
+    if (!src) return;
+    cerrarFotoCompleta(true);
+    const v = document.createElement("div");
+    v.id = "anandaFotoCompleta";
+    v.setAttribute("role", "dialog");
+    v.setAttribute("aria-modal", "true");
+    v.setAttribute("aria-label", "Foto en tamaño completo");
+    v.dataset.overflow = document.body.style.overflow || "";
+    v.style.cssText = "position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:3.5rem .5rem 1rem;";
+    v.innerHTML = `
+      <button type="button" class="ananda-cerrar-foto" aria-label="Cerrar"
+        style="position:absolute; top:.6rem; right:.6rem; width:44px; height:44px; border-radius:9999px; background:rgba(255,255,255,.15); color:#fff; font-size:26px; line-height:1; border:1px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center;">×</button>
+      <img src="${esc(src)}" referrerpolicy="no-referrer" alt="${esc(titulo || "Foto del producto")}"
+        style="max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; border-radius:.75rem; flex:0 1 auto; min-height:0;">
+      ${titulo ? `<div style="color:#e4e4e7; font-size:14px; font-weight:600; margin-top:.6rem; text-align:center; padding:0 .5rem;">${esc(titulo)}</div>` : ""}
+      <div style="color:#a1a1aa; font-size:11px; margin-top:.3rem;">Tocá afuera de la foto o la X para cerrar</div>`;
+    v.addEventListener("click", e => {
+      if (e.target.tagName === "IMG") return;
+      cerrarFotoCompleta(false);
+    });
+    document.body.appendChild(v);
+    document.body.style.overflow = "hidden";
+    fotoAbierta = true;
+    try { history.pushState({ anandaFoto: 1 }, ""); } catch (e) {}
+  }
+  window.anandaAbrirFoto = abrirFotoCompleta;
+
+  document.addEventListener("click", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const grid = t.closest("#publicGrid");
+    if (!grid) return;
+    let img = null;
+    if (t.closest(".ananda-ver-foto")) img = t.closest(".relative") && t.closest(".relative").querySelector("img[data-ver-foto]");
+    else if (t.matches("img[data-ver-foto]")) img = t;
+    if (!img) return;
+    e.preventDefault();
+    e.stopPropagation();
+    abrirFotoCompleta(img.getAttribute("src"), img.dataset.verTitulo || "");
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && fotoAbierta) cerrarFotoCompleta(false); });
+  window.addEventListener("popstate", () => { if (fotoAbierta) cerrarFotoCompleta(true); });
+
+  const tiendaFoto = window.renderPublicStore;
+  if (typeof tiendaFoto === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaFoto.apply(this, arguments);
+      try { marcarFotosTienda(); } catch (e) { console.warn("foto completa:", e); }
+      return r;
+    };
+  }
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
