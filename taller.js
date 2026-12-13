@@ -5160,7 +5160,7 @@
     const fs = filamentosCalc();
     const ins = insumosCalc();
     if (!fs.length) {
-      caja.innerHTML = `<p class="text-zinc-500">Cargá los gramos del filamento principal para ver los totales.</p>`;
+      caja.innerHTML = `<p class="text-zinc-500">Cargá los gramos de cada filamento para ver los totales.</p>`;
       return;
     }
     const tipos = new Set(fs.map(x => x.filId)).size;
@@ -5200,7 +5200,7 @@
         });
       } catch (e) { return r; }
       try { pintarTotalesReceta(); } catch (e) {}
-      if ((xg <= 0 && xh <= 0) || !(n(r.totalCost) > 0)) return r;
+      if (xg <= 0 && xh <= 0) return r;
 
       const st = state.settings;
       const prin = state.filaments.find(f => f.id === ((el("calcFilament") || {}).value)) || state.filaments[0];
@@ -11700,6 +11700,112 @@ Inhalá contando cuatro y sostené cuatro."
     if (L.length) listaTodas("Prácticas ilustrativas", L, "anandaClaseVerGrande", "🧘");
   };
 
+
+  /* ======================= calculadora: todos los filamentos iguales =======================
+     Ya no hay "filamento principal". Cada filamento de la pieza es una fila con
+     su color, gramos y tiempo. Los campos viejos de arriba quedan escondidos:
+     si algo los llena (el .3MF, por ejemplo) se pasan solos a una fila nueva.
+     Un solo lugar dice si se descuenta del stock de filamentos o no.          */
+
+  function calcEscondida(e2) { if (e2) e2.classList.add("hidden"); }
+
+  function armarCalcSinPrincipal() {
+    const caja = el("anandaReceta");
+    if (!caja) return;
+    if (!caja.dataset.sinPrin) {
+      caja.dataset.sinPrin = "1";
+      const filtro = el("calcFilterBrand");
+      calcEscondida(filtro && filtro.closest(".grid"));
+      calcEscondida(el("calcFilament"));
+      calcEscondida(el("calcFilamentTechPreview"));
+      calcEscondida(el("calcFilamentMatchCount"));
+      const g = el("calcGrams");
+      calcEscondida(g && g.closest(".grid"));
+      const lab = [...document.querySelectorAll("#panel-calc label")].find(l => /Filamento del Inventario/.test(l.textContent));
+      if (lab) lab.textContent = "1. Filamentos de la pieza";
+      const tit = caja.querySelector("span.text-\\[11px\\].font-semibold");
+      if (tit) tit.textContent = "Filamentos y colores";
+      const nota = [...caja.querySelectorAll("p")].find(p => /principal/.test(p.textContent));
+      if (nota) nota.textContent = "Sumá una fila por cada filamento o color que usa la pieza, con sus gramos y su tiempo. Abajo ves el total.";
+      /* el botón suelto de descontar se va: se decide en un solo lugar */
+      const btn = [...caja.querySelectorAll("button")].find(b => /Descontar del stock/.test(b.textContent));
+      if (btn) btn.remove();
+    }
+    /* el "¿descontar?" vive acá, al pie de los filamentos */
+    const sel = el("anandaDescontar");
+    const sitio = el("anandaDescontarSitio");
+    if (sel && !sitio) {
+      const viejo = sel.parentElement;
+      caja.insertAdjacentHTML("beforeend", `<div id="anandaDescontarSitio" class="pt-2 border-t border-zinc-800/80">
+          <label class="block text-[11px] font-semibold text-zinc-300 mb-1">¿Descontar estos filamentos e insumos del stock?</label>
+        </div>`);
+      const nuevo = el("anandaDescontarSitio");
+      nuevo.appendChild(sel);
+      sel.className = "input-dark w-full px-3 py-2 rounded-xl text-xs";
+      nuevo.insertAdjacentHTML("beforeend", `<p class="text-[10px] text-zinc-500 mt-0.5">Se descuenta al guardar. Con NO no se tocan las bobinas ni los insumos.</p>`);
+      if (viejo && viejo !== nuevo && !viejo.querySelector("select,input")) viejo.remove();
+    }
+    const filas = el("anandaRecetaFilas");
+    if (filas && !filas.querySelector(".rc-fila") && state.filaments.length) {
+      filas.insertAdjacentHTML("beforeend", filaFilamento("", 0, 0));
+    }
+  }
+
+  /* si algo escribió en los campos viejos, lo paso a una fila */
+  function principalAFila() {
+    const g = el("calcGrams"), hh = el("calcHours"), mm = el("calcMinutes");
+    const cont = el("anandaRecetaFilas");
+    if (!g || !cont) return;
+    const gr = n(g.value), t = n((hh || {}).value) + n((mm || {}).value) / 60;
+    if (gr <= 0 && t <= 0) return;
+    const fid = (el("calcFilament") || {}).value || "";
+    /* si hay una fila vacía, la uso; si no, agrego otra */
+    const vacia = [...cont.querySelectorAll(".rc-fila")].find(r =>
+      n((r.querySelector(".rc-g") || {}).value) <= 0 &&
+      n((r.querySelector(".rc-h") || {}).value) <= 0 && n((r.querySelector(".rc-m") || {}).value) <= 0);
+    if (vacia) vacia.remove();
+    cont.insertAdjacentHTML("beforeend", filaFilamento(fid, gr, t));
+    g.value = ""; if (hh) hh.value = ""; if (mm) mm.value = "";
+  }
+
+  /* el artículo guarda como filamento de costo el de la primera fila */
+  function sincronizarFilCosto() {
+    const sel = el("calcFilament");
+    const pri = document.querySelector("#anandaRecetaFilas .rc-fila .rc-fil");
+    if (sel && pri && pri.value && [...sel.options].some(o => o.value === pri.value)) sel.value = pri.value;
+  }
+
+  const recalcSinPrin = window.recalculate;
+  if (typeof recalcSinPrin === "function") {
+    window.recalculate = function () {
+      try { armarCalcSinPrincipal(); principalAFila(); sincronizarFilCosto(); } catch (e) { console.warn("calc filas:", e); }
+      return recalcSinPrin.apply(this, arguments);
+    };
+  }
+
+  /* al guardar, con SÍ se descuenta lo impreso aunque el stock inicial sea 0 */
+  const guardarSinPrin = window.saveArticleFromCalc;
+  if (typeof guardarSinPrin === "function") {
+    window.saveArticleFromCalc = async function () {
+      const quiere = (el("anandaDescontar") || {}).value === "si";
+      const st = el("artInitialStock");
+      let puse = false;
+      if (quiere && st && !(parseInt(st.value) > 0)) { st.value = "1"; puse = true; }
+      try { return await guardarSinPrin.apply(this, arguments); }
+      finally {
+        if (puse && st) st.value = "0";
+        try { armarCalcSinPrincipal(); } catch (e) {}
+      }
+    };
+  }
+
+  const vaciarSinPrin = window.anandaResetCalc;
+  window.anandaResetCalc = function () {
+    if (typeof vaciarSinPrin === "function") vaciarSinPrin.apply(this, arguments);
+    try { armarCalcSinPrincipal(); recalculate(); } catch (e) {}
+  };
+  window.anandaArrancarCero = window.anandaResetCalc;
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -11729,6 +11835,7 @@ Inhalá contando cuatro y sostené cuatro."
       try { cabeceraTienda(); campoDescripcionCalc(); pintarTotalesReceta(); aplicarRol(); bloqueUsuarios(); } catch (e) {}
       try { cajaFrase(); } catch (e) {}
       try { arrancarEnCero(); } catch (e) {}
+      try { armarCalcSinPrincipal(); recalculate(); } catch (e) {}
       if (tocados > 0) {
         persistState();
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
