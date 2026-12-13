@@ -1025,10 +1025,20 @@
   }
 
   // --- D) stock a la vista del cliente en la tienda publicada ---
+  /* lo que hay para vender: el stock del artículo o, si los colores suman
+     más (cargaste unidades por color y no igualaste el total), esa suma.
+     Así nunca dice "sin stock" cuando hay piezas hechas en algún color. */
+  function stockCliente(art) {
+    const cols = (Array.isArray(art && art.colores) ? art.colores : []).filter(c => c && c.color);
+    const suma = cols.reduce((t, c) => t + n(c.stock), 0);
+    return Math.max(n(art && art.stock), suma);
+  }
+  window.anandaStockCliente = stockCliente;
+
   function etiquetaStock(art) {
-    const s = n(art.stock);
+    const s = stockCliente(art);
     if (s <= 0) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-950/50 text-amber-300 border border-amber-700/50">Sin stock momentáneamente</span>`;
-    if (s <= 3) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-orange-950/50 text-orange-300 border border-orange-700/40">¡Últimas ${s} unidades!</span>`;
+    if (s <= 3) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-orange-950/50 text-orange-300 border border-orange-700/40">${s === 1 ? "¡Última unidad!" : `¡Últimas ${s} unidades!`}</span>`;
     return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-700/40">${s} disponibles</span>`;
   }
 
@@ -1050,7 +1060,7 @@
           const fila = card.querySelector(".flex.items-center.justify-between");
           if (fila) fila.insertAdjacentHTML("beforebegin",
             `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
-          if (n(art.stock) <= 0) {
+          if (stockCliente(art) <= 0) {
             const boton = card.querySelector('[onclick^="addToCart"]');
             if (boton && boton.parentElement) {
               boton.parentElement.outerHTML = `
@@ -1072,7 +1082,7 @@
       const art = state.articles.find(a => a.id === artId);
       if (art && art.priceMode !== "quote") {
         const pedido = Math.max(1, parseInt((el(`pubQty-${artId}`) || {}).value || 1));
-        const hay = n(art.stock);
+        const hay = stockCliente(art);
         if (hay <= 0) { aviso("Ese artículo está sin stock momentáneamente. Encargalo por WhatsApp.", "⚠️"); return; }
         if (pedido > hay) {
           const campo = el(`pubQty-${artId}`);
@@ -1299,7 +1309,7 @@
 
   function textoArticulo(art, conPrecio) {
     const cols = coloresDisponibles().map(f => f.color);
-    const stock = n(art.stock);
+    const stock = stockCliente(art);
     const L = [];
     L.push(`🖨️ *${art.name}* — Creaciones Ananda`);
     if (art.descripcion) { L.push(""); L.push(String(art.descripcion).slice(0, 400)); L.push(""); }
@@ -1489,7 +1499,7 @@
     }
 
     y += 60;
-    const stock = n(art.stock);
+    const stock = stockCliente(art);
     g.fillStyle = stock > 0 ? "#86efac" : "#fcd34d";
     g.font = "600 34px system-ui, sans-serif";
     g.fillText(stock > 0 ? `${stock} disponible(s) ya` : "Sin stock momentáneamente · lo hago a pedido", 60, y);
