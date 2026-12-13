@@ -2985,16 +2985,22 @@
     if (p.prontoV.length) A.push(alerta("medio", "🗓️", `${p.prontoV.length} entrega(s) en los próximos 3 días`,
       p.prontoV.slice(0, 3).map(o => `${esc(o.articleName)} (${esc(o.dueDate)})`).join(" · "),
       "anandaIrA('orders')", "Pedidos"));
-    if (p.vacios.length) A.push(alerta("alto", "🧵", `${p.vacios.length} bobina(s) sin material`,
-      p.vacios.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)}`).join(" · "), "anandaIrA('stock')", "Stock"));
-    else if (p.bajos.length) A.push(alerta("medio", "🧵", `${p.bajos.length} bobina(s) por debajo de ${BAJO()} g`,
-      p.bajos.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)} (${Math.round(n(f.remainingGrams))} g)`).join(" · "),
-      "anandaIrA('stock')", "Stock"));
+    /* los pedidos van primero; después lo de filamentos para comprar */
+    const yaDichos = new Set([].concat(p.atrasados, p.hoyMismo, p.prontoV));
+    const enCurso = p.vivos.filter(o => !yaDichos.has(o));
+    if (enCurso.length) A.push(alerta("medio", "🛠️", `${enCurso.length} pedido(s) en curso`,
+      enCurso.slice(0, 3).map(o => `${esc(o.articleName)} para ${esc(o.client || "cliente")}`).join(" · "),
+      "anandaIrA('orders')", "Pedidos"));
     if (p.debe.length) {
       const total = p.debe.reduce((a, o) => a + (n(o.total) - n(o.deposit)), 0);
       A.push(alerta("medio", "💵", `${pesos(total)} sin cobrar`,
         `${p.debe.length} pedido(s) con saldo pendiente`, "anandaIrA('orders')", "Pedidos"));
     }
+    if (p.vacios.length) A.push(alerta("alto", "🧵", `${p.vacios.length} bobina(s) sin material`,
+      p.vacios.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)}`).join(" · "), "anandaIrA('stock')", "Stock"));
+    else if (p.bajos.length) A.push(alerta("medio", "🧵", `${p.bajos.length} bobina(s) por debajo de ${BAJO()} g`,
+      p.bajos.slice(0, 3).map(f => `${esc(f.brand)} ${esc(f.color)} (${Math.round(n(f.remainingGrams))} g)`).join(" · "),
+      "anandaIrA('stock')", "Stock"));
     if (p.comisionDebe > 0) A.push(alerta("medio", "🤝", `${pesos(p.comisionDebe)} de comisiones sin pagar`,
       `Del mes en curso, repartido entre tus vendedores`, "anandaIrA('ventas')", "Ventas"));
     if (p.sinC.length) A.push(alerta("bajo", "🏷️", `${p.sinC.length} artículo(s) sin costo`,
