@@ -12370,6 +12370,114 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
+
+  /* ======================= me gusta =======================
+     Un corazón en la frase, la práctica, la práctica ilustrada, la clase y
+     cada artículo. El total vive en el Apps Script (darLike / obtenerLikes);
+     lo que marcó cada persona queda en su teléfono, así puede desmarcarlo. */
+
+  const MIOS_KEY = "ananda_likes_mios";
+  let LIKES = {};
+  let likesPedidos = false;
+
+  function misLikes() {
+    try { return JSON.parse(localStorage.getItem(MIOS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function guardarMios(m) { try { localStorage.setItem(MIOS_KEY, JSON.stringify(m)); } catch (e) {} }
+
+  /* un código corto y estable a partir del texto (para frases y prácticas) */
+  function hashTexto(t) {
+    let h = 5381;
+    const s = String(t || "");
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  }
+
+  function claveLimpia(tipo, id) {
+    return tipo + ":" + String(id || "").replace(/[^\w\-.]/g, "").slice(0, 80);
+  }
+
+  function claveDe(tipo) {
+    try {
+      if (tipo === "frase") { const f = fraseDelDia(); return f ? claveLimpia("frase", hashTexto(f.texto)) : ""; }
+      if (tipo === "practica") { const p = practicaDelDia(); return p ? claveLimpia("practica", hashTexto(p.titulo)) : ""; }
+      if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
+      if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
+    } catch (e) {}
+    return "";
+  }
+
+  function botonLike(clave, chico) {
+    const mio = !!misLikes()[clave];
+    const tot = n(LIKES[clave]);
+    return `<button type="button" data-like="${esc(clave)}" onclick="event.stopPropagation(); anandaLike(this.dataset.like)"
+      class="ananda-like inline-flex items-center gap-1 ${chico ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"} rounded-full border font-bold transition
+      ${mio ? "bg-pink-600/30 border-pink-500/70 text-pink-200" : "bg-zinc-900/80 border-zinc-700 text-zinc-300 hover:border-pink-500/60"}"
+      title="${mio ? "Ya te gusta · tocá para sacarlo" : "Me gusta"}">${mio ? "♥" : "♡"}<span>${tot > 0 ? tot : ""}</span></button>`;
+  }
+
+  function ponerLikes() {
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases" };
+    Object.keys(cajas).forEach(tipo => {
+      const caja = el(cajas[tipo]);
+      if (!caja) return;
+      const clave = claveDe(tipo);
+      const ya = caja.querySelector(":scope > .ananda-like-sitio");
+      if (!clave) { if (ya) ya.remove(); return; }
+      if (getComputedStyle(caja).position === "static") caja.style.position = "relative";
+      const html = `<div class="ananda-like-sitio" style="position:absolute; top:.5rem; right:.5rem; z-index:5">${botonLike(clave, true)}</div>`;
+      if (ya) ya.outerHTML = html; else caja.insertAdjacentHTML("afterbegin", html);
+    });
+    const grid = el("publicGrid");
+    if (grid) grid.querySelectorAll(":scope > div").forEach(card => {
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const clave = claveLimpia("art", ref.dataset.a);
+      const ya = card.querySelector(".ananda-like-sitio");
+      const html = `<div class="ananda-like-sitio" style="position:absolute; top:.6rem; right:.6rem; z-index:5">${botonLike(clave, false)}</div>`;
+      if (getComputedStyle(card).position === "static") card.style.position = "relative";
+      if (ya) ya.outerHTML = html; else card.insertAdjacentHTML("afterbegin", html);
+    });
+  }
+
+  async function traerLikes() {
+    if (likesPedidos) return;
+    likesPedidos = true;
+    try {
+      const r = await gas("obtenerLikes");
+      if (r && r.ok && r.likes) { LIKES = r.likes; ponerLikes(); }
+    } catch (e) { likesPedidos = false; }
+  }
+
+  window.anandaLike = async function (clave) {
+    const m = misLikes();
+    const sacar = !!m[clave];
+    if (sacar) delete m[clave]; else m[clave] = 1;
+    guardarMios(m);
+    LIKES[clave] = Math.max(0, n(LIKES[clave]) + (sacar ? -1 : 1));
+    ponerLikes();
+    try {
+      const r = await gas("darLike", clave, sacar ? -1 : 1);
+      if (r && r.ok) { LIKES[clave] = n(r.total); ponerLikes(); }
+    } catch (e) { /* sin señal: queda marcado en el teléfono igual */ }
+  };
+
+  const practicaLikes = cajaPractica;
+  cajaPractica = function () {
+    const r = practicaLikes.apply(this, arguments);
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+    return r;
+  };
+
+  const tiendaLikes = window.renderPublicStore;
+  if (typeof tiendaLikes === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaLikes.apply(this, arguments);
+      try { ponerLikes(); traerLikes(); } catch (e) {}
+      return r;
+    };
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
