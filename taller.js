@@ -720,7 +720,7 @@
 
   /* ======================= ventas, descuentos y stock público ======================= */
 
-  const pct = v => Math.min(90, Math.max(0, n(v)));
+  const pct = v => Math.min(100, Math.max(0, n(v)));
 
   function totalConDesc(art, qty, descPct) {
     const lista = getUnitTierPrice(art, qty) * qty;
@@ -736,7 +736,7 @@
     ref.parentElement.insertAdjacentHTML("beforebegin", `
       <div>
         <label class="text-zinc-400 text-xs">Descuento %</label>
-        <input id="ordDesc" type="number" min="0" max="90" value="0" oninput="updateOrderPricePreview()"
+        <input id="ordDesc" type="number" min="0" max="100" value="0" oninput="updateOrderPricePreview()"
           class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" />
         <p id="ordDescAviso" class="text-[10px] text-zinc-500 mt-1"></p>
       </div>`);
@@ -774,7 +774,7 @@
         </div>
         <div>
           <label class="text-zinc-400 text-xs">Descuento %</label>
-          <input id="vrDesc" type="number" min="0" max="90" value="0" oninput="anandaVRPreview()"
+          <input id="vrDesc" type="number" min="0" max="100" value="0" oninput="anandaVRPreview()"
             class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
         </div>
         <div class="col-span-2">${selectVendedor("vrVendedor")}</div>
@@ -4045,7 +4045,7 @@
      Así el balance, las comisiones, los envíos y el CSV siguen funcionando igual,
      pero en la tabla de Ventas se leen como una sola venta.                        */
 
-  const LIM_DESC = v => Math.min(90, Math.max(0, n(v)));
+  const LIM_DESC = v => Math.min(100, Math.max(0, n(v)));
 
   let BAJO_G = 150;
   try { if (typeof LOW_STOCK_GRAMS === "number") BAJO_G = LOW_STOCK_GRAMS; } catch (e) {}
@@ -4135,7 +4135,7 @@
           </select></label>
         <div>${selectVendedor("vmVendedor")}</div>
         <label class="block"><span class="text-zinc-400 text-xs">Descuento %</span>
-          <input id="vmDesc" type="number" min="0" max="90" value="0" oninput="anandaVmPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
+          <input id="vmDesc" type="number" min="0" max="100" value="0" oninput="anandaVmPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-1" /></label>
         ${selectEntrega("vm", "local")}
       </div>
       <div class="space-y-1.5">
@@ -12129,6 +12129,130 @@ Inhalá contando cuatro y sostené cuatro."
     setAdminTab = function (id) {
       const r = tabPedidos.apply(this, arguments);
       if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} }
+      return r;
+    };
+  }
+
+
+  /* ======================= modo 100% de descuento =======================
+     Precio de venta 0, pero el material SÍ se descuenta: los gramos de cada
+     filamento y los insumos de la receta del producto, por cada unidad.   */
+
+  function casilla100(id) {
+    return `<label class="flex items-start gap-2 p-2.5 rounded-xl border border-pink-800/60 bg-pink-950/20 cursor-pointer col-span-2">
+      <input id="${id}" type="checkbox" class="w-4 h-4 mt-0.5 accent-pink-500" onchange="anandaModo100('${id}')" />
+      <span class="text-[11px] text-pink-100"><strong>Modo 100% de descuento</strong> — precio $0, pero se descuentan del stock los gramos y los insumos del producto.</span>
+    </label>`;
+  }
+
+  window.anandaModo100 = function (id) {
+    const on = !!(el(id) || {}).checked;
+    const campo = { vr100: "vrDesc", ord100: "ordDesc", vm100: "vmDesc" }[id];
+    const d = el(campo);
+    if (d) { d.value = on ? 100 : 0; d.readOnly = on; d.dispatchEvent(new Event("input")); }
+  };
+
+  function consumirProducto(art, qty) {
+    const filas = recetaEfectiva(art), ins = insuDe(art);
+    if (!filas.length && !ins.length) return { costo: 0, faltan: [`${art.name} no tiene receta: no se descontó material`] };
+    return aplicarConsumo(art, qty, filas, ins, false);
+  }
+
+  function avisarConsumo(r) {
+    if (r.faltan.length) aviso("Regalado a $0. Ojo: " + r.faltan[0], "⚠️");
+    else aviso(`Regalado a $0. Se descontaron ${pesos(r.costo)} de material.`, "🎁");
+  }
+
+  /* venta rápida */
+  const vrAbrir100 = window.quickSellArticle;
+  if (typeof vrAbrir100 === "function") {
+    window.quickSellArticle = function () {
+      const r = vrAbrir100.apply(this, arguments);
+      try {
+        const d = el("vrDesc");
+        if (d && !el("vr100")) d.closest(".grid").insertAdjacentHTML("beforeend", casilla100("vr100"));
+      } catch (e) {}
+      return r;
+    };
+  }
+  const vrConfirmar100 = window.anandaConfirmarVenta;
+  if (typeof vrConfirmar100 === "function") {
+    window.anandaConfirmarVenta = function (artId) {
+      const on = !!(el("vr100") || {}).checked;
+      const qty = Math.max(1, parseInt((el("vrQty") || {}).value) || 1);
+      const antes = state.orders.length;
+      const r = vrConfirmar100.apply(this, arguments);
+      if (on && state.orders.length > antes) {
+        const art = state.articles.find(a => a.id === artId);
+        if (art) { state.orders[0].modo100 = true; avisarConsumo(consumirProducto(art, qty)); try { refreshAllUI(); } catch (e) {} }
+      }
+      return r;
+    };
+  }
+
+  /* formulario de pedido */
+  function casillaPedido100() {
+    if (el("ord100")) return;
+    const d = el("ordDesc");
+    const caja = d && d.closest(".grid");
+    if (caja) caja.insertAdjacentHTML("beforeend", casilla100("ord100"));
+  }
+  const crear100 = window.createOrder;
+  if (typeof crear100 === "function") {
+    window.createOrder = function () {
+      const on = !!(el("ord100") || {}).checked;
+      const art = state.articles.find(a => a.id === (el("ordArticle") || {}).value);
+      const qty = Math.max(1, parseInt((el("ordQty") || {}).value) || 1);
+      const antes = state.orders.length;
+      const r = crear100.apply(this, arguments);
+      if (on && art && state.orders.length > antes) {
+        const o = state.orders[0];
+        o.total = 0; o.modo100 = true;
+        avisarConsumo(consumirProducto(art, qty));
+        const c = el("ord100"); if (c) { c.checked = false; window.anandaModo100("ord100"); }
+        persistState(); try { refreshAllUI(); } catch (e) {}
+      }
+      return r;
+    };
+  }
+  /* venta con varios artículos */
+  const vmAbrir100 = window.anandaVentaMulti;
+  if (typeof vmAbrir100 === "function") {
+    window.anandaVentaMulti = function () {
+      const r = vmAbrir100.apply(this, arguments);
+      try { const d = el("vmDesc"); if (d && !el("vm100")) d.closest(".grid").insertAdjacentHTML("beforeend", casilla100("vm100")); } catch (e) {}
+      return r;
+    };
+  }
+  const vmGuardar100 = window.anandaVmGuardar;
+  if (typeof vmGuardar100 === "function") {
+    window.anandaVmGuardar = function () {
+      const on = !!(el("vm100") || {}).checked;
+      let lineas = [];
+      try { lineas = lineasVm(); } catch (e) {}
+      const antes = state.orders.length;
+      const r = vmGuardar100.apply(this, arguments);
+      if (on && state.orders.length > antes) {
+        let costo = 0; const faltan = [];
+        lineas.forEach(L => {
+          const art = state.articles.find(a => a.id === L.artId);
+          if (!art) return;
+          const x = consumirProducto(art, Math.max(1, Math.round(n(L.qty))));
+          costo += n(x.costo); faltan.push(...x.faltan);
+        });
+        state.orders.slice(0, state.orders.length - antes).forEach(o => { o.modo100 = true; o.total = 0; });
+        persistState(); try { refreshAllUI(); } catch (e) {}
+        avisarConsumo({ costo, faltan });
+      }
+      return r;
+    };
+  }
+
+  const pedidos100 = window.renderOrders;
+  if (typeof pedidos100 === "function") {
+    window.renderOrders = function () {
+      const r = pedidos100.apply(this, arguments);
+      try { casillaPedido100(); } catch (e) {}
       return r;
     };
   }
