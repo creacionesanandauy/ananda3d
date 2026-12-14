@@ -1363,7 +1363,7 @@
         <button onclick="anandaCompWhats()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">💬 Compartir por WhatsApp</button>
         <button onclick="anandaCompInstagram()" class="w-full py-3 rounded-xl text-white text-sm font-bold" style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)">📸 Postear en Instagram @${esc(IG_USER)}</button>
       </div>
-      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "WhatsApp: va la foto con todo el texto; elegís WhatsApp y el contacto. " : ""}Instagram: van las fotos y el texto queda copiado; elegís Publicación y en el pie mantenés apretado y Pegar (fijate que arriba diga @${esc(IG_USER)}).</p>`,
+      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "WhatsApp: va la foto con todo el texto; elegís WhatsApp y el contacto. " : ""}Instagram: van las fotos y el texto queda copiado; elegís Publicación, en el pie mantenés apretado y Pegar, y en el mismo paso agregás colaboradores (${IG_COLABS.map(u => "@" + esc(u)).join(", ")}) y la ubicación (${esc(IG_UBICACION)}). Fijate que arriba diga @${esc(IG_USER)}.</p>`,
       `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   }
 
@@ -14273,6 +14273,9 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* el pie del posteo: nombre, descripción, medidas, material, colores y precio.
      Nada interno (ni "Incluye" ni notas del taller). */
+  const IG_UBICACION = "Km 16, Camino Maldonado";
+  const IG_COLABS = ["washingtonvieira.uy", "helen_berteis"];
+
   function textoInstagram(art, conPrecio) {
     const T = ["✨ " + art.name];
     if (art.descripcion) T.push("", String(art.descripcion).trim().slice(0, 1800));
@@ -14290,7 +14293,8 @@ Inhalá contando cuatro y sostené cuatro."
     let wa = "";
     try { wa = String((state.settings && state.settings.whatsapp) || "").replace(/[^0-9]/g, ""); } catch (e) {}
     T.push("", "📲 Pedilo por mensaje directo" + (wa ? " o por WhatsApp: +" + wa : ""));
-    T.push("📍 Impresión 3D en Montevideo · @" + IG_USER);
+    T.push("📍 " + IG_UBICACION + " · Impresión 3D · @" + IG_USER);
+    T.push("🤝 " + IG_COLABS.map(u => "@" + u).join(" "));
     T.push("", "#impresion3d #montevideo #uruguay #hechoamano #regalos #3dprinting" +
       (art.category ? " #" + sinAc(String(art.category)).replace(/[^a-z0-9]/gi, "").toLowerCase() : ""));
     return T.join("\n");
@@ -14324,7 +14328,9 @@ Inhalá contando cuatro y sostené cuatro."
       try { ok = navigator.canShare({ files }); } catch (e) {}
       if (!ok && files.length > 1) { files = files.slice(0, 1); try { ok = navigator.canShare({ files }); } catch (e) {} }
       if (ok) {
-        aviso(copiado ? "Texto copiado. Elegí Instagram → Publicación y pegalo en el pie." : "Elegí Instagram → Publicación.", "📸");
+        aviso((copiado ? "Texto copiado: pegalo en el pie. " : "") +
+          "En Instagram tocá Etiquetar personas → Invitar colaboradores (" + IG_COLABS.map(u => "@" + u).join(", ") +
+          ") y Agregar ubicación: " + IG_UBICACION + ".", "📸");
         try {
           await navigator.share({ files, title: art.name });
           return;
