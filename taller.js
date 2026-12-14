@@ -14304,9 +14304,32 @@ Inhalá contando cuatro y sostené cuatro."
     T.push("", "📲 Pedilo por mensaje directo" + (wa ? " o por WhatsApp: +" + wa : ""));
     T.push("📍 " + IG_UBICACION + " · Impresión 3D · @" + IG_USER);
     T.push("🤝 " + IG_COLABS.map(u => "@" + u).join(" "));
-    T.push("", "#impresion3d #montevideo #uruguay #hechoamano #regalos #3dprinting" +
-      (art.category ? " #" + sinAc(String(art.category)).replace(/[^a-z0-9]/gi, "").toLowerCase() : ""));
+    T.push("", hashtagsIG(art));
     return T.join("\n");
+  }
+
+  /* los # del posteo: los del producto (categoría y palabras del nombre) y los de la tienda.
+     Instagram acepta hasta 30; dejo unos 20 para que no parezca spam. */
+  const IG_TAGS_FIJOS = ["impresion3d", "impresion3duruguay", "3dprinting", "3dprinted", "hechoenuruguay",
+    "hechoamano", "montevideo", "uruguay", "regalos", "regalosoriginales", "diseño3d", "pla",
+    "emprendimientouruguayo", "creacionesananda"];
+  const IG_NO_TAG = new Set(["para", "con", "sin", "por", "del", "las", "los", "una", "uno", "unos", "unas",
+    "de", "la", "el", "en", "y", "o", "a", "al", "tu", "mi", "su", "que", "cm", "mm", "pack", "set", "kit"]);
+
+  function hashtagsIG(art) {
+    const limpio = t => sinAc(String(t || "")).replace(/[^a-z0-9ñ]/gi, "").toLowerCase();
+    const propios = [];
+    if (art.category) {
+      propios.push(limpio(art.category));
+      String(art.category).split(/[\s\/,&-]+/).forEach(w => propios.push(limpio(w)));
+    }
+    String(art.name || "").split(/[\s\/,&().-]+/).forEach(w => propios.push(limpio(w)));
+    const vistos = new Set(), out = [];
+    propios.concat(IG_TAGS_FIJOS.map(limpio)).forEach(t => {
+      if (!t || t.length < 3 || /^\d+$/.test(t) || IG_NO_TAG.has(t) || vistos.has(t)) return;
+      vistos.add(t); out.push("#" + t);
+    });
+    return out.slice(0, 22).join(" ");
   }
 
   async function copiarIG(t) {
