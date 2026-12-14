@@ -14046,6 +14046,83 @@ Inhalá contando cuatro y sostené cuatro."
   try { permitirVariasAlCrear(); } catch (e) {}
 
 
+  /* ======================= botón "Actualizar" en el taller =======================
+     Trae la versión más nueva de la app y los datos de Drive sin tener que cerrar
+     y abrir. Antes espera que termine cualquier guardado pendiente, así no se pierde
+     nada. La sesión queda abierta (se guarda en el teléfono). */
+
+  const ICONO_ACTUALIZAR = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>`;
+
+  function botonActualizar() {
+    let b = el("btnAnandaActualizar");
+    if (!b) {
+      const ref = el("btnToggleMode");
+      if (!ref) return;
+      ref.insertAdjacentHTML("beforebegin", `
+        <button id="btnAnandaActualizar" type="button" onclick="anandaActualizarApp()" title="Traer la última versión y los datos"
+          class="hidden flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 transition">
+          <span style="color:#34d399; display:flex;">${ICONO_ACTUALIZAR}</span><span id="lblAnandaActualizar">Actualizar</span>
+        </button>`);
+      b = el("btnAnandaActualizar");
+    }
+    let logueado = false;
+    try { logueado = !!currentUser; } catch (e) {}
+    b.classList.toggle("hidden", !logueado);
+  }
+
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+  window.anandaActualizarApp = async function () {
+    const b = el("btnAnandaActualizar"), lbl = el("lblAnandaActualizar");
+    if (b && b.disabled) return;
+    if (b) b.disabled = true;
+    try {
+      /* 1. que termine de guardar lo que esté pendiente */
+      let pendiente = () => { try { return !!(saveInFlight || savePending); } catch (e) { return false; } };
+      if (pendiente()) {
+        if (lbl) lbl.textContent = "Guardando…";
+        for (let k = 0; k < 60 && pendiente(); k++) await esperar(500);
+        if (pendiente()) {
+          aviso("Todavía se está guardando. Probá de nuevo en unos segundos.", "⏳");
+          return;
+        }
+      }
+      if (lbl) lbl.textContent = "Actualizando…";
+      /* 2. pedirle al teléfono la versión nueva de la app */
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) { await Promise.race([reg.update(), esperar(5000)]); }
+        }
+      } catch (e) {}
+      /* 3. recargar: la app vuelve a abrir con la versión nueva y los datos de Drive */
+      location.reload();
+    } finally {
+      setTimeout(() => { if (b) b.disabled = false; if (lbl) lbl.textContent = "Actualizar"; }, 8000);
+    }
+  };
+
+  const modoActualizar = window.updateModeVisibility;
+  if (typeof modoActualizar === "function") {
+    window.updateModeVisibility = function () {
+      const r = modoActualizar.apply(this, arguments);
+      try { botonActualizar(); } catch (e) {}
+      return r;
+    };
+  }
+  ["handleAuthButton", "forceLogout"].forEach(nombre => {
+    const orig = window[nombre];
+    if (typeof orig !== "function") return;
+    window[nombre] = function () {
+      const r = orig.apply(this, arguments);
+      try { botonActualizar(); } catch (e) {}
+      Promise.resolve(r).then(() => { try { botonActualizar(); } catch (e) {} });
+      return r;
+    };
+  });
+  try { botonActualizar(); } catch (e) {}
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
