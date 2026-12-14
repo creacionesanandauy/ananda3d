@@ -1353,6 +1353,7 @@
     const txt = textoArticulo(art, conPrecio);
     const cols = coloresDisponibles();
     prepararFotoComp(art);
+    try { prepararFotosIG(art); } catch (e) {}
     abrirModal(`Compartir: ${art.name}`, `
       <div class="flex gap-2">
         <button onclick="anandaCompPrecio(true)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">Con precio</button>
@@ -1364,15 +1365,18 @@
         <label class="text-zinc-400 text-xs">WhatsApp del cliente (opcional, con 598)</label>
         <input id="compTel" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
       </div>
+      <button onclick="anandaCompInstagram()" class="w-full py-3 rounded-xl text-white text-sm font-bold flex items-center justify-center gap-2" style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)">
+        📸 Postear en Instagram @${esc(IG_USER)}
+      </button>
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button onclick="anandaCompWhats()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">WhatsApp al cliente</button>
-        <button onclick="anandaCompSheet()" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Estado / Instagram / otros</button>
+        <button onclick="anandaCompSheet()" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Estado / otros</button>
         <button onclick="anandaCompCorreo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Correo</button>
         <button onclick="anandaCompCopiar()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Copiar texto</button>
-        <button onclick="anandaCompImagen(false)" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Placa para Instagram</button>
+        <button onclick="anandaCompImagen(true)" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Placa para Instagram</button>
         <button onclick="anandaQRArticulo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">QR de este artículo</button>
       </div>
-      <p class="text-[10px] text-zinc-500">Instagram no deja publicar desde una página web: la placa se baja (o se comparte con el botón de arriba) y la subís desde la app con el texto ya copiado.</p>`,
+      <p class="text-[10px] text-zinc-500">"Postear en Instagram" copia el texto y te abre Instagram con las fotos del producto: elegís Publicación, y en el pie mantenés apretado y Pegar. Fijate que arriba esté la cuenta @${esc(IG_USER)}.</p>`,
       `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   }
 
@@ -1541,7 +1545,7 @@
     g.fillRect(0, 0, S, S);
 
     let foto = null;
-    try { foto = await cargarFoto(typeof safeUrl === "function" ? safeUrl(art.mediaUrl) : art.mediaUrl); } catch (e) {}
+    try { foto = await cargarFoto(urlLienzo(art.mediaUrl)); } catch (e) {}
     if (foto) {
       const lado = Math.min(foto.width, foto.height);
       g.save();
@@ -9566,7 +9570,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* safeUrl escapa el texto para HTML y eso rompe las direcciones con &,
      así que para el lienzo uso la dirección tal cual, chequeando que sea https */
   function urlFoto(u) {
-    const s2 = String(u || "");
+    const s2 = urlLienzo(u);
     return /^(https:|data:image\/)/i.test(s2) ? s2 : "";
   }
 
@@ -9703,6 +9707,7 @@ Inhalá contando cuatro y sostené cuatro."
         <textarea id="posteoTxt" rows="7" readonly class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-zinc-300 leading-snug">${esc(txt)}</textarea>
       </div>`,
       `<button onclick="anandaBajarPosteo()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Bajar la imagen</button>
+       <button onclick="anandaMandarPosteoIG()" class="px-3 py-2 rounded-xl text-white text-xs font-bold" style="background:linear-gradient(90deg,#dd2a7b,#8134af)">A Instagram</button>
        <button onclick="anandaCopiarPosteo()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Copiar el texto</button>
        <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
@@ -14207,6 +14212,170 @@ Inhalá contando cuatro y sostené cuatro."
     };
   });
   try { botonActualizar(); } catch (e) {}
+
+
+  /* ======================= postear productos en Instagram (@creaciones_ananda.uy) =======================
+     Las fotos están en Drive. drive.google.com/thumbnail no deja usarlas para
+     armar imágenes ni para compartirlas como archivo (no manda permiso CORS),
+     pero la misma foto servida desde lh3.googleusercontent.com/d/ID sí.
+     Instagram no deja publicar desde una página web: lo más directo que se puede
+     es copiar el texto y abrir el menú de compartir del celular con las fotos,
+     así se elige Instagram → Publicación y se pega el pie. */
+
+  function urlLienzo(u, ancho) {
+    const s2 = String(u || "").trim();
+    if (!s2 || /^data:image\//i.test(s2)) return s2;
+    const m = s2.match(/^https:\/\/(?:drive|docs)\.google\.com\/.*?(?:\/d\/|[?&]id=)([\w\-]+)/i);
+    if (m) return "https://lh3.googleusercontent.com/d/" + m[1] + "=w" + (ancho || 1080);
+    return /^https:/i.test(s2) ? s2 : "";
+  }
+  window.anandaUrlLienzo = urlLienzo;
+
+  async function blobFotoIG(u) {
+    const url = urlLienzo(u, 1080);
+    if (!url) return null;
+    try {
+      const r = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (!r.ok) return null;
+      let b = await r.blob();
+      if (!b || b.size < 500 || !/^image\//.test(b.type)) return null;
+      /* Instagram se lleva mejor con JPG: si viene en otro formato lo paso */
+      if (!/jpe?g/i.test(b.type)) {
+        const img = await new Promise(res => {
+          const i = new Image(); const o = URL.createObjectURL(b);
+          i.onload = () => { URL.revokeObjectURL(o); res(i); };
+          i.onerror = () => { URL.revokeObjectURL(o); res(null); };
+          i.src = o;
+        });
+        if (img) {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const g = c.getContext("2d");
+          g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, 0, 0);
+          const j = await new Promise(r2 => c.toBlob(r2, "image/jpeg", 0.92));
+          if (j) b = j;
+        }
+      }
+      return b;
+    } catch (e) { return null; }
+  }
+
+  /* se bajan al abrir la ventana de Compartir: el celular solo deja compartir
+     archivos enseguida después del toque */
+  function prepararFotosIG(art) {
+    const lista = fotosDe(art).slice(0, 10);
+    const clave = art.id + "|" + lista.join("|");
+    if (window.__igFotosDe === clave) return;
+    window.__igFotosDe = clave;
+    window.__igFotos = null;
+    window.__igCargando = lista.length > 0;
+    if (!lista.length) { window.__igFotos = []; return; }
+    const base = String(art.code || art.name || "producto").replace(/[^A-Za-z0-9_-]/g, "_");
+    Promise.all(lista.map(blobFotoIG)).then(blobs => {
+      if (window.__igFotosDe !== clave) return;
+      const files = [];
+      blobs.forEach((b, i) => {
+        if (!b) return;
+        try { files.push(new File([b], base + "_" + (i + 1) + ".jpg", { type: b.type || "image/jpeg" })); } catch (e) {}
+      });
+      window.__igFotos = files;
+      window.__igCargando = false;
+    });
+  }
+
+  /* el pie del posteo: nombre, descripción, medidas, material, colores y precio.
+     Nada interno (ni "Incluye" ni notas del taller). */
+  function textoInstagram(art, conPrecio) {
+    const T = ["✨ " + art.name];
+    if (art.descripcion) T.push("", String(art.descripcion).trim().slice(0, 1200));
+    const det = [];
+    if (art.dimensions) det.push("📏 Medidas: " + art.dimensions);
+    const mat = materialDe(art);
+    if (mat) det.push("🧵 Material: " + mat);
+    const cols = textoColores(art).replace(/\s*\((?:\d+|a pedido)\)/g, "");
+    if (cols) det.push("🎨 Colores: " + cols);
+    if (det.length) T.push("", ...det);
+    T.push("", conPrecio && art.priceMode !== "quote"
+      ? "💲 $" + Math.round(n(art.retailPrice)) + " UYU"
+      : "💬 Te lo cotizamos a tu medida, sin compromiso");
+    T.push(stockCliente(art) > 0 ? "✅ Disponible para entrega inmediata" : "🖨️ Lo imprimimos a pedido");
+    let wa = "";
+    try { wa = String((state.settings && state.settings.whatsapp) || "").replace(/[^0-9]/g, ""); } catch (e) {}
+    T.push("", "📲 Pedilo por mensaje directo" + (wa ? " o por WhatsApp: +" + wa : ""));
+    T.push("📍 Impresión 3D en Montevideo · @" + IG_USER);
+    T.push("", "#impresion3d #montevideo #uruguay #hechoamano #regalos #3dprinting" +
+      (art.category ? " #" + sinAc(String(art.category)).replace(/[^a-z0-9]/gi, "").toLowerCase() : ""));
+    return T.join("\n");
+  }
+
+  async function copiarIG(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; }
+  }
+
+  function bajarArchivo(blob, nombre) {
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = u; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+  }
+
+  window.anandaCompInstagram = async function () {
+    const art = state.articles.find(a => a.id === window.__compArt);
+    if (!art) return;
+    if (window.__igCargando) { aviso("Preparando las fotos… tocá de nuevo en un segundito.", "⏳"); return; }
+    const txt = textoInstagram(art, window.__compPrecio);
+    const copiado = await copiarIG(txt);
+    let files = (window.__igFotos || []).slice();
+    if (!files.length) {
+      aviso(fotosDe(art).length ? "No pude bajar las fotos de Drive. Probá de nuevo en un rato, o usá la Placa." : "Este artículo no tiene foto: cargale una en Editar (Instagram pide foto).", "⚠️");
+      return;
+    }
+    if (navigator.share && navigator.canShare) {
+      let ok = false;
+      try { ok = navigator.canShare({ files }); } catch (e) {}
+      if (!ok && files.length > 1) { files = files.slice(0, 1); try { ok = navigator.canShare({ files }); } catch (e) {} }
+      if (ok) {
+        aviso(copiado ? "Texto copiado. Elegí Instagram → Publicación y pegalo en el pie." : "Elegí Instagram → Publicación.", "📸");
+        try {
+          await navigator.share({ files, title: art.name });
+          return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+      }
+    }
+    /* computadora (o navegador sin compartir archivos): bajo las fotos y abro Instagram */
+    files.forEach((f, i) => setTimeout(() => bajarArchivo(f, f.name), i * 350));
+    try { window.open("https://www.instagram.com/", "_blank", "noopener"); } catch (e) {}
+    aviso((files.length > 1 ? files.length + " fotos bajadas" : "Foto bajada") +
+      (copiado ? " y texto copiado" : "") + ". En Instagram: Crear → elegí las fotos → pegá el texto.", "📸");
+  };
+
+  /* el posteo armado de la tienda, directo al menú de compartir */
+  window.anandaMandarPosteoIG = async function () {
+    const url = window.__posteoURL;
+    if (!url) return;
+    const copiado = await copiarIG(window.__posteoTxt || "");
+    let f = null;
+    try {
+      const b = await (await fetch(url)).blob();
+      f = new File([b], "ananda-" + localDateStr() + ".png", { type: "image/png" });
+    } catch (e) {}
+    if (f && navigator.canShare && navigator.share) {
+      let ok = false;
+      try { ok = navigator.canShare({ files: [f] }); } catch (e) {}
+      if (ok) {
+        aviso(copiado ? "Texto copiado. Elegí Instagram → Publicación y pegalo en el pie." : "Elegí Instagram → Publicación.", "📸");
+        try { await navigator.share({ files: [f] }); return; }
+        catch (e) { if (e && e.name === "AbortError") return; }
+      }
+    }
+    window.anandaBajarPosteo();
+    try { window.open("https://www.instagram.com/", "_blank", "noopener"); } catch (e) {}
+    if (copiado) aviso("Imagen bajada y texto copiado. En Instagram: Crear → elegí la imagen → pegá el texto.", "📸");
+  };
 
 
   /* ======================= arranque ======================= */
