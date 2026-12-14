@@ -1035,6 +1035,14 @@
   }
   window.anandaStockCliente = stockCliente;
 
+  /* el stock en los textos que se comparten, igual que en la tienda */
+  function stockTexto(art) {
+    const s = stockCliente(art);
+    if (s <= 0) return "";
+    const base = s === 1 ? "¡Última unidad!" : s <= 3 ? `¡Últimas ${s} unidades!` : `${s} disponibles`;
+    return base + " · Consultar stock";
+  }
+
   function etiquetaStock(art) {
     const s = stockCliente(art);
     if (s <= 0) return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-950/50 text-amber-300 border border-amber-700/50">Sin stock momentáneamente</span>`;
@@ -1321,7 +1329,7 @@
       ? `Precio: $${Math.round(n(art.retailPrice))} UYU`
       : `Precio: te paso presupuesto sin compromiso`);
     L.push(stock > 0
-      ? `Consultar stock`
+      ? "📦 " + stockTexto(art)
       : `Sin stock momentáneamente — lo imprimo a pedido`);
     const colsArt = textoColores(art);
     if (colsArt) L.push(`Colores: ${colsArt}`);
@@ -1578,7 +1586,7 @@
     const stock = stockCliente(art);
     g.fillStyle = stock > 0 ? "#86efac" : "#fcd34d";
     g.font = "600 34px system-ui, sans-serif";
-    g.fillText(stock > 0 ? "Consultar stock" : "Sin stock momentáneamente · lo hago a pedido", 60, y);
+    g.fillText(stock > 0 ? stockTexto(art) : "Sin stock momentáneamente · lo hago a pedido", 60, y);
 
     const cols = coloresDisponibles().slice(0, 14);
     if (cols.length) {
@@ -14290,7 +14298,7 @@ Inhalá contando cuatro y sostené cuatro."
     T.push("", conPrecio && art.priceMode !== "quote"
       ? "💲 $" + Math.round(n(art.retailPrice)) + " UYU"
       : "💬 Te lo cotizamos a tu medida, sin compromiso");
-    T.push(stockCliente(art) > 0 ? "📦 Consultar stock" : "🖨️ Lo imprimimos a pedido");
+    T.push(stockCliente(art) > 0 ? "📦 " + stockTexto(art) : "🖨️ Lo imprimimos a pedido");
     let wa = "";
     try { wa = String((state.settings && state.settings.whatsapp) || "").replace(/[^0-9]/g, ""); } catch (e) {}
     T.push("", "📲 Pedilo por mensaje directo" + (wa ? " o por WhatsApp: +" + wa : ""));
