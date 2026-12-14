@@ -1317,8 +1317,6 @@
     if (art.dimensions) L.push(`Medidas: ${art.dimensions}`);
     const mat = materialDe(art);
     if (mat) L.push(`Material: ${mat}`);
-    const llevaIns = insuDe(art).map(x => x.nombre).filter(Boolean);
-    if (llevaIns.length) L.push(`Incluye: ${llevaIns.join(", ")}`);
     L.push(conPrecio && art.priceMode !== "quote"
       ? `Precio: $${Math.round(n(art.retailPrice))} UYU`
       : `Precio: te paso presupuesto sin compromiso`);
@@ -5350,10 +5348,9 @@
 
   function fichaCliente(art) {
     const mat = materialDe(art);
-    const ins = insuDe(art).map(x => x.nombre).filter(Boolean);
     const L = [];
     if (mat) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="layers" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Material: <strong class="text-white">${esc(mat)}</strong></span></p>`);
-    if (ins.length) L.push(`<p class="text-xs text-zinc-300 flex items-start gap-1"><i data-lucide="package" class="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0"></i><span>Incluye: <strong class="text-white">${esc(ins.join(", "))}</strong></span></p>`);
+    /* "Incluye" (insumos de la receta) es interno: no se muestra al cliente */
     if (art.descripcion) L.push(`<p class="ananda-desc text-xs text-zinc-400 leading-relaxed whitespace-pre-line" onclick="this.classList.toggle('abierta')">${esc(art.descripcion)}</p>`);
     return L.join("");
   }
