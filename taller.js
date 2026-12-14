@@ -13609,6 +13609,446 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
 
+  /* ======================= varias fotos por producto (carrusel) =======================
+     Cada artículo puede tener varias fotos: la principal sigue en art.mediaUrl
+     (como siempre) y las demás en art.fotos (lista de direcciones de Drive).
+     - Taller: en "Editar artículo" se suman, ordenan y quitan fotos.
+       Al crear un artículo se pueden elegir varias de una vez.
+     - Taller y tienda: si hay más de una foto se ven en carrusel (deslizar con el dedo
+       o flechas). Tocar una foto la abre a pantalla completa, donde también se desliza.
+     - Las fotos se achican antes de subir y van a Drive (carpeta "Fotos"):
+       nunca se guardan dentro del archivo de datos. Quitar una foto de la ficha
+       NO la borra de Drive. */
+
+  const MAX_FOTOS = 10;
+
+  function fotosDe(art) {
+    if (!art) return [];
+    const L = [art.mediaUrl].concat(Array.isArray(art.fotos) ? art.fotos : []);
+    const vistos = new Set(), out = [];
+    L.forEach(u => {
+      const s = String(u || "").trim();
+      if (!s || vistos.has(s) || !/^(https:|data:image\/)/i.test(s)) return;
+      vistos.add(s); out.push(s);
+    });
+    return out;
+  }
+  window.anandaFotosDe = fotosDe;
+
+  function estilosCarrusel() {
+    if (el("anandaEstiloCarrusel")) return;
+    const st = document.createElement("style");
+    st.id = "anandaEstiloCarrusel";
+    st.textContent = `
+      .ananda-car{position:relative;}
+      .ananda-car-pista{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;
+        -webkit-overflow-scrolling:touch;border-radius:.75rem;background:#18181b;overscroll-behavior-x:contain;}
+      .ananda-car-pista::-webkit-scrollbar{display:none;}
+      .ananda-car-pista>img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;scroll-snap-stop:always;cursor:zoom-in;user-select:none;-webkit-user-drag:none;}
+      .ananda-car-puntos{position:absolute;left:.6rem;bottom:.7rem;display:flex;align-items:center;gap:4px;pointer-events:none;z-index:3;
+        padding:4px 6px;border-radius:9999px;background:rgba(0,0,0,.45);}
+      .ananda-car-punto{width:6px;height:6px;border-radius:9999px;background:rgba(255,255,255,.5);transition:width .2s;}
+      .ananda-car-punto.activo{background:#fff;width:14px;}
+      .ananda-car-cuenta{margin-left:3px;color:#fff;font-size:11px;font-weight:700;line-height:1;}
+      .ananda-car-flecha{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border-radius:9999px;
+        background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;
+        font-size:22px;line-height:1;padding:0 0 2px;}
+      .ananda-car-flecha.izq{left:.4rem;} .ananda-car-flecha.der{right:.4rem;}
+      .ananda-car-flecha[disabled]{opacity:.25;}
+      #anandaGaleria .ananda-gal-pista{display:flex;width:100%;flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:hidden;
+        scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;}
+      #anandaGaleria .ananda-gal-pista::-webkit-scrollbar{display:none;}
+      #anandaGaleria .ananda-gal-hoja{flex:0 0 100%;width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+        scroll-snap-align:center;scroll-snap-stop:always;padding:0 .5rem;box-sizing:border-box;}
+      #anandaGaleria .ananda-gal-hoja img{max-width:100%;max-height:100%;object-fit:contain;border-radius:.75rem;user-select:none;-webkit-user-drag:none;}
+      .ananda-fotos-ed-grilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;}
+      .ananda-fotos-ed-item{position:relative;display:flex;flex-direction:column;border-radius:.6rem;overflow:hidden;background:#18181b;border:1px solid #3f3f46;}
+      .ananda-fotos-ed-item img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;}
+      .ananda-fotos-ed-item .ananda-fotos-ed-bar{display:flex;justify-content:space-between;background:#27272a;border-top:1px solid #3f3f46;}
+      .ananda-fotos-ed-item button{flex:1;color:#fff;font-size:16px;font-weight:700;padding:.35rem 0;line-height:1.1;}
+      .ananda-fotos-ed-item button[disabled]{opacity:.25;}
+      .ananda-fotos-ed-prin{position:absolute;top:3px;left:3px;font-size:9px;font-weight:800;padding:1px 5px;border-radius:9999px;
+        background:#9333ea;color:#fff;}
+    `;
+    document.head.appendChild(st);
+  }
+
+  function carruselHtml(art, fotos, alto) {
+    const nombre = esc(art.name || "Producto");
+    const varias = fotos.length > 1;
+    return `<div class="ananda-car" data-car-art="${esc(art.id)}">
+      <div class="ananda-car-pista" style="height:${alto};">
+        ${fotos.map((u, i) => `<img src="${esc(u)}" ${i ? 'loading="lazy"' : ""} referrerpolicy="no-referrer" draggable="false"
+           data-car-i="${i}" alt="${nombre}${varias ? ` — foto ${i + 1} de ${fotos.length}` : ""}">`).join("")}
+      </div>
+      ${varias ? `
+        <button type="button" class="ananda-car-flecha izq" aria-label="Foto anterior" disabled>‹</button>
+        <button type="button" class="ananda-car-flecha der" aria-label="Foto siguiente">›</button>
+        <div class="ananda-car-puntos" aria-hidden="true">${fotos.map((_, i) => `<span class="ananda-car-punto${i ? "" : " activo"}"></span>`).join("")}<span class="ananda-car-cuenta">1/${fotos.length}</span></div>` : ""}
+    </div>`;
+  }
+
+  function indiceCarrusel(pista) {
+    const w = pista.clientWidth || 1;
+    return Math.max(0, Math.min(pista.children.length - 1, Math.round(pista.scrollLeft / w)));
+  }
+
+  function marcarCarrusel(car) {
+    const pista = car.querySelector(".ananda-car-pista");
+    if (!pista) return;
+    const i = indiceCarrusel(pista), total = pista.children.length;
+    const cuenta = car.querySelector(".ananda-car-cuenta");
+    if (cuenta) cuenta.textContent = `${i + 1}/${total}`;
+    car.querySelectorAll(".ananda-car-punto").forEach((p, k) => p.classList.toggle("activo", k === i));
+    const izq = car.querySelector(".ananda-car-flecha.izq"), der = car.querySelector(".ananda-car-flecha.der");
+    if (izq) izq.disabled = i === 0;
+    if (der) der.disabled = i >= total - 1;
+  }
+
+  function irA(pista, i) {
+    const w = pista.clientWidth || 1;
+    pista.scrollTo({ left: i * w, behavior: "smooth" });
+  }
+
+  /* ---------- en la tienda (cliente) ---------- */
+
+  function carruselTienda() {
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      const ref = card.querySelector("[data-a]");
+      const art = ref ? (state.articles || []).find(a => a.id === ref.dataset.a) : null;
+      if (!art) return;
+      const fotos = fotosDe(art);
+      if (fotos.length < 2) return;                        // con una sola foto queda como siempre
+      const img = card.querySelector(".relative > img");
+      if (!img || card.querySelector(".ananda-car")) return;
+      img.insertAdjacentHTML("afterend", carruselHtml(art, fotos, "12rem"));
+      img.remove();
+    });
+  }
+
+  /* ---------- en el catálogo del taller ---------- */
+
+  function carruselTaller() {
+    const grid = el("adminCatalogGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.querySelector(".ananda-car")) return;
+      const ref = card.querySelector("[data-a]");
+      const art = ref ? (state.articles || []).find(a => a.id === ref.dataset.a) : null;
+      if (!art) return;
+      const fotos = fotosDe(art);
+      if (!fotos.length) return;
+      const primera = card.firstElementChild;
+      if (!primera || primera.tagName !== "IMG") return;
+      primera.insertAdjacentHTML("afterend", carruselHtml(art, fotos, "9rem"));
+      primera.remove();
+    });
+  }
+
+  /* ---------- pantalla completa con varias fotos ---------- */
+
+  let galeriaAbierta = false;
+
+  function cerrarGaleria(desdeAtras) {
+    const v = el("anandaGaleria");
+    if (!v) return;
+    v.remove();
+    document.body.style.overflow = v.dataset.overflow || "";
+    galeriaAbierta = false;
+    if (!desdeAtras && history.state && history.state.anandaGaleria) { try { history.back(); } catch (e) {} }
+  }
+
+  function abrirGaleria(fotos, inicio, titulo) {
+    if (!fotos || !fotos.length) return;
+    estilosCarrusel();
+    cerrarGaleria(true);
+    const total = fotos.length;
+    const v = document.createElement("div");
+    v.id = "anandaGaleria";
+    v.setAttribute("role", "dialog");
+    v.setAttribute("aria-modal", "true");
+    v.setAttribute("aria-label", "Fotos en tamaño completo");
+    v.dataset.overflow = document.body.style.overflow || "";
+    v.style.cssText = "position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.97); display:flex; flex-direction:column; align-items:stretch; padding:3.5rem 0 .8rem;";
+    const flecha = (lado, txt, etiqueta) => `<button type="button" class="ananda-gal-${lado}" aria-label="${etiqueta}"
+        style="position:absolute; top:50%; ${lado === "izq" ? "left" : "right"}:.4rem; transform:translateY(-50%); z-index:2; width:44px; height:44px; border-radius:9999px;
+        background:rgba(255,255,255,.15); color:#fff; font-size:28px; line-height:1; border:1px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center; padding:0 0 3px;">${txt}</button>`;
+    v.innerHTML = `
+      <button type="button" class="ananda-gal-cerrar" aria-label="Cerrar"
+        style="position:absolute; top:.6rem; right:.6rem; z-index:2; width:44px; height:44px; border-radius:9999px; background:rgba(255,255,255,.15); color:#fff; font-size:26px; line-height:1; border:1px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center;">×</button>
+      ${total > 1 ? `<div class="ananda-gal-cuenta" style="position:absolute; top:1.1rem; left:0; right:0; text-align:center; color:#fff; font-size:14px; font-weight:700; pointer-events:none;"></div>` : ""}
+      <div class="ananda-gal-pista">
+        ${fotos.map((u, i) => `<div class="ananda-gal-hoja"><img src="${esc(u)}" referrerpolicy="no-referrer" draggable="false" ${Math.abs(i - inicio) > 1 ? 'loading="lazy"' : ""}
+           alt="${esc(titulo || "Foto del producto")}${total > 1 ? ` — foto ${i + 1} de ${total}` : ""}"></div>`).join("")}
+      </div>
+      ${total > 1 ? flecha("izq", "‹", "Foto anterior") + flecha("der", "›", "Foto siguiente") : ""}
+      ${titulo ? `<div style="color:#e4e4e7; font-size:14px; font-weight:600; margin-top:.6rem; text-align:center; padding:0 .5rem;">${esc(titulo)}</div>` : ""}
+      <div style="color:#a1a1aa; font-size:11px; margin-top:.3rem; text-align:center;">${total > 1 ? "Deslizá para ver las demás · " : ""}Tocá afuera de la foto o la X para cerrar</div>`;
+    const pista = v.querySelector(".ananda-gal-pista");
+    const actualizar = () => {
+      const i = indiceCarrusel(pista);
+      const c = v.querySelector(".ananda-gal-cuenta");
+      if (c) c.textContent = `${i + 1} / ${total}`;
+      const a = v.querySelector(".ananda-gal-izq"), b = v.querySelector(".ananda-gal-der");
+      if (a) a.style.visibility = i === 0 ? "hidden" : "visible";
+      if (b) b.style.visibility = i >= total - 1 ? "hidden" : "visible";
+    };
+    pista.addEventListener("scroll", actualizar, { passive: true });
+    v.addEventListener("click", e => {
+      const t = e.target;
+      if (t.closest(".ananda-gal-izq")) { irA(pista, indiceCarrusel(pista) - 1); return; }
+      if (t.closest(".ananda-gal-der")) { irA(pista, indiceCarrusel(pista) + 1); return; }
+      if (t.tagName === "IMG") return;
+      cerrarGaleria(false);
+    });
+    document.body.appendChild(v);
+    document.body.style.overflow = "hidden";
+    galeriaAbierta = true;
+    pista.scrollLeft = Math.max(0, Math.min(total - 1, inicio || 0)) * (pista.clientWidth || 1);
+    actualizar();
+    try { history.pushState({ anandaGaleria: 1 }, ""); } catch (e) {}
+  }
+  window.anandaAbrirGaleria = abrirGaleria;
+
+  document.addEventListener("keydown", e => {
+    if (!galeriaAbierta) return;
+    const pista = document.querySelector("#anandaGaleria .ananda-gal-pista");
+    if (e.key === "Escape") cerrarGaleria(false);
+    else if (e.key === "ArrowLeft" && pista) irA(pista, indiceCarrusel(pista) - 1);
+    else if (e.key === "ArrowRight" && pista) irA(pista, indiceCarrusel(pista) + 1);
+  });
+  window.addEventListener("popstate", () => { if (galeriaAbierta) cerrarGaleria(true); });
+
+  /* clics en los carruseles (va antes que el visor de una sola foto) */
+  document.addEventListener("click", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    let car = t.closest(".ananda-car");
+    if (!car && t.closest(".ananda-ver-foto")) {
+      const caja = t.closest(".relative");
+      car = caja && caja.querySelector(".ananda-car");
+      if (!car) return;                                     // una sola foto: lo maneja el visor de siempre
+    }
+    if (!car) return;
+    const pista = car.querySelector(".ananda-car-pista");
+    if (!pista) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (t.closest(".ananda-car-flecha")) {
+      irA(pista, indiceCarrusel(pista) + (t.closest(".ananda-car-flecha.izq") ? -1 : 1));
+      return;
+    }
+    const art = (state.articles || []).find(a => a.id === car.dataset.carArt);
+    const fotos = art ? fotosDe(art) : [...pista.querySelectorAll("img")].map(i => i.getAttribute("src"));
+    abrirGaleria(fotos, indiceCarrusel(pista), art ? art.name : "");
+  }, true);
+
+  document.addEventListener("scroll", e => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains("ananda-car-pista")) marcarCarrusel(t.parentElement);
+  }, { capture: true, passive: true });
+
+  /* ---------- cargar y ordenar fotos en "Editar artículo" ---------- */
+
+  let edFotos = [], edArtId = "", subiendo = 0;
+
+  async function subirFotoExtra(file, nombre) {
+    if (typeof hasGas !== "function" || !hasGas() || !adminToken) throw new Error("tenés que estar conectado al taller");
+    const dataUrl = await readFileAsDataURL(file, 1200, 0.8);
+    if (!dataUrl || !/^data:image\//.test(dataUrl)) throw new Error("no es una imagen");
+    const res = await gas("subirImagenADrive", adminToken,
+      `articulo_${nombre}_${Date.now()}.jpg`.replace(/[^\w.\-]+/g, "_"), dataUrl.split(",")[1], "image/jpeg");
+    if (!res || !res.ok || !res.url) throw new Error((res && res.error) || "Drive no respondió");
+    return res.url;
+  }
+
+  async function subirVarias(files, nombre, alAvanzar) {
+    const urls = [], fallas = [];
+    for (let k = 0; k < files.length; k++) {
+      if (alAvanzar) alAvanzar(k + 1, files.length);
+      try { urls.push(await subirFotoExtra(files[k], nombre)); }
+      catch (err) { fallas.push((files[k] && files[k].name || "foto") + ": " + (err && err.message || err)); }
+    }
+    return { urls, fallas };
+  }
+
+  function pintarFotosEd() {
+    const caja = el("anandaFotosEdLista");
+    if (!caja) return;
+    const n = edFotos.length;
+    caja.innerHTML = n ? edFotos.map((u, i) => `
+      <div class="ananda-fotos-ed-item">
+        <img src="${esc(u)}" referrerpolicy="no-referrer" alt="Foto ${i + 1}" loading="lazy">
+        ${i === 0 ? `<span class="ananda-fotos-ed-prin">Principal</span>` : ""}
+        <div class="ananda-fotos-ed-bar">
+          <button type="button" data-fed="izq" data-i="${i}" aria-label="Mover a la izquierda" ${i === 0 ? "disabled" : ""}>‹</button>
+          <button type="button" data-fed="quitar" data-i="${i}" aria-label="Quitar foto" style="color:#fda4af;">✕</button>
+          <button type="button" data-fed="der" data-i="${i}" aria-label="Mover a la derecha" ${i === n - 1 ? "disabled" : ""}>›</button>
+        </div>
+      </div>`).join("")
+      : `<div style="grid-column:1/-1; color:#71717a; font-size:11px; padding:.6rem 0;">Todavía no tiene fotos.</div>`;
+    const cuenta = el("anandaFotosEdCuenta");
+    if (cuenta) cuenta.textContent = `${n} de ${MAX_FOTOS}`;
+  }
+
+  function campoFotosEd() {
+    estilosCarrusel();
+    const modal = el("editArticleModal");
+    if (!modal) return;
+    if (!el("anandaFotosEd")) {
+      const pie = modal.querySelector("[onclick=\"saveEditedArticle()\"]");
+      const fila = pie && pie.parentElement;
+      if (!fila) return;
+      fila.insertAdjacentHTML("beforebegin", `
+        <div id="anandaFotosEd" style="border-top:1px solid #27272a; padding-top:.75rem;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.4rem;">
+            <span style="color:#d4d4d8; font-weight:700;">Fotos del producto</span>
+            <span id="anandaFotosEdCuenta" style="color:#71717a; font-size:11px;"></span>
+          </div>
+          <div id="anandaFotosEdLista" class="ananda-fotos-ed-grilla"></div>
+          <label style="margin-top:.55rem; display:flex; align-items:center; justify-content:center; gap:.4rem; padding:.6rem; border-radius:.75rem;
+                 border:1px dashed #7e22ce; color:#d8b4fe; font-weight:700; cursor:pointer; background:rgba(88,28,135,.15);">
+            <span style="font-size:16px; line-height:1;">＋</span> Agregar fotos
+            <input type="file" id="anandaFotosEdInput" accept="image/*" multiple style="display:none;">
+          </label>
+          <p id="anandaFotosEdEstado" style="color:#71717a; font-size:11px; margin-top:.35rem; line-height:1.4;">
+            Podés sumar varias, también las que te mandan los clientes. La primera es la que se ve primero.
+            Con ‹ › cambiás el orden. Se guardan al tocar "Guardar Cambios".</p>
+        </div>`);
+      el("anandaFotosEdLista").addEventListener("click", e => {
+        const b = e.target.closest("button[data-fed]");
+        if (!b) return;
+        const i = Number(b.dataset.i), acc = b.dataset.fed;
+        if (acc === "quitar") {
+          if (typeof confirmTwice === "function" && !confirmTwice("foto-" + edArtId + "-" + i, "quitar esta foto")) return;
+          edFotos.splice(i, 1);
+        } else {
+          const j = acc === "izq" ? i - 1 : i + 1;
+          if (j < 0 || j >= edFotos.length) return;
+          [edFotos[i], edFotos[j]] = [edFotos[j], edFotos[i]];
+        }
+        pintarFotosEd();
+      });
+      el("anandaFotosEdInput").addEventListener("change", async e => {
+        const input = e.target;
+        let files = [...(input.files || [])].filter(f => !f.type || f.type.startsWith("image/"));
+        input.value = "";
+        if (!files.length) return;
+        const lugar = MAX_FOTOS - edFotos.length;
+        const estado = el("anandaFotosEdEstado");
+        if (lugar <= 0) return aviso(`Ya tiene ${MAX_FOTOS} fotos, que es el máximo. Quitá alguna para sumar otra.`, "⚠️");
+        if (files.length > lugar) { aviso(`Solo entran ${lugar} más (máximo ${MAX_FOTOS}). Subo las primeras ${lugar}.`, "⚠️"); files = files.slice(0, lugar); }
+        const art = state.articles.find(a => a.id === edArtId) || {};
+        const id = edArtId;
+        subiendo++;
+        const guardar = el("editArticleModal").querySelector("[onclick=\"saveEditedArticle()\"]");
+        if (guardar) guardar.disabled = true;
+        const r = await subirVarias(files, art.name || "producto", (k, t) => {
+          if (estado) estado.innerHTML = `<span style="color:#d8b4fe; font-weight:700;">Subiendo foto ${k} de ${t} a Drive…</span>`;
+        });
+        subiendo--;
+        if (guardar && !subiendo) guardar.disabled = false;
+        if (id !== edArtId) return;                          // cambiaron de artículo mientras subía
+        r.urls.forEach(u => { if (edFotos.length < MAX_FOTOS && !edFotos.includes(u)) edFotos.push(u); });
+        pintarFotosEd();
+        if (estado) estado.innerHTML = r.fallas.length
+          ? `<span style="color:#fda4af;">No se pudieron subir ${r.fallas.length}: ${esc(r.fallas.join(" · "))}</span>`
+          : `<span style="color:#6ee7b7; font-weight:700;">✓ ${r.urls.length === 1 ? "Foto lista" : r.urls.length + " fotos listas"}. Tocá "Guardar Cambios" para que queden.</span>`;
+      });
+    }
+    pintarFotosEd();
+  }
+
+  const edicionFotos = window.openEditArticleModal;
+  if (typeof edicionFotos === "function") {
+    window.openEditArticleModal = function (artId) {
+      edicionFotos.apply(this, arguments);
+      const art = state.articles.find(a => a.id === artId);
+      edArtId = art ? art.id : "";
+      edFotos = fotosDe(art);
+      try {
+        const viejo = el("anandaFotosEdEstado");
+        if (viejo) viejo.innerHTML = `Podés sumar varias, también las que te mandan los clientes. La primera es la que se ve primero.
+            Con ‹ › cambiás el orden. Se guardan al tocar "Guardar Cambios".`;
+        campoFotosEd();
+      } catch (e) { console.warn("fotos del artículo:", e); }
+    };
+  }
+
+  const guardarFotos = window.saveEditedArticle;
+  if (typeof guardarFotos === "function") {
+    window.saveEditedArticle = function () {
+      if (subiendo) return aviso("Esperá que terminen de subir las fotos.", "⏳");
+      const id = (el("editArtId") || {}).value;
+      const lista = edFotos.slice();
+      guardarFotos.apply(this, arguments);
+      const modal = el("editArticleModal");
+      if (modal && !modal.classList.contains("hidden")) return; // no se guardó (faltaba algo)
+      const art = state.articles.find(a => a.id === id);
+      if (!art || id !== edArtId) return;
+      const antes = JSON.stringify(fotosDe(art));
+      if (JSON.stringify(lista) === antes) return;
+      art.mediaUrl = lista[0] || "";
+      if (lista.length > 1) art.fotos = lista.slice(1); else delete art.fotos;
+      persistState();
+      try { refreshAllUI(); } catch (e) {}
+    };
+  }
+
+  /* ---------- al crear un artículo: elegir varias fotos de una vez ---------- */
+
+  function permitirVariasAlCrear() {
+    const input = el("artMediaFile");
+    if (!input || input.multiple) return;
+    input.multiple = true;
+    const lab = input.parentElement && input.parentElement.querySelector("label");
+    if (lab) lab.textContent = "Fotos del producto (podés elegir varias; la primera es la principal)";
+  }
+
+  const guardarCalcFotos = window.saveArticleFromCalc;
+  if (typeof guardarCalcFotos === "function") {
+    window.saveArticleFromCalc = async function () {
+      const input = el("artMediaFile");
+      const extras = input && input.files ? [...input.files].slice(1, MAX_FOTOS) : [];
+      const antes = state.articles.length;
+      await guardarCalcFotos.apply(this, arguments);
+      if (!extras.length || state.articles.length <= antes) return;
+      const art = state.articles[0];
+      aviso(`Subiendo ${extras.length} foto${extras.length > 1 ? "s" : ""} más…`, "⏳");
+      const r = await subirVarias(extras, art.name || "producto");
+      if (r.urls.length) {
+        art.fotos = (Array.isArray(art.fotos) ? art.fotos : []).concat(r.urls).slice(0, MAX_FOTOS - 1);
+        persistState();
+        try { refreshAllUI(); } catch (e) {}
+      }
+      if (r.fallas.length) aviso(`${r.fallas.length} foto(s) no se pudieron subir. Podés sumarlas después en "Editar".`, "⚠️");
+      else aviso(`Artículo guardado con ${1 + r.urls.length} fotos.`, "✅");
+    };
+  }
+
+  const tiendaCarrusel = window.renderPublicStore;
+  if (typeof tiendaCarrusel === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaCarrusel.apply(this, arguments);
+      try { estilosCarrusel(); carruselTienda(); } catch (e) { console.warn("carrusel tienda:", e); }
+      return r;
+    };
+  }
+
+  const tallerCarrusel = window.renderAdminCatalog;
+  if (typeof tallerCarrusel === "function") {
+    window.renderAdminCatalog = function () {
+      const r = tallerCarrusel.apply(this, arguments);
+      try { estilosCarrusel(); carruselTaller(); } catch (e) { console.warn("carrusel taller:", e); }
+      return r;
+    };
+  }
+
+  try { permitirVariasAlCrear(); } catch (e) {}
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
