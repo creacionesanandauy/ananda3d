@@ -1360,10 +1360,11 @@
       <textarea id="compTexto" rows="9" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
       <p class="text-[10px] text-zinc-500">Podés corregir el texto antes de mandarlo.</p>
       <div class="grid grid-cols-1 gap-2 pt-1">
-        <button onclick="anandaCompWhats()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">💬 Compartir por WhatsApp</button>
+        <button onclick="anandaCompWhatsFotos('cliente')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">💬 WhatsApp a un cliente</button>
+        <button onclick="anandaCompWhatsFotos('estado')" class="w-full py-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-sm font-bold">🟢 Mi estado de WhatsApp</button>
         <button onclick="anandaCompInstagram()" class="w-full py-3 rounded-xl text-white text-sm font-bold" style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)">📸 Postear en Instagram @${esc(IG_USER)}</button>
       </div>
-      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "WhatsApp: va la foto con todo el texto; elegís WhatsApp y el contacto. " : ""}Instagram: van las fotos y el texto queda copiado; elegís Publicación, en el pie mantenés apretado y Pegar, y en el mismo paso agregás colaboradores (${IG_COLABS.map(u => "@" + esc(u)).join(", ")}) y la ubicación (${esc(IG_UBICACION)}). Fijate que arriba diga @${esc(IG_USER)}.</p>`,
+      <p class="text-[10px] text-zinc-500">WhatsApp: van todas las fotos con la descripción completa (el texto también queda copiado, por si hay que pegarlo). Para el estado elegís WhatsApp → Mi estado. Instagram: van las fotos y el texto queda copiado; elegís Publicación, en el pie mantenés apretado y Pegar, y en el mismo paso agregás colaboradores (${IG_COLABS.map(u => "@" + esc(u)).join(", ")}) y la ubicación (${esc(IG_UBICACION)}). Fijate que arriba diga @${esc(IG_USER)}.</p>`,
       `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   }
 
@@ -14344,6 +14345,38 @@ Inhalá contando cuatro y sostené cuatro."
     try { window.open("https://www.instagram.com/", "_blank", "noopener"); } catch (e) {}
     aviso((files.length > 1 ? files.length + " fotos bajadas" : "Foto bajada") +
       (copiado ? " y texto copiado" : "") + ". En Instagram: Crear → elegí las fotos → pegá el texto.", "📸");
+  };
+
+  /* WhatsApp con todas las fotos y la descripción completa: a un cliente o a mi estado.
+     Usa las mismas fotos que Instagram (se bajan al abrir Compartir). */
+  window.anandaCompWhatsFotos = async function (destino) {
+    const art = state.articles.find(a => a.id === window.__compArt);
+    if (!art) return;
+    if (window.__igCargando) { aviso("Preparando las fotos… tocá de nuevo en un segundito.", "⏳"); return; }
+    const txt = leerTexto();
+    const copiado = await copiarIG(txt);
+    let files = (window.__igFotos || []).slice();
+    const paso = destino === "estado"
+      ? "Elegí WhatsApp → Mi estado (arriba de todo)."
+      : "Elegí WhatsApp y el cliente.";
+    if (files.length && navigator.share && navigator.canShare) {
+      let ok = false;
+      try { ok = navigator.canShare({ files, text: txt }); } catch (e) {}
+      if (!ok && files.length > 1) { files = files.slice(0, 1); try { ok = navigator.canShare({ files, text: txt }); } catch (e) {} }
+      if (ok) {
+        aviso(paso + (copiado ? " Si el texto no aparece, mantené apretado y Pegar." : ""), "💬");
+        try { await navigator.share({ files, text: txt }); return; }
+        catch (e) { if (e && e.name === "AbortError") return; }
+      }
+    }
+    if (destino === "estado") {
+      if (files.length) files.forEach((f, i) => setTimeout(() => bajarArchivo(f, f.name), i * 350));
+      aviso("Este navegador no deja mandar fotos al estado. " + (files.length ? "Te bajé las fotos" : "No hay fotos") +
+        (copiado ? " y copié el texto" : "") + ": subilas desde WhatsApp → Novedades → Mi estado.", "ℹ️");
+      return;
+    }
+    if (!files.length && fotosDe(art).length) aviso("No pude preparar las fotos: va el texto con el link a la ficha.", "ℹ️");
+    window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
   };
 
   /* el posteo armado de la tienda, directo al menú de compartir */
