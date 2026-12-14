@@ -14438,10 +14438,10 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= las 27 kriyas de la serie =======================
      Las láminas en letra grande (una columna, se leen con scroll en el
-     celular) vienen con la app, en la carpeta kriyas/. No hace falta subirlas
-     a Drive: se suman a las que subas vos desde el taller y entran en el
-     mismo sorteo de "Kriya del día", una por día, barajadas como las frases
-     y las prácticas. */
+     celular) están en la carpeta kriyas/ del sitio, solo como origen. Un
+     botón del taller las sube a tu Drive, una por una, igual que si las
+     subieras a mano con su texto: quedan en la lista de "Kriyas ilustrados"
+     y entran en el sorteo de "Kriya del día". Las que ya subió no las repite. */
 
   const KRIYAS_SERIE = [
     {"id": "kb01", "titulo": "Kriya articular de ojos", "tipo": "Kriya articular", "img": "kriyas/01-ojos.jpg", "texto": "Netra Shakti Vikasaka · Natha Yoga · 7 repeticiones\n\nPasos:\n• Sentado, cabeza quieta: Sukhasana o en una silla, columna alineada, coronilla arriba. 3 respiraciones quietas. (3 respiraciones)\n• Arriba y abajo: INHALO la mirada sube. EXHALO la mirada baja. Sin mover la cabeza. (7 veces)\n• Derecha e izquierda: INHALO al centro. EXHALO la mirada va a un costado. Después al otro. (7 por lado)\n• Diagonales: Arriba a la derecha y abajo a la izquierda. Después la otra diagonal. Lento. (7 por diagonal)\n• Círculos: Círculos amplios y lentos, sentido horario y después antihorario. (7 por sentido)\n• Palmas sobre los ojos: Frotá las palmas y apoyalas huecas sobre los ojos cerrados, sin presionar. (20 segundos)\n\nBeneficios:\n• Trabaja los músculos que mueven los ojos en todo su recorrido.\n• Afloja la mirada fija que deja la pantalla.\n• Coordina ojos, cuello y equilibrio.\n• Con respiración lenta, calma el sistema nervioso.\n• En la escuela se relaciona con ajña chakra, el entrecejo.\n\nContraindicaciones:\n• Cirugía ocular reciente (cataratas, láser, retina).\n• Desprendimiento de retina o glaucoma.\n• Si aparece mareo: abrí los ojos, mirá un punto fijo y pará.\n\nEsto no reemplaza una consulta médica. Si tenés alguna de estas patologías, no la realices sin consultar antes con tu médico.\n\nSobre las ilustraciones: Las ilustraciones son para dar una idea corporal del movimiento: muestran hacia dónde va, no una postura exacta que haya que copiar. Adaptá cada kriya a tu cuerpo. Hacé solo hasta donde puedas, sin dolor y respirando tranquilo.\n\n«Levántate, despierta» (uttiṣṭhata jāgrata). — Katha Upanishad 1.3.14"},
@@ -14473,93 +14473,103 @@ Inhalá contando cuatro y sostené cuatro."
     {"id": "kb27", "titulo": "Kriya abdominal suave (zona digestiva)", "tipo": "Kriya abdominal", "img": "kriyas/27-abdomen-digestion.jpg", "texto": "Natha Yoga · movilidad y masaje abdominal · 7 ciclos\n\nPasos:\n• Rodillas al pecho: Manos en las rodillas. EXHALO las traés al pecho. INHALO las alejás con los brazos estirados. (7 ciclos)\n• Una pierna por vez: EXHALO abrazás una rodilla al pecho. INHALO estirás esa pierna arriba. Alternás. (7 por pierna)\n• Liberación del aire: Piernas arriba. EXHALO abrazás las dos rodillas y apretás suave el abdomen. INHALO soltás. (7 ciclos)\n• Limpiaparabrisas: Piernas estiradas. Girás los pies hacia adentro y hacia afuera, suelto. (7 ciclos)\n\nBeneficios:\n• Masajea la zona abdominal por la presión de los muslos.\n• Pawanmuktasana significa «postura de liberación del aire».\n• Relaja la zona lumbar y el sacro.\n• En el lenguaje de la escuela, trabaja la zona de manipura y apana.\n\nContraindicaciones:\n• Practicá con el estómago vacío.\n• Embarazo, hernia abdominal o cirugía abdominal reciente.\n• Reflujo o hernia de hiato: sin apretar fuerte.\n• Lesión cervical: dejá la cabeza en el piso.\n\nEsto no reemplaza una consulta médica. Si tenés alguna de estas patologías, no la realices sin consultar antes con tu médico.\n\nSobre las ilustraciones: Las ilustraciones son para dar una idea corporal del movimiento: muestran hacia dónde va, no una postura exacta que haya que copiar. Adaptá cada kriya a tu cuerpo. Hacé solo hasta donde puedas, sin dolor y respirando tranquilo.\n\n«El yoga no es para quien come demasiado ni para quien no come nada.» — Bhagavad Gita 6.16"}
   ];
 
-  function kriyasSerie() {
-    return KRIYAS_SERIE.map(k => ({
-      id: k.id, titulo: k.titulo, tipo: k.tipo, texto: k.texto,
-      nombre: k.titulo, url: k.img, serie: true, visible: true,
-      imagenes: [{ url: k.img, nombre: k.titulo }]
-    }));
+  /* las que ya están en Drive (marcadas con su número de la serie) */
+  function serieFaltan() {
+    const ya = new Set(kriyas().map(k => String(k.serie || "")));
+    return KRIYAS_SERIE.filter(k => !ya.has(k.id));
   }
 
-  /* las que subiste vos primero, después las de la serie */
-  const kriyasVisiblesSubidas = kriyasVisibles;
-  kriyasVisibles = function () {
-    const propias = kriyasVisiblesSubidas.apply(this, arguments);
-    const ya = new Set(propias.map(k => String(k.id)));
-    return propias.concat(kriyasSerie().filter(k => !ya.has(String(k.id))));
-  };
-
-  function buscarKriya(id) {
-    return kriyasVisibles().find(x => String(x.id) === String(id))
-      || kriyas().find(x => String(x.id) === String(id)) || null;
+  function leerBlob(blob) {
+    return new Promise(resolve => {
+      const r = new FileReader();
+      r.onerror = () => resolve("");
+      r.onload = e => resolve(String(e.target.result || ""));
+      r.readAsDataURL(blob);
+    });
   }
 
-  /* una imagen que viene con la app no está en Drive: se usa tal cual */
-  const fotoDeDrive = fotoDe;
-  fotoDe = function (im, ancho) {
-    const f = fotoDeDrive.apply(this, arguments);
-    if (f) return f;
-    const u = String((im && im.url) || "");
-    return /^kriyas\//.test(u) ? u : "";
-  };
+  let serieSubiendo = false;
 
-  kriyaAMostrar = function () {
-    if (PEDIDO.kriya) {
-      const k = buscarKriya(PEDIDO.kriya);
-      if (k) return k;
+  window.anandaSerieADrive = async function () {
+    if (serieSubiendo) return;
+    const faltan = serieFaltan();
+    if (!faltan.length) return aviso("Las 27 ya están en tu Drive.", "🪷");
+    if (typeof hasGas === "function" && !hasGas()) return aviso("Necesitás estar conectado para subir.", "⚠️");
+    if (!adminToken) return aviso("Entrá al taller para subir.", "⚠️");
+    serieSubiendo = true;
+    const btn = el("btnSerieDrive");
+    let hechas = 0;
+    try {
+      for (let i = 0; i < faltan.length; i++) {
+        const k = faltan[i];
+        if (btn) { btn.disabled = true; btn.textContent = "Subiendo " + (i + 1) + " de " + faltan.length + "…"; }
+        const resp = await fetch(k.img, { cache: "no-cache" });
+        if (!resp.ok) throw new Error("no encontré " + k.img);
+        const blob = await resp.blob();
+        const dataUrl = await leerBlob(blob);
+        if (!dataUrl) throw new Error("no pude leer " + k.img);
+        const archivo = k.img.split("/").pop();
+        const nombre = "kriya_" + Date.now() + "_" + archivo;
+        const b64 = dataUrl.split(",")[1];
+        let res = null;
+        try { res = await gas("subirClaseADrive", adminToken, nombre, b64, "image/jpeg"); } catch (e) { res = null; }
+        if (!res || !res.ok || !res.url) {
+          if (res && res.expired) throw new Error("se venció la sesión, entrá de nuevo al taller");
+          throw new Error("Drive no aceptó " + archivo + ((res && res.error) ? ": " + res.error : ""));
+        }
+        const im = { url: res.url, idDrive: res.id || "", nombre: archivo, peso: blob.size };
+        kriyas().push({
+          id: uid("KRI"), serie: k.id, titulo: k.titulo, texto: k.texto,
+          nombre: archivo, url: res.url, idDrive: res.id || "", peso: blob.size,
+          imagenes: [im], fecha: localDateStr(), visible: true
+        });
+        persistState();          /* se guarda una por una: si se corta, no se pierde lo hecho */
+        hechas++;
+      }
+      aviso("Listo: " + hechas + " kriyas subidas a tu Drive. Ya entran en la Kriya del día.", "🪷");
+    } catch (e) {
+      aviso("Se subieron " + hechas + ". Se cortó: " + (e && e.message ? e.message : e) + ". Tocá el botón de nuevo y sigue con las que faltan.", "⚠️");
+    } finally {
+      serieSubiendo = false;
+      try { pintarKriyaPanel(); } catch (e) {}
+      try { pintarKriyaTienda(); } catch (e) {}
     }
-    const d = kriyaDelDia();
-    return d ? buscarKriya(d.id) : null;
   };
 
-  window.anandaKriyaVer = function (id) {
-    const k = buscarKriya(id);
-    if (k) verEnGrande(k);
-  };
-  window.anandaKriyaCompartir = function (id) {
-    const k = buscarKriya(id);
-    if (k) compartirPropio("kriya", k, "Kriya de");
-  };
-
-  /* en el taller: la serie entera, para leer cada lámina con scroll */
-  function serieTallerHTML() {
-    const L = kriyasSerie();
-    const hoy = kriyaDelDia();
+  function botonSerieHTML() {
+    const n = serieFaltan().length;
+    if (!n) return "";
     return `
-      <div id="anandaKriyaSerie" class="rounded-2xl border border-purple-900/40 bg-zinc-900/40 p-4 space-y-2">
-        <div>
-          <h3 class="text-sm font-bold text-white">Serie de kriyas de arriba a abajo (${L.length})</h3>
-          <p class="text-[11px] text-zinc-400 mt-0.5">Vienen con la app. En la tienda sale una por día, sorteada igual que las frases y las prácticas. Tocá una para leerla entera.</p>
-        </div>
-        ${L.map(k => `
-          <button onclick="anandaKriyaVer('${esc(k.id)}')"
-            class="w-full text-left flex items-center gap-3 rounded-xl bg-zinc-900/70 border ${hoy && String(hoy.id) === k.id ? "border-purple-500" : "border-zinc-800"} px-3 py-2.5 hover:border-purple-700/60 transition">
-            <span class="text-xs font-bold text-purple-300 w-6 shrink-0">${esc(k.id.slice(2))}</span>
-            <span class="min-w-0">
-              <span class="block text-xs font-bold text-zinc-100 truncate">${esc(k.titulo)}</span>
-              <span class="block text-[10px] text-zinc-500">${esc(k.tipo)}${hoy && String(hoy.id) === k.id ? " · hoy en la tienda" : ""}</span>
-            </span>
-          </button>`).join("")}
+      <div id="anandaSerieDrive" class="rounded-xl border border-purple-700/50 bg-purple-950/30 p-3 space-y-2">
+        <p class="text-xs font-bold text-purple-100">Serie de kriyas de arriba a abajo: faltan ${n} de ${KRIYAS_SERIE.length} en tu Drive</p>
+        <p class="text-[11px] text-zinc-400">Las láminas en letra grande, cada una con su texto. Se suben una por una a tu Drive y quedan en esta lista, igual que las que subís a mano. Tarda unos minutos: dejá la app abierta.</p>
+        <button id="btnSerieDrive" onclick="anandaSerieADrive()"
+          class="w-full px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Subir las ${n} a mi Drive</button>
       </div>`;
   }
 
-  function pintarSerieTaller() {
+  function pintarBotonSerie() {
     const kp = el("anandaKriyaPanel");
-    if (!kp) return;
-    const ya = el("anandaKriyaSerie");
-    if (ya) ya.outerHTML = serieTallerHTML();
-    else kp.insertAdjacentHTML("afterend", serieTallerHTML());
+    if (!kp || serieSubiendo) return;
+    const ya = el("anandaSerieDrive");
+    if (ya) ya.remove();
+    const html = botonSerieHTML();
+    if (!html) return;
+    const ref = kp.querySelector("h3");
+    const caja = ref && ref.parentElement;
+    if (caja && caja.parentElement === kp) caja.insertAdjacentHTML("afterend", html);
+    else kp.insertAdjacentHTML("afterbegin", html);
   }
 
   const panelKriyaSerie = pintarKriyaPanel;
   pintarKriyaPanel = function () {
     panelKriyaSerie.apply(this, arguments);
-    try { pintarSerieTaller(); } catch (e) { console.warn("serie kriyas:", e); }
+    try { pintarBotonSerie(); } catch (e) { console.warn("serie kriyas:", e); }
   };
   const yogaSerie = pintarYoga;
   pintarYoga = function () {
     yogaSerie.apply(this, arguments);
-    try { pintarSerieTaller(); } catch (e) { console.warn("serie kriyas:", e); }
+    try { pintarBotonSerie(); } catch (e) { console.warn("serie kriyas:", e); }
   };
 
   /* ======================= arranque ======================= */
