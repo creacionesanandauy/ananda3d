@@ -12115,8 +12115,9 @@ Inhalá contando cuatro y sostené cuatro."
     }
     const form = el("ordDate") && el("ordDate").closest(".card-dark");
     const clientes = el("anandaBtnClientes") && el("anandaBtnClientes").parentElement;
-    /* orden: título, botones, lista de pedidos, cargar pedido, y después lo demás (para comprar al final) */
-    const arriba = [tit, clientes, lista, form].filter(Boolean);
+    /* orden: cargar pedido arriba de todo, después título, botones y la lista de pedidos,
+       luego lo demás, y "Para comprar" (filamentos) bien al final */
+    const arriba = [form, tit, clientes, lista].filter(Boolean);
     arriba.slice().reverse().forEach(x => panel.prepend(x));
     const compras = el("anandaSugeridos");
     if (compras) panel.appendChild(compras);
