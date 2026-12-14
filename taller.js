@@ -1312,7 +1312,7 @@
     const stock = stockCliente(art);
     const L = [];
     L.push(`🖨️ *${art.name}* — Creaciones Ananda`);
-    if (art.descripcion) { L.push(""); L.push(String(art.descripcion).slice(0, 400)); L.push(""); }
+    if (art.descripcion) { L.push(""); L.push(String(art.descripcion).trim()); L.push(""); }
     if (art.category) L.push(`Categoría: ${art.category}`);
     if (art.dimensions) L.push(`Medidas: ${art.dimensions}`);
     const mat = materialDe(art);
@@ -1326,7 +1326,6 @@
     const colsArt = textoColores(art);
     if (colsArt) L.push(`Colores: ${colsArt}`);
     else if (cols.length) L.push(`Colores disponibles: ${cols.slice(0, 12).join(", ")}`);
-    if (art.notes) L.push(String(art.notes).slice(0, 300));
     L.push("");
     L.push(`Mirá la ficha y pedilo acá: ${enlaceArticulo(art)}`);
     L.push(`Instagram: instagram.com/${IG_USER}`);
@@ -1351,7 +1350,6 @@
     if (!art) return;
     const conPrecio = window.__compPrecio;
     const txt = textoArticulo(art, conPrecio);
-    const cols = coloresDisponibles();
     prepararFotoComp(art);
     try { prepararFotosIG(art); } catch (e) {}
     abrirModal(`Compartir: ${art.name}`, `
@@ -1359,24 +1357,13 @@
         <button onclick="anandaCompPrecio(true)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">Con precio</button>
         <button onclick="anandaCompPrecio(false)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "bg-zinc-800 text-zinc-300" : "ananda-gradient text-white"}">Pedir presupuesto</button>
       </div>
-      <textarea id="compTexto" rows="11" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
-      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "Por WhatsApp va la foto principal con el texto abajo: elegís WhatsApp y el contacto. " : ""}Podés editar el texto antes de mandarlo. Lleva ${cols.length} color(es) en stock, el stock del artículo y el link directo a su ficha.</p>
-      <div>
-        <label class="text-zinc-400 text-xs">WhatsApp del cliente (opcional, con 598)</label>
-        <input id="compTel" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
+      <textarea id="compTexto" rows="9" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
+      <p class="text-[10px] text-zinc-500">Podés corregir el texto antes de mandarlo.</p>
+      <div class="grid grid-cols-1 gap-2 pt-1">
+        <button onclick="anandaCompWhats()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">💬 Compartir por WhatsApp</button>
+        <button onclick="anandaCompInstagram()" class="w-full py-3 rounded-xl text-white text-sm font-bold" style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)">📸 Postear en Instagram @${esc(IG_USER)}</button>
       </div>
-      <button onclick="anandaCompInstagram()" class="w-full py-3 rounded-xl text-white text-sm font-bold flex items-center justify-center gap-2" style="background:linear-gradient(90deg,#f58529,#dd2a7b,#8134af)">
-        📸 Postear en Instagram @${esc(IG_USER)}
-      </button>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="anandaCompWhats()" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">WhatsApp al cliente</button>
-        <button onclick="anandaCompSheet()" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Estado / otros</button>
-        <button onclick="anandaCompCorreo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Correo</button>
-        <button onclick="anandaCompCopiar()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Copiar texto</button>
-        <button onclick="anandaCompImagen(true)" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Placa para Instagram</button>
-        <button onclick="anandaQRArticulo()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">QR de este artículo</button>
-      </div>
-      <p class="text-[10px] text-zinc-500">"Postear en Instagram" copia el texto y te abre Instagram con las fotos del producto: elegís Publicación, y en el pie mantenés apretado y Pegar. Fijate que arriba esté la cuenta @${esc(IG_USER)}.</p>`,
+      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "WhatsApp: va la foto con todo el texto; elegís WhatsApp y el contacto. " : ""}Instagram: van las fotos y el texto queda copiado; elegís Publicación y en el pie mantenés apretado y Pegar (fijate que arriba diga @${esc(IG_USER)}).</p>`,
       `<button onclick="anandaCerrarModalT()" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   }
 
@@ -1654,7 +1641,7 @@
       vender.parentElement.insertAdjacentHTML("afterend", `
         <button data-a="${esc(id)}" onclick="anandaCompartir(this.dataset.a)"
           class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5">
-          <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Compartir por WhatsApp, correo, estado o Instagram
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Compartir por WhatsApp o Instagram
         </button>`);
     });
     try { safeIcons(); } catch (e) {}
@@ -14288,7 +14275,7 @@ Inhalá contando cuatro y sostené cuatro."
      Nada interno (ni "Incluye" ni notas del taller). */
   function textoInstagram(art, conPrecio) {
     const T = ["✨ " + art.name];
-    if (art.descripcion) T.push("", String(art.descripcion).trim().slice(0, 1200));
+    if (art.descripcion) T.push("", String(art.descripcion).trim().slice(0, 1800));
     const det = [];
     if (art.dimensions) det.push("📏 Medidas: " + art.dimensions);
     const mat = materialDe(art);
