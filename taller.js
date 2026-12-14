@@ -1352,13 +1352,14 @@
     const conPrecio = window.__compPrecio;
     const txt = textoArticulo(art, conPrecio);
     const cols = coloresDisponibles();
+    prepararFotoComp(art);
     abrirModal(`Compartir: ${art.name}`, `
       <div class="flex gap-2">
         <button onclick="anandaCompPrecio(true)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "ananda-gradient text-white" : "bg-zinc-800 text-zinc-300"}">Con precio</button>
         <button onclick="anandaCompPrecio(false)" class="flex-1 py-2 rounded-xl text-xs font-bold ${conPrecio ? "bg-zinc-800 text-zinc-300" : "ananda-gradient text-white"}">Pedir presupuesto</button>
       </div>
       <textarea id="compTexto" rows="11" class="input-dark w-full px-3 py-2 rounded-xl mt-1 text-[11px] leading-relaxed">${esc(txt)}</textarea>
-      <p class="text-[10px] text-zinc-500">Podés editar el texto antes de mandarlo. Lleva ${cols.length} color(es) en stock, el stock del artículo y el link directo a su ficha.</p>
+      <p class="text-[10px] text-zinc-500">${art.mediaUrl ? "Por WhatsApp va la foto principal con el texto abajo: elegís WhatsApp y el contacto. " : ""}Podés editar el texto antes de mandarlo. Lleva ${cols.length} color(es) en stock, el stock del artículo y el link directo a su ficha.</p>
       <div>
         <label class="text-zinc-400 text-xs">WhatsApp del cliente (opcional, con 598)</label>
         <input id="compTel" placeholder="59899123456" class="input-dark w-full px-3 py-2 rounded-xl mt-1" />
@@ -1377,7 +1378,91 @@
 
   const leerTexto = () => ((el("compTexto") || {}).value || "");
 
-  window.anandaCompWhats = function () {
+  /* foto principal del artículo como archivo, para mandarla junto al texto.
+     Se prepara al abrir la ventana: el celular solo deja compartir archivos
+     enseguida después del toque, no da tiempo a bajarla en ese momento. */
+  function idDeFoto(u) {
+    const m = String(u || "").match(/\/d\/([\w\-]+)/) || String(u || "").match(/[?&]id=([\w\-]+)/);
+    return m ? m[1] : "";
+  }
+
+  async function blobDeUrl(url) {
+    try {
+      const r = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (!r.ok) return null;
+      const b = await r.blob();
+      return b && b.size > 500 && /^image\//.test(b.type) ? b : null;
+    } catch (e) { return null; }
+  }
+
+  async function blobPorCanvas(url) {
+    const img = await cargarFoto(url);
+    if (!img || !img.naturalWidth) return null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d").drawImage(img, 0, 0);
+      return await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    } catch (e) { return null; }
+  }
+
+  async function fotoPrincipalArchivo(art) {
+    const u = String(art.mediaUrl || "");
+    if (!u) return null;
+    const urls = [];
+    if (/^data:image\//i.test(u)) urls.push(u);
+    else {
+      const id = idDeFoto(u);
+      if (id) urls.push("https://lh3.googleusercontent.com/d/" + id + "=w1200", "https://drive.google.com/thumbnail?id=" + id + "&sz=w1200");
+      if (/^https:/i.test(u)) urls.push(u);
+    }
+    let blob = null;
+    for (const x of urls) { blob = await blobDeUrl(x); if (blob) break; }
+    for (const x of urls) { if (blob) break; blob = await blobPorCanvas(x); }
+    if (!blob) return null;
+    const ext = /png/.test(blob.type) ? "png" : /webp/.test(blob.type) ? "webp" : "jpg";
+    const nombre = `${String(art.code || art.name || "foto").replace(/[^A-Za-z0-9_-]/g, "_")}.${ext}`;
+    try { return new File([blob], nombre, { type: blob.type || "image/jpeg" }); } catch (e) { return null; }
+  }
+
+  window.anandaFotoArchivo = fotoPrincipalArchivo; // otros módulos: foto principal como File (o null)
+
+  function prepararFotoComp(art) {
+    if (window.__compFotoDe === art.id + "|" + (art.mediaUrl || "")) return;
+    window.__compFotoDe = art.id + "|" + (art.mediaUrl || "");
+    window.__compFoto = null;
+    window.__compFotoCargando = true;
+    const clave = window.__compFotoDe;
+    fotoPrincipalArchivo(art).catch(() => null).then(f => {
+      if (window.__compFotoDe !== clave) return;
+      window.__compFoto = f;
+      window.__compFotoCargando = false;
+    });
+  }
+
+  /* comparte foto + texto con el menú del celular. true si salió (o lo cancelaste) */
+  async function compartirConFoto(texto) {
+    const f = window.__compFoto;
+    if (!f || !navigator.canShare || !navigator.share) return false;
+    let ok = false;
+    try { ok = navigator.canShare({ files: [f] }); } catch (e) {}
+    if (!ok) return false;
+    try { navigator.clipboard && navigator.clipboard.writeText(texto).catch(() => {}); } catch (e) {}
+    try {
+      await navigator.share({ files: [f], text: texto });
+      return true;
+    } catch (e) {
+      return !!(e && e.name === "AbortError");
+    }
+  }
+
+  window.anandaCompWhats = async function () {
+    const art = state.articles.find(a => a.id === window.__compArt) || {};
+    if (art.mediaUrl) {
+      if (window.__compFotoCargando) { aviso("Preparando la foto… tocá de nuevo en un segundito.", "⏳"); return; }
+      if (await compartirConFoto(leerTexto())) return;
+      if (!window.__compFoto) aviso("No pude preparar la foto (o el navegador no deja mandarla): va solo el texto con el link a la ficha.", "ℹ️");
+    }
     const tel = String((el("compTel") || {}).value || "").replace(/[^0-9]/g, "");
     const url = "https://wa.me/" + tel + "?text=" + encodeURIComponent(leerTexto());
     window.open(url, "_blank", "noopener");
@@ -1409,6 +1494,7 @@
       aviso("Este navegador no abre el menú de compartir. Texto copiado: pegalo en tu estado o en Instagram.", "ℹ️");
       return;
     }
+    if (await compartirConFoto(t)) return;
     try {
       await navigator.share({ title: art.name || "Creaciones Ananda.uy", text: t });
     } catch (e) {
