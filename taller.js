@@ -1321,7 +1321,7 @@
       ? `Precio: $${Math.round(n(art.retailPrice))} UYU`
       : `Precio: te paso presupuesto sin compromiso`);
     L.push(stock > 0
-      ? `Disponible: ${stock} unidad(es) para entrega inmediata`
+      ? `Consultar stock`
       : `Sin stock momentáneamente — lo imprimo a pedido`);
     const colsArt = textoColores(art);
     if (colsArt) L.push(`Colores: ${colsArt}`);
@@ -1578,7 +1578,7 @@
     const stock = stockCliente(art);
     g.fillStyle = stock > 0 ? "#86efac" : "#fcd34d";
     g.font = "600 34px system-ui, sans-serif";
-    g.fillText(stock > 0 ? `${stock} disponible(s) ya` : "Sin stock momentáneamente · lo hago a pedido", 60, y);
+    g.fillText(stock > 0 ? "Consultar stock" : "Sin stock momentáneamente · lo hago a pedido", 60, y);
 
     const cols = coloresDisponibles().slice(0, 14);
     if (cols.length) {
@@ -14290,7 +14290,7 @@ Inhalá contando cuatro y sostené cuatro."
     T.push("", conPrecio && art.priceMode !== "quote"
       ? "💲 $" + Math.round(n(art.retailPrice)) + " UYU"
       : "💬 Te lo cotizamos a tu medida, sin compromiso");
-    T.push(stockCliente(art) > 0 ? "✅ Disponible para entrega inmediata" : "🖨️ Lo imprimimos a pedido");
+    T.push(stockCliente(art) > 0 ? "📦 Consultar stock" : "🖨️ Lo imprimimos a pedido");
     let wa = "";
     try { wa = String((state.settings && state.settings.whatsapp) || "").replace(/[^0-9]/g, ""); } catch (e) {}
     T.push("", "📲 Pedilo por mensaje directo" + (wa ? " o por WhatsApp: +" + wa : ""));
