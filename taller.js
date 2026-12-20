@@ -5324,7 +5324,7 @@
     if (!filas.length && !ins.length) return aviso("Cargá al menos un filamento con sus gramos.", "⚠️");
     window.__descCalc = { filas, ins };
     abrirModal("Descontar del stock", `
-      <p class="text-zinc-400">Descuenta los filamentos y los insumos que cargaste acá arriba. No crea ningún artículo ni toca el stock de mercadería.</p>
+      <p class="text-zinc-400">Descuenta los filamentos y los insumos que cargaste acá arriba. No guarda el proyecto, no crea ningún artículo y no suma unidades al catálogo. Sirve para piezas por encargo que no van a stock.</p>
       <label class="block"><span class="text-zinc-400">¿Cuántas piezas imprimiste?</span>
         <input id="dcUnid" type="number" min="1" value="1" oninput="anandaDescCalcPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
       <div id="dcPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 space-y-0.5"></div>`, `
@@ -11835,6 +11835,14 @@ Inhalá contando cuatro y sostené cuatro."
       nuevo.insertAdjacentHTML("beforeend", `<p class="text-[10px] text-zinc-500 mt-0.5">Se descuenta al guardar. Con NO no se tocan las bobinas ni los insumos.</p>`);
       if (viejo && viejo !== nuevo && !viejo.querySelector("select,input")) viejo.remove();
     }
+    /* botón para descontar ya, sin guardar el proyecto ni sumar al catálogo
+       (piezas por encargo que no van a stock). Siempre al final de la caja. */
+    let ya = el("anandaBtnDescAhora");
+    if (!ya) {
+      caja.insertAdjacentHTML("beforeend", `<button type="button" id="anandaBtnDescAhora" onclick="anandaDescontarCalc()" class="w-full mt-2 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold" title="Resta del stock los gramos de estos filamentos e insumos. No guarda el proyecto ni suma unidades al catálogo.">Descontar filamento ahora (sin guardar)</button>`);
+      ya = el("anandaBtnDescAhora");
+    }
+    if (ya && caja.lastElementChild !== ya) caja.appendChild(ya);
     const filas = el("anandaRecetaFilas");
     if (filas && !filas.querySelector(".rc-fila") && state.filaments.length) {
       filas.insertAdjacentHTML("beforeend", filaFilamento("", 0, 0));
