@@ -5324,7 +5324,7 @@
     if (!filas.length && !ins.length) return aviso("Cargá al menos un filamento con sus gramos.", "⚠️");
     window.__descCalc = { filas, ins };
     abrirModal("Descontar del stock", `
-      <p class="text-zinc-400">Descuenta los filamentos y los insumos que cargaste acá arriba. No crea ningún artículo ni toca el stock de mercadería.</p>
+      <p class="text-zinc-400">Descuenta los filamentos y los insumos que cargaste acá arriba. No guarda el proyecto, no crea ningún artículo y no suma unidades al catálogo. Sirve para piezas por encargo que no van a stock.</p>
       <label class="block"><span class="text-zinc-400">¿Cuántas piezas imprimiste?</span>
         <input id="dcUnid" type="number" min="1" value="1" oninput="anandaDescCalcPreview()" class="input-dark w-full px-2.5 py-2 rounded-xl mt-0.5" /></label>
       <div id="dcPrev" class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 space-y-0.5"></div>`, `
@@ -11835,6 +11835,18 @@ Inhalá contando cuatro y sostené cuatro."
       nuevo.insertAdjacentHTML("beforeend", `<p class="text-[10px] text-zinc-500 mt-0.5">Se descuenta al guardar. Con NO no se tocan las bobinas ni los insumos.</p>`);
       if (viejo && viejo !== nuevo && !viejo.querySelector("select,input")) viejo.remove();
     }
+    /* dos botones para descontar ya, sin guardar el proyecto ni sumar al catálogo:
+       piezas por encargo que no van a stock, o una impresión que falló.
+       Siempre al final de la caja. */
+    let ya = el("anandaBotonesDesc");
+    if (!ya) {
+      caja.insertAdjacentHTML("beforeend", `<div id="anandaBotonesDesc" class="grid grid-cols-2 gap-2 mt-2">
+        <button type="button" id="anandaBtnDescAhora" onclick="anandaDescontarCalc()" class="py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold" title="Resta del stock los gramos de estos filamentos e insumos. No guarda el proyecto ni suma unidades al catálogo.">Descontar filamentos</button>
+        <button type="button" id="anandaBtnFallo" onclick="anandaDescontarFallo()" class="py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-rose-300 text-xs font-bold" title="La impresión falló: resta los gramos perdidos de cada bobina y lo anota como falla.">Descontar por fallo</button>
+      </div>`);
+      ya = el("anandaBotonesDesc");
+    }
+    if (ya && caja.lastElementChild !== ya) caja.appendChild(ya);
     const filas = el("anandaRecetaFilas");
     if (filas && !filas.querySelector(".rc-fila") && state.filaments.length) {
       filas.insertAdjacentHTML("beforeend", filaFilamento("", 0, 0));
@@ -14615,6 +14627,77 @@ Inhalá contando cuatro y sostené cuatro."
     yogaSerie.apply(this, arguments);
     try { pintarBotonSerie(); } catch (e) { console.warn("serie kriyas:", e); }
   };
+
+  /* ======================= calculadora: descontar por fallo =======================
+     Botón "Descontar por fallo" al pie de los filamentos de la calculadora.
+     Toma los filamentos cargados, deja cambiar los gramos (si falló a mitad
+     se gastó menos), los resta de cada bobina y anota una falla por bobina en
+     state.settings.fallas, así aparece en "Merma por fallas". No guarda el
+     proyecto, no crea artículo ni toca insumos.                              */
+
+  window.anandaDescontarFallo = function () {
+    const filas = recetaCalc();
+    if (!filas.length) return aviso("Cargá al menos un filamento con sus gramos.", "⚠️");
+    const horas = Math.round(filamentosCalc().reduce((a, x) => a + n(x.horas), 0) * 100) / 100;
+    window.__fallaCalc = filas;
+    const L = filas.map((x, i) => {
+      const f = state.filaments.find(y => y.id === x.filId) || {};
+      return `<div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0" style="background:${esc(f.hex || "#52525b")}"></span>
+        <span class="flex-1 min-w-0 text-xs"><span class="block truncate text-zinc-200 font-semibold">${esc([f.color, f.type].filter(Boolean).join(" · ") || etiBob(f))}</span>
+          <span class="block truncate text-[11px] text-zinc-500">${esc(f.brand || "")} · quedan ${Math.round(n(f.remainingGrams))}g</span></span>
+        <input id="dfG${i}" type="number" min="0" step="0.1" value="${n(x.gramos)}" class="input-dark w-16 px-2 py-1.5 rounded-xl text-xs" />
+        <span class="text-zinc-500 text-xs">g</span>
+      </div>`;
+    }).join("");
+    abrirModal("Descontar por fallo", `
+      <p class="text-[11px] text-zinc-400">La impresión falló. Resta de cada bobina los gramos perdidos y lo anota en las fallas. No guarda el proyecto ni suma nada al catálogo. Si se cortó a mitad, poné solo lo que se gastó.</p>
+      <div class="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1.5">${L}</div>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block"><span class="block text-[11px] text-zinc-400 mb-1">Horas perdidas</span>
+          <input id="dfHoras" type="number" min="0" step="0.25" value="${horas || ""}" class="input-dark w-full px-2.5 py-2 rounded-xl" /></label>
+        <label class="block"><span class="block text-[11px] text-zinc-400 mb-1">Qué pasó</span>
+          <select id="dfMotivo" class="input-dark w-full px-2.5 py-2 rounded-xl">${MOTIVOS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("")}</select></label>
+      </div>`, `
+      <button type="button" onclick="anandaDescontarFalloOk()" class="flex-1 px-3 py-2.5 rounded-xl ananda-gradient text-white font-bold">Descontar fallo</button>`);
+  };
+
+  window.anandaDescontarFalloOk = function () {
+    const filas = window.__fallaCalc;
+    if (!filas) return cerrarModalT();
+    const motivo = ((el("dfMotivo") || {}).value) || "Otro";
+    let horas = Math.round(n((el("dfHoras") || {}).value) * 100) / 100;
+    const nombre = ((el("artName") || {}).value || "").trim();
+    const nuevas = [], faltan = [];
+    let total = 0;
+    filas.forEach((x, i) => {
+      const g = Math.round(n((el("dfG" + i) || {}).value) * 10) / 10;
+      if (!(g > 0)) return;
+      const fil = state.filaments.find(y => y.id === x.filId);
+      if (!fil) { faltan.push(`${x.etiqueta || "una bobina"} ya no está en el stock`); return; }
+      const hay = n(fil.remainingGrams);
+      if (g > hay) faltan.push(`${etiBob(fil)}: se perdieron ${g}g y había ${Math.round(hay)}g`);
+      fil.remainingGrams = Math.max(0, Math.round((hay - g) * 10) / 10);
+      /* las horas van una sola vez, en la primera bobina, para no contarlas doble */
+      const f = { id: uid("FAL"), fecha: localDateStr(), artId: "", nombre, filId: fil.id,
+                  bobina: [fil.brand, fil.type, fil.color].filter(Boolean).join(" "),
+                  gramos: g, horas, motivo };
+      horas = 0;
+      f.costo = Math.round(costoFalla(f) * 100) / 100;
+      nuevas.push(f);
+      total += g;
+    });
+    if (!nuevas.length) return aviso("Poné cuántos gramos se perdieron.", "⚠️");
+    const L = nuevas.concat(fallas());
+    if (L.length > 300) L.length = 300;
+    guardarFallas(L);
+    window.__fallaCalc = null;
+    cerrarModalT();
+    try { refreshAllUI(); } catch (e) {}
+    if (faltan.length) aviso("Fallo anotado, pero ojo: " + faltan[0], "⚠️");
+    else aviso(`Fallo anotado: ${Math.round(total * 10) / 10} g descontados de ${nuevas.length} bobina(s).`, "📉");
+  };
+
 
   /* ======================= arranque ======================= */
 
