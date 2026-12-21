@@ -12441,7 +12441,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -14915,24 +14915,59 @@ Inhalá contando cuatro y sostené cuatro."
     try { safeIcons(); } catch (e) {}
   };
 
+  /* para compartir: la lámina pasada a PNG (WhatsApp e Instagram no aceptan bien WebP),
+     preparada de antemano para que el menú de compartir abra en el mismo toque */
+  const jyPng = {};
+  function jyPrepararPng(archivo) {
+    if (jyPng[archivo]) return jyPng[archivo];
+    jyPng[archivo] = new Promise((ok, mal) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext("2d").drawImage(img, 0, 0);
+          c.toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png");
+        } catch (e) { mal(e); }
+      };
+      img.onerror = () => mal(new Error("no cargó la lámina"));
+      img.src = archivo;
+    });
+    jyPng[archivo].then(b => { jyPng[archivo].listo = b; }, () => { delete jyPng[archivo]; });
+    return jyPng[archivo];
+  }
+
   window.anandaJyotishCompartir = async function () {
     const l = jyLaminaDelDia();
     if (!l) return;
-    const url = new URL(l.archivo, location.href).href;
-    const texto = "Jyotish · Astrología Védica — " + l.titulo + "\n" + url;
+    const nombre = "jyotish-" + localDateStr() + ".png";
+    const texto = "Jyotish · Astrología Védica — " + l.titulo + "\ninstagram.com/yoga_ananda.uy";
     try {
-      if (navigator.share && navigator.canShare) {
-        const r = await fetch(l.archivo);
-        const b = await r.blob();
-        const file = new File([b], l.archivo.split("/").pop(), { type: b.type || "image/webp" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], text: "Jyotish · Astrología Védica — " + l.titulo });
-          return;
+      const p = jyPrepararPng(l.archivo);
+      const blob = p.listo || await p;
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) {
+          if (e && e.name === "AbortError") return;
+          /* si se perdió el toque mientras se armaba la imagen, pedir otro */
+          if (e && e.name === "NotAllowedError") return aviso("Tocá Compartir de nuevo", "👆");
+          throw e;
         }
+        return;
       }
-      if (navigator.share) { await navigator.share({ text: texto }); return; }
-    } catch (e) { if (e && e.name === "AbortError") return; }
-    window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+      /* en la compu: baja la imagen y copia el texto */
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) {
+      console.warn("compartir jyotish:", e);
+      aviso("No se pudo compartir la lámina", "⚠️");
+    }
   };
 
   function cajaJyotish() {
@@ -14961,7 +14996,7 @@ Inhalá contando cuatro y sostené cuatro."
         </div>
       </div>`;
     if (ya) {
-      if (ya.dataset.i === String(l.i)) return;
+      if (ya.dataset.i === String(l.i)) { jyAbajoDeLaFrase(); return; }
       ya.outerHTML = html;
     } else {
       const antes = el("anandaFrase") || el("anandaPractica");
@@ -14975,6 +15010,19 @@ Inhalá contando cuatro y sostené cuatro."
     const nuevo = el("anandaJyotish");
     if (nuevo) nuevo.dataset.i = String(l.i);
     try { safeIcons(); } catch (e) {}
+    try { ordenCliente(); } catch (e) {}
+    jyAbajoDeLaFrase();
+    setTimeout(() => { jyPrepararPng(l.archivo).catch(() => {}); }, 1500);
+  }
+
+  /* siempre justo debajo de la frase del día */
+  function jyAbajoDeLaFrase() {
+    const j = el("anandaJyotish"), f = el("anandaFrase");
+    if (!j || !f || !f.parentElement) return;
+    let ancla = f;
+    const sig = f.nextElementSibling;   // el botón de desplegar viaja con su caja
+    if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) ancla = sig;
+    if (ancla.nextElementSibling !== j) ancla.after(j);
   }
 
   const tiendaJy = window.renderPublicStore;
