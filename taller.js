@@ -7097,9 +7097,111 @@ Inhalá contando cuatro y sostené cuatro."
     ["Das poco cuando das de lo que tenés; das de verdad cuando das de vos.", "Khalil Gibran", "El profeta, 1923"]
   ];
 
-  function frasesBase() {
-    return CITAS.map((c, i) => ({ id: "cb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] }));
+  /* "Enseñanzas del Maestro" (21/12/2026): resumidas con palabras propias, no son citas
+     textuales. Llevan sólo el tema de donde vienen. Mismo texto que el ebook 1 (E1-E75). */
+  const ENSENANZAS = [
+    ["El sufrimiento por sí solo no sana. Sana la aceptación. Si aceptás y soltás antes, ni siquiera hace falta sufrir.", "Karma"],
+    ["Lo que vivimos con apego vuelve una y otra vez, hasta que lo aceptamos y lo soltamos.", "Karma"],
+    ["Lo vivido con aceptación no se repite: queda como sabiduría, claridad y discernimiento.", "Karma"],
+    ["Apego y rechazo son dos caras del mismo karma: los dos nos vuelven a unir a lo que queremos evitar.", "Kundalini"],
+    ["Muchas veces atraemos justo aquello a lo que le tememos. El rechazo es tan magnético como el deseo.", "Kundalini"],
+    ["Quemar karma no es que deje de pasar: es que ya no te pese.", "Kundalini"],
+    ["Que vos tengas gustos, y no que los gustos te tengan a vos.", "Karma"],
+    ["Si tu felicidad depende de obtener algo y se pierde cuando te falta, ahí hay apego.", "Karma"],
+    ["Todo es kármico: el lugar donde estás, el cuerpo que tenés, tus vínculos, cómo pensás y hasta lo espiritual que te convoca. Darse cuenta es decir \"esto es mío\", sin victimizarse.", "Cuerpos sutiles"],
+    ["Incluso la oportunidad de hacer un camino espiritual es karma.", "Kundalini"],
+    ["Los sufrimientos son directamente proporcionales a los apegos que tenemos.", "Júpiter"],
+    ["El karma tiene sus tiempos, como el crecimiento de un hijo: ni muy rápido ni muy lento.", "Kundalini"],
+    ["Se suelta primero lo que está más maduro para soltarse. Es orgánico: no se fuerza.", "Kundalini"],
+    ["Todo lo que pensamos afecta las emociones, y todo lo emocional llega al cuerpo.", "Anatomía sutil"],
+    ["Primero es mental, después emocional, después energético y al final físico.", "Anatomía sutil"],
+    ["Todo lo que pasa en el cuerpo físico es sutileza plasmada.", "Chakras"],
+    ["No es el estímulo, es la mente: el mismo ruido a uno lo altera y a otro no.", "Dharana, Dhyana y Samadhi"],
+    ["El miedo y el valor no caben juntos: la presencia de uno achica al otro. Lo mismo pasa con todas las emociones.", "Chakras"],
+    ["Repetir \"estoy en paz\" cuando no lo estás puede traerte todas las razones por las que no hay paz. Por eso el mantra conecta con la vibración, no con la idea.", "Chakras"],
+    ["La mente agradecida es una mente satisfecha, y una mente satisfecha no necesita. Más poderoso que cumplir cualquier deseo es no necesitarlo.", "Kundalini"],
+    ["Ser sensibles, pero no susceptibles.", "Pranayama"],
+    ["Podés sentir la negatividad sin volverte negativo, sentir la rabia sin enojarte, sentir el miedo sin que se te contagie.", "Anatomía sutil"],
+    ["No solo hay que protegerse de la energía del entorno: también hay que proteger al entorno de uno mismo. ¿Qué pensás que pasa a tu alrededor cuando estás enojado?", "Anatomía sutil"],
+    ["La tarea no es pensar quién debería irse de tu vida, sino qué podés hacer vos con lo que te afecta. A veces nosotros somos el pesado para alguien.", "Anatomía sutil"],
+    ["El chakra más importante es el que hace la función que estás necesitando.", "Chakras"],
+    ["No sos un estómago: sos un humano con estómago. Trabajá siempre de forma integral.", "Kundalini"],
+    ["Hay una sola alma, que está en todas partes y es todo. Lo que hay muchos son egos.", "El viaje del alma"],
+    ["No sos tu cuerpo ni tu rol: sos un ser haciendo de.", "Karma"],
+    ["El despierto puede tener cualquier oficio: es un ser haciendo de policía, de cocinero, de maestro, sin perderse en el rol.", "Cuerpos sutiles"],
+    ["La conciencia es mucho más sutil que la mente: viene del alma y se va filtrando a través de las envolturas.", "Kundalini"],
+    ["Los chakras son puertas del alma; los verdaderos ojos del alma, más que los ojos físicos.", "Chakras"],
+    ["Cada vez que la conciencia sube, nunca vuelve a bajar exactamente al mismo lugar.", "Kundalini"],
+    ["Este camino no es la única verdad: es un conjunto de herramientas para vivir la completitud de lo que ya somos.", "Camino espiritual"],
+    ["La verdadera libertad es estar bien adonde te conduce el universo.", "Astral"],
+    ["El tema de la muerte no es la muerte: son los miedos.", "Inmortalidad"],
+    ["Para ayudar a quien partió, pensá en esa persona desde la paz.", "El viaje del alma"],
+    ["Todos fluctuamos, si no no seríamos humanos. Pero no es lo mismo vivir en la fluctuación que fluctuar rara vez.", "Inmortalidad"],
+    ["Meditar no es reflexionar: es un estado de conciencia.", "Dharana, Dhyana y Samadhi"],
+    ["Samadhi no es otra cosa que un Dharana más largo.", "Dharana, Dhyana y Samadhi"],
+    ["No te preguntes cómo llegar a samadhi: preguntate cómo sostener la atención en el presente.", "Dharana, Dhyana y Samadhi"],
+    ["Samadhi no es un estado raro ni lejano: todos lo vivimos alguna vez, y muchas veces nos damos cuenta después.", "Dharana, Dhyana y Samadhi"],
+    ["La respiración es un anclaje espectacular para venir al presente, pero no es el único.", "Dharana, Dhyana y Samadhi"],
+    ["No esperes el silencio ideal: entrenate para meditar en cualquier lugar. No cambies solo lo externo, trabajá tu interno.", "Dharana, Dhyana y Samadhi"],
+    ["En la meditación estás más presente, no te perdés nada.", "Dharana, Dhyana y Samadhi"],
+    ["Todos los caminos conducen a la meditación en los roles.", "Astral"],
+    ["Que la mente sea como un lago en calma, un espejo donde ninguna piedrita hace turbulencia.", "Gurú y discípulo"],
+    ["Ante la duda, tomá todo como falso y no lo interpretes. Si era real, se vuelve más nítido. Nunca perdés.", "Sueños lúcidos"],
+    ["El yoga de los sueños no busca soñar lo que uno quiere: busca que los sueños se desvanezcan.", "Astral"],
+    ["Importa más la calidad de la práctica que la cantidad.", "Kundalini"],
+    ["Todos quieren ser maestros, pero nadie quiere ser discípulo.", "Gurú y discípulo"],
+    ["Gurú, discípulo, maestro, profesor, alumno: todo es un juego de roles.", "Gurú y discípulo"],
+    ["Un discípulo es el que está en la búsqueda y es constante en el despertar de su sabiduría.", "Júpiter"],
+    ["Abrí la mente y el corazón, y a veces olvidá lo que creías saber.", "Anatomía sutil"],
+    ["Tener la mente abierta de par en par: aceptar lo que está más allá de lo que hoy podés comprender.", "Júpiter"],
+    ["Cuando servís parece que hacés algo por un fin mayor, pero en realidad te estás puliendo vos.", "Gurú y discípulo"],
+    ["El efecto de la transmisión no depende de quién la da sino de quién la recibe. El mérito siempre es propio.", "Gurú y discípulo"],
+    ["Hay un maestro interior, la parte profunda que nos conecta con la intuición, que muchas veces está dormido.", "Gurú y discípulo"],
+    ["Mi meta es ser un buen instrumento.", "Astral"],
+    ["La enseñanza es siempre la misma: cambian el que la recibe y el contexto.", "Astral"],
+    ["El maestro aprende de sus propios alumnos.", "Camino espiritual"],
+    ["No hacemos lo que queremos: hacemos lo que podemos.", "Astral"],
+    ["Ese que te reclama (un hijo, un socio, tu pareja, un alumno) es el gurú que te da tu medicina. Si la situación está pasando, es porque tenés la energía para atravesarla.", "Astral"],
+    ["Quedarse en paz y ecuánime frente a quien te reclama es más poderoso que cualquier experiencia extraordinaria.", "Astral"],
+    ["La forma más profunda de ayudar a una persona con discapacidad es simplemente estar en estado de amor.", "Discapacidad"],
+    ["El que cae en el egoísmo muchas veces está más limitado que el que tiene una discapacidad.", "Discapacidad"],
+    ["Si hay amor y buena intención, aunque las cosas no salgan perfectas, es mejor que toda una planificación del ego.", "Astral"],
+    ["Se ayuda porque es el dharma, no por ser buena persona.", "Astral"],
+    ["Brindar herramientas saludables es el dharma del docente de yoga.", "Pranayama"],
+    ["Que se note que viniste acá.", "Anatomía sutil"],
+    ["Captá la energía al inhalar y liberala al exhalar.", "Pranayama"],
+    ["Nunca tenés una excusa lo suficientemente buena para dejar lo que decidiste de verdad. Si no lo hacés, no te engañes: es que no es tu prioridad.", "Kundalini"],
+    ["Las peores limitaciones son las autoimpuestas.", "Kundalini"],
+    ["Lo esencial del yoga no es la ropa, las palabras ni el nombre espiritual: es la técnica y la experiencia que le dejás al otro.", "Yoga aplicado"],
+    ["Yoga no es todo paz y amor: también es el lugar donde se pule el ego.", "Gurú y discípulo"],
+    ["La felicidad es nuestra y se puede compartir: es contagiosa.", "Práctica"]
+  ];
+
+  function frasesEnsenanzas() {
+    return ENSENANZAS.map((e, i) => ({ id: "em" + (i + 1), texto: e[0], autor: "Enseñanzas del Maestro", obra: e[1] }));
   }
+
+  function frasesBase() {
+    return CITAS.map((c, i) => ({ id: "cb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] })).concat(frasesEnsenanzas());
+  }
+
+  /* las que faltan en la lista guardada (sólo se suman una vez, con el botón) */
+  function ensenanzasFaltan() {
+    const g = state.settings.frases;
+    if (!Array.isArray(g) || state.settings.frasesEns) return [];
+    const ids = new Set(g.map(f => f && f.id));
+    return frasesEnsenanzas().filter(f => !ids.has(f.id));
+  }
+
+  window.anandaSumarEnsenanzas = function () {
+    const faltan = ensenanzasFaltan();
+    state.settings.frasesEns = 1;
+    if (faltan.length) state.settings.frases = state.settings.frases.concat(faltan);
+    persistState();
+    aviso(faltan.length + " Enseñanzas del Maestro sumadas a las frases.", "📜");
+    try { pintarYoga(); } catch (e) {}
+    try { cajaFrase(); } catch (e) {}
+  };
 
   function frasesLista() {
     const g = state.settings.frases;
@@ -7350,6 +7452,7 @@ Inhalá contando cuatro y sostené cuatro."
           </div>` : `<p class="text-xs text-amber-400">No hay frases cargadas, así que la tienda no muestra la tarjeta.</p>`}
           <p class="text-[11px] text-zinc-500">${L.length} frase(s) cargada(s)${sinFuente ? ` · ${sinFuente} sin autor` : ""}.</p>
         </div>
+        ${ensenanzasFaltan().length ? `<button onclick="anandaSumarEnsenanzas()" class="w-full py-2.5 rounded-xl ananda-gradient text-white text-xs font-bold">Sumar las ${ensenanzasFaltan().length} Enseñanzas del Maestro</button>` : ""}
         <div class="space-y-2">${mostrar.map(f => fichaFrasePanel(f, f.id === idHoy)).join("")}</div>
         ${L.length > 12 ? `<button onclick="anandaFrasesTodas()" class="w-full py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">${verTodas ? "Mostrar sólo las primeras 12" : `Ver las ${L.length}`}</button>` : ""}
         <button onclick="anandaFrasesRestaurar()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">Volver a las citas de la base</button>
