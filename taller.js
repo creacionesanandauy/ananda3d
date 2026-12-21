@@ -10161,7 +10161,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaClaseCompartir = async function (id) {
     const c = clases().find(x => String(x.id) === String(id));
     if (!c) return;
-    const txt = [c.titulo || c.nombre, "", "Práctica ilustrativa de @" + IG_YOGA, c.url].join("\n");
+    const txt = [c.titulo || c.nombre, "", "Práctica ilustrativa de Yoga Ananda · Instagram: " + IG_YOGA_URL, c.url].join("\n");
     try {
       if (navigator.share) { await navigator.share({ title: c.titulo || c.nombre, text: txt, url: c.url }); return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
@@ -10868,7 +10868,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!k) return "";
     const L = [k.titulo];
     if (String(k.texto || "").trim()) L.push("", String(k.texto).trim());
-    L.push("", "Kriya de @" + IG_YOGA, k.url);
+    L.push("", "Kriya de Yoga Ananda · Instagram: " + IG_YOGA_URL, k.url);
     return L.join("\n");
   }
 
@@ -11432,7 +11432,8 @@ Inhalá contando cuatro y sostené cuatro."
   async function compartirPropio(tipo, x, firma) {
     const url = linkPropio(tipo, x.id);
     const titulo = x.titulo || x.nombre || "Práctica";
-    const txt = titulo + "\n\n" + firma + " @" + IG_YOGA;
+    /* sin "@yoga_ananda.uy" suelto: WhatsApp lo toma como la página ananda.uy (otro sitio) */
+    const txt = titulo + "\n\n" + firma + " Yoga Ananda (Instagram: " + IG_YOGA_URL + ")\nMirala en la app de Creaciones Ananda:";
     try {
       if (navigator.share) { await navigator.share({ title: titulo, text: txt, url: url }); return; }
     } catch (e) { if (e && e.name === "AbortError") return; }
@@ -14728,7 +14729,9 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   function textoKriyaWhats(k) {
-    return (k.titulo || k.nombre || "Kriya") + "\n\nKriya de @" + IG_YOGA + " (deslizá las láminas)\n" + linkPropio("kriya", k.id);
+    /* sin "@yoga_ananda.uy" suelto: WhatsApp lo toma como la página ananda.uy (otro sitio) */
+    return (k.titulo || k.nombre || "Kriya") + "\n\nKriya de Yoga Ananda · Instagram: " + IG_YOGA_URL +
+      "\n\nMirala en la app de Creaciones Ananda:\n" + linkPropio("kriya", k.id);
   }
 
   async function mandarArchivos(files, texto) {
