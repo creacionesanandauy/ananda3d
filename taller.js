@@ -14944,23 +14944,20 @@ Inhalá contando cuatro y sostené cuatro."
     if (!l) { if (ya) ya.remove(); return; }
     const html = `
       <div id="anandaJyotish" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
-        <div class="flex items-center gap-2 mb-3">
+        <div class="flex items-center justify-center gap-2 mb-3">
           <i data-lucide="sun" class="w-4 h-4 text-amber-300 shrink-0"></i>
           <span class="text-[11px] uppercase tracking-wide text-indigo-200/90 font-bold">Jyotish - Astrología Védica</span>
         </div>
-        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-          <button onclick="anandaJyotishVer()" class="block w-full sm:w-64 md:w-72 shrink-0 mx-auto sm:mx-0 rounded-xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
-            <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
-          </button>
-          <div class="min-w-0 sm:flex-1">
-            <p class="text-sm sm:text-base text-zinc-100 font-bold leading-snug">Lámina del día · ${esc(l.titulo)}</p>
-            <p class="text-xs sm:text-sm text-zinc-400 mt-1 leading-snug">Un tip de astrología védica para conocerte un poco más. Tocá la imagen para verla en grande.</p>
-            <div class="flex flex-wrap items-center gap-2 mt-3">
-              <button onclick="anandaJyotishVer()" class="px-3 py-1.5 rounded-xl bg-indigo-900/40 border border-indigo-700/60 text-indigo-200 text-[11px] font-bold hover:bg-indigo-900/70">Ver en grande</button>
-              <button onclick="anandaJyotishCompartir()" class="px-3 py-1.5 rounded-xl bg-indigo-900/40 border border-indigo-700/60 text-indigo-200 text-[11px] font-bold hover:bg-indigo-900/70">Compartir</button>
-              <span class="text-[11px] text-zinc-500">Mañana hay otra</span>
-            </div>
-          </div>
+        <button onclick="anandaJyotishVer()" class="block mx-auto w-full max-w-[420px] rounded-2xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
+          <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
+        </button>
+        <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
+          <p class="text-sm text-zinc-100 font-bold leading-snug">Lámina del día · ${esc(l.titulo)}</p>
+          <p class="text-[11px] text-zinc-500 mt-0.5">Tocá la imagen para verla en grande · Mañana hay otra</p>
+        </div>
+        <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
+          <button onclick="anandaJyotishCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          <button onclick="anandaJyotishVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
         </div>
       </div>`;
     if (ya) {
