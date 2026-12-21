@@ -14879,7 +14879,7 @@ Inhalá contando cuatro y sostené cuatro."
 
 
   /* ======================= Jyotish: una lámina por día en la tienda ======================= */
-  /* Las 675 láminas de la serie de tips (jyotish/*.webp, lista en jyotish/laminas.json).
+  /* Las 675 láminas de la serie de tips + las 26 del ebook «Preguntas de Jyotish» (jyotish/*.webp, lista en jyotish/laminas.json).
      Cada día sale una al azar, la misma para todos durante ese día, y no se repite
      hasta que salieron todas. */
 
@@ -14888,7 +14888,7 @@ Inhalá contando cuatro y sostené cuatro."
   function jyCargar() {
     if (jyLista) return Promise.resolve(jyLista);
     if (!jyPidiendo) {
-      jyPidiendo = fetch("jyotish/laminas.json?v=1")
+      jyPidiendo = fetch("jyotish/laminas.json?v=2")
         .then(r => (r.ok ? r.json() : []))
         .then(L => { jyLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return jyLista; })
         .catch(() => { jyPidiendo = null; return []; });
