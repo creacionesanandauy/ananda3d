@@ -14516,8 +14516,22 @@ Inhalá contando cuatro y sostené cuatro."
   ];
 
   /* Versión de las láminas y textos de la serie. Si se cambian, se sube este número
-     y el botón ofrece reemplazar las que están en Drive (sin repetirlas en la lista). */
-  const SERIE_VER = 2;
+     y el botón ofrece reemplazar las que están en Drive (sin repetirlas en la lista).
+     Versión 3 (21/12/2026): cada kriya pasa a ser un carrusel de láminas cuadradas
+     (portada, qué trabaja, contraindicaciones, opción adaptada, sobre las
+     ilustraciones y después un paso por lámina). Están en kriyas/carrusel/<carpeta>/
+     01.jpg, 02.jpg… La lámina larga de antes queda en kriyas/ y en Drive no se borra. */
+  const SERIE_VER = 3;
+  const SERIE_CARRUSEL = {"kb01": ["01-ojos", 13], "kb02": ["02-cara", 10], "kb03": ["03-cuello", 13], "kb04": ["04-hombros", 14], "kb05": ["05-codos", 10], "kb06": ["06-munecas-manos", 12], "kb07": ["07-columna", 11], "kb08": ["08-caderas", 14], "kb09": ["09-rodillas", 13], "kb10": ["10-tobillos-pies", 11], "kb11": ["11-cuello-isometricos", 11], "kb12": ["12-brazos-hombros", 10], "kb13": ["13-tronco", 11], "kb14": ["14-abdomen", 9], "kb15": ["15-laterales", 11], "kb16": ["16-piernas", 9], "kb17": ["17-pantorrillas-pies", 10], "kb18": ["18-columna-cuadrupedia", 12], "kb19": ["19-torsiones-de-pie", 11], "kb20": ["20-caderas-acostado", 11], "kb21": ["21-en-silla", 13], "kb22": ["22-gluteos-piernas", 11], "kb23": ["23-espalda-boca-abajo", 11], "kb24": ["24-core-lateral", 10], "kb25": ["25-piernas-de-costado", 10], "kb26": ["26-cardiorrespiratorias", 11], "kb27": ["27-abdomen-digestion", 11], "kb28": ["28-fuelle-de-pie", 11], "kb29": ["29-lenador", 10], "kb30": ["30-respiraciones-solares", 11], "kb31": ["31-respiracion-tres-tiempos", 10], "kb32": ["32-molienda-y-cuerda", 10], "kb33": ["33-agni-sara", 11], "kb34": ["34-hombros-completo", 11], "kb35": ["35-manos-y-dedos", 11], "kb36": ["36-pies-y-dedos", 11], "kb37": ["37-columna-ondulante", 10], "kb38": ["38-cuclillas", 10], "kb39": ["39-cadera-en-estocada", 11], "kb40": ["40-piernas-de-pie", 10], "kb41": ["41-brazos", 11], "kb42": ["42-espalda-alta", 11], "kb43": ["43-abdomen-profundo", 11], "kb44": ["44-piernas-abiertas", 10], "kb45": ["45-zona-pelvica", 11], "kb46": ["46-garganta", 11], "kb47": ["47-puente-dinamico", 10], "kb48": ["48-pez", 10], "kb49": ["49-camello", 11], "kb50": ["50-torsiones", 10], "kb51": ["51-timo-y-pecho", 11], "kb52": ["52-golpecitos", 11], "kb53": ["53-rebote-y-sacudida", 11], "kb54": ["54-piernas-arriba", 10], "kb55": ["55-axilas-e-ingles", 12], "kb56": ["56-respiracion-diafragma", 10], "kb57": ["57-cara-y-cuello", 11]};
+
+  /* las imágenes de una kriya de la serie, en orden */
+  function serieImagenes(k) {
+    const c = SERIE_CARRUSEL[k.id];
+    if (!c) return [k.img];
+    const L = [];
+    for (let i = 1; i <= c[1]; i++) L.push("kriyas/carrusel/" + c[0] + "/" + String(i).padStart(2, "0") + ".jpg");
+    return L;
+  }
 
   /* las que faltan en Drive, o que están con una versión vieja de la lámina */
   function serieFaltan() {
@@ -14550,33 +14564,48 @@ Inhalá contando cuatro y sostené cuatro."
       for (let i = 0; i < faltan.length; i++) {
         const k = faltan[i];
         if (btn) { btn.disabled = true; btn.textContent = "Subiendo " + (i + 1) + " de " + faltan.length + "…"; }
-        const resp = await fetch(k.img, { cache: "no-cache" });
-        if (!resp.ok) throw new Error("no encontré " + k.img);
-        const blob = await resp.blob();
-        const dataUrl = await leerBlob(blob);
-        if (!dataUrl) throw new Error("no pude leer " + k.img);
-        const archivo = k.img.split("/").pop();
-        const nombre = "kriya_" + Date.now() + "_" + archivo;
-        const b64 = dataUrl.split(",")[1];
-        let res = null;
-        try { res = await gas("subirClaseADrive", adminToken, nombre, b64, "image/jpeg"); } catch (e) { res = null; }
-        if (!res || !res.ok || !res.url) {
-          if (res && res.expired) throw new Error("se venció la sesión, entrá de nuevo al taller");
-          throw new Error("Drive no aceptó " + archivo + ((res && res.error) ? ": " + res.error : ""));
+        const rutas = serieImagenes(k);
+        const ims = [];
+        for (let j = 0; j < rutas.length; j++) {
+          if (btn) btn.textContent = "Subiendo " + (i + 1) + " de " + faltan.length + " (lámina " + (j + 1) + " de " + rutas.length + ")…";
+          const ruta = rutas[j];
+          const resp = await fetch(ruta, { cache: "no-cache" });
+          if (!resp.ok) throw new Error("no encontré " + ruta);
+          const blob = await resp.blob();
+          const dataUrl = await leerBlob(blob);
+          if (!dataUrl) throw new Error("no pude leer " + ruta);
+          const archivo = ruta.split("/").slice(-2).join("_");
+          const nombre = "kriya_" + Date.now() + "_" + archivo;
+          const b64 = dataUrl.split(",")[1];
+          let res = null;
+          try { res = await gas("subirClaseADrive", adminToken, nombre, b64, "image/jpeg"); } catch (e) { res = null; }
+          if (!res || !res.ok || !res.url) {
+            if (res && res.expired) throw new Error("se venció la sesión, entrá de nuevo al taller");
+            throw new Error("Drive no aceptó " + archivo + ((res && res.error) ? ": " + res.error : ""));
+          }
+          ims.push({ url: res.url, idDrive: res.id || "", nombre: archivo, peso: blob.size });
         }
-        const im = { url: res.url, idDrive: res.id || "", nombre: archivo, peso: blob.size };
+        /* recién con todas las láminas arriba se cambia la kriya: si se corta a mitad,
+           queda como estaba y el botón la vuelve a ofrecer */
+        const im = ims[0];
+        const archivo = im.nombre;
+        const peso = ims.reduce((a, x) => a + (x.peso || 0), 0);
         const vieja = kriyas().find(x => String(x.serie || "") === k.id);
         if (vieja) {
-          /* reemplaza la lámina y el texto; mantiene su lugar, fecha y si está visible */
+          /* reemplaza las láminas y el texto; mantiene su lugar, fecha y si está visible.
+             La lámina anterior no se borra de Drive y queda anotada en "antes". */
+          const antes = Array.isArray(vieja.antes) ? vieja.antes : [];
+          antes.push({ serieVer: Number(vieja.serieVer || 1), url: vieja.url || "", idDrive: vieja.idDrive || "",
+            imagenes: imagenesDe(vieja) });
           Object.assign(vieja, {
-            titulo: k.titulo, texto: k.texto, nombre: archivo, url: res.url,
-            idDrive: res.id || "", peso: blob.size, imagenes: [im], serieVer: SERIE_VER
+            titulo: k.titulo, texto: k.texto, nombre: archivo, url: im.url,
+            idDrive: im.idDrive, peso: peso, imagenes: ims, serieVer: SERIE_VER, antes: antes
           });
         } else {
           kriyas().push({
             id: uid("KRI"), serie: k.id, serieVer: SERIE_VER, titulo: k.titulo, texto: k.texto,
-            nombre: archivo, url: res.url, idDrive: res.id || "", peso: blob.size,
-            imagenes: [im], fecha: localDateStr(), visible: true
+            nombre: archivo, url: im.url, idDrive: im.idDrive, peso: peso,
+            imagenes: ims, fecha: localDateStr(), visible: true
           });
         }
         persistState();          /* se guarda una por una: si se corta, no se pierde lo hecho */
@@ -14598,7 +14627,7 @@ Inhalá contando cuatro y sostené cuatro."
     return `
       <div id="anandaSerieDrive" class="rounded-xl border border-purple-700/50 bg-purple-950/30 p-3 space-y-2">
         <p class="text-xs font-bold text-purple-100">Serie de kriyas de arriba a abajo: ${n} de ${KRIYAS_SERIE.length} para subir o actualizar en tu Drive</p>
-        <p class="text-[11px] text-zinc-400">Las láminas en letra grande, cada una con su texto. Se suben una por una a tu Drive y quedan en esta lista, igual que las que subís a mano. Si una ya estaba, se reemplaza por la versión nueva (no se repite). Tarda unos minutos: dejá la app abierta.</p>
+        <p class="text-[11px] text-zinc-400">Cada kriya es un carrusel de láminas cuadradas: portada, qué trabaja, contraindicaciones, opción adaptada, sobre las ilustraciones y después un paso por lámina. Se suben a tu Drive y quedan en esta lista, igual que las que subís a mano. Si una ya estaba, se reemplaza por la versión nueva (no se repite y la lámina vieja no se borra de Drive). Son unas 620 láminas: tarda un rato, dejá la app abierta. Si se corta, tocá el botón de nuevo y sigue.</p>
         <button id="btnSerieDrive" onclick="anandaSerieADrive()"
           class="w-full px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Subir las ${n} a mi Drive</button>
       </div>`;
