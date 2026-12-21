@@ -14875,6 +14875,120 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
 
+  /* ======================= Jyotish: una lámina por día en la tienda ======================= */
+  /* Las 675 láminas de la serie de tips (jyotish/*.webp, lista en jyotish/laminas.json).
+     Cada día sale una al azar, la misma para todos durante ese día, y no se repite
+     hasta que salieron todas. */
+
+  let jyLista = null, jyPidiendo = null;
+
+  function jyCargar() {
+    if (jyLista) return Promise.resolve(jyLista);
+    if (!jyPidiendo) {
+      jyPidiendo = fetch("jyotish/laminas.json?v=1")
+        .then(r => (r.ok ? r.json() : []))
+        .then(L => { jyLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return jyLista; })
+        .catch(() => { jyPidiendo = null; return []; });
+    }
+    return jyPidiendo;
+  }
+
+  function jyLaminaDelDia(fecha) {
+    if (!jyLista || !jyLista.length) return null;
+    const i = sorteoDelDia(jyLista.length, fecha, 47);
+    if (i < 0) return null;
+    return { archivo: "jyotish/" + jyLista[i][0], titulo: String(jyLista[i][1] || ""), i, total: jyLista.length };
+  }
+
+  window.anandaJyotishVer = function () {
+    const l = jyLaminaDelDia();
+    if (!l) return;
+    const ya = el("anandaJyotishGrande");
+    if (ya) ya.remove();
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaJyotishGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full max-h-full rounded-xl shadow-2xl">
+        <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+  };
+
+  window.anandaJyotishCompartir = async function () {
+    const l = jyLaminaDelDia();
+    if (!l) return;
+    const url = new URL(l.archivo, location.href).href;
+    const texto = "Jyotish · Astrología Védica — " + l.titulo + "\n" + url;
+    try {
+      if (navigator.share && navigator.canShare) {
+        const r = await fetch(l.archivo);
+        const b = await r.blob();
+        const file = new File([b], l.archivo.split("/").pop(), { type: b.type || "image/webp" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: "Jyotish · Astrología Védica — " + l.titulo });
+          return;
+        }
+      }
+      if (navigator.share) { await navigator.share({ text: texto }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+  };
+
+  function cajaJyotish() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!jyLista) { jyCargar().then(L => { if (L.length) cajaJyotish(); }); return; }
+    const l = jyLaminaDelDia();
+    const ya = el("anandaJyotish");
+    if (!l) { if (ya) ya.remove(); return; }
+    const html = `
+      <div id="anandaJyotish" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <div class="flex items-center gap-2 mb-3">
+          <i data-lucide="sun" class="w-4 h-4 text-amber-300 shrink-0"></i>
+          <span class="text-[11px] uppercase tracking-wide text-indigo-200/90 font-bold">Jyotish - Astrología Védica</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <button onclick="anandaJyotishVer()" class="block w-full sm:w-64 md:w-72 shrink-0 mx-auto sm:mx-0 rounded-xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
+            <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
+          </button>
+          <div class="min-w-0 sm:flex-1">
+            <p class="text-sm sm:text-base text-zinc-100 font-bold leading-snug">Lámina del día · ${esc(l.titulo)}</p>
+            <p class="text-xs sm:text-sm text-zinc-400 mt-1 leading-snug">Un tip de astrología védica para conocerte un poco más. Tocá la imagen para verla en grande.</p>
+            <div class="flex flex-wrap items-center gap-2 mt-3">
+              <button onclick="anandaJyotishVer()" class="px-3 py-1.5 rounded-xl bg-indigo-900/40 border border-indigo-700/60 text-indigo-200 text-[11px] font-bold hover:bg-indigo-900/70">Ver en grande</button>
+              <button onclick="anandaJyotishCompartir()" class="px-3 py-1.5 rounded-xl bg-indigo-900/40 border border-indigo-700/60 text-indigo-200 text-[11px] font-bold hover:bg-indigo-900/70">Compartir</button>
+              <span class="text-[11px] text-zinc-500">Mañana hay otra</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    if (ya) {
+      if (ya.dataset.i === String(l.i)) return;
+      ya.outerHTML = html;
+    } else {
+      const antes = el("anandaFrase") || el("anandaPractica");
+      if (antes) antes.insertAdjacentHTML("afterend", html);
+      else {
+        const banner = el("directLinkBanner");
+        if (banner) banner.insertAdjacentHTML("beforebegin", html);
+        else sec.insertAdjacentHTML("afterbegin", html);
+      }
+    }
+    const nuevo = el("anandaJyotish");
+    if (nuevo) nuevo.dataset.i = String(l.i);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  const tiendaJy = window.renderPublicStore;
+  if (typeof tiendaJy === "function") {
+    window.renderPublicStore = function () {
+      tiendaJy.apply(this, arguments);
+      try { cajaJyotish(); } catch (e) { console.warn("jyotish:", e); }
+    };
+  }
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
