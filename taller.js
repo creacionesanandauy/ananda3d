@@ -11303,8 +11303,13 @@ Inhalá contando cuatro y sostené cuatro."
      archivo: el que lo recibe cae en la tienda. */
 
   /* las imágenes de una entrada. Las viejas tenían una sola, en url/idDrive */
-  function imagenesDe(x) {
+  function imagenesDe(x, crudo) {
     if (!x) return [];
+    /* una kriya de la serie que en Drive todavía tiene la lámina vieja se muestra
+       con el carrusel nuevo del sitio, hasta que el botón del taller la actualice */
+    if (!crudo && x.serie) {
+      try { const loc = serieLocal(x); if (loc) return loc; } catch (e) {}
+    }
     if (Array.isArray(x.imagenes) && x.imagenes.length)
       return x.imagenes.filter(im => im && (im.idDrive || im.url));
     if (x.url) return [{ url: x.url, idDrive: x.idDrive || "", nombre: x.nombre || "" }];
@@ -11312,6 +11317,7 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   function fotoDe(im, ancho) {
+    if (im && !im.idDrive && /^kriyas\//.test(String(im.url || ""))) return im.url;
     const id = idDrive(im);
     return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + (ancho || 800) : "";
   }
@@ -14533,6 +14539,14 @@ Inhalá contando cuatro y sostené cuatro."
     return L;
   }
 
+  /* el carrusel nuevo desde el sitio, para una kriya de la serie con versión vieja en Drive */
+  function serieLocal(x) {
+    if (Number(x.serieVer || 1) >= SERIE_VER) return null;
+    const k = KRIYAS_SERIE.find(s => s.id === String(x.serie));
+    if (!k || !SERIE_CARRUSEL[k.id]) return null;
+    return serieImagenes(k).map(u => ({ url: u, idDrive: "", nombre: u.split("/").slice(-2).join("_") }));
+  }
+
   /* las que faltan en Drive, o que están con una versión vieja de la lámina */
   function serieFaltan() {
     const ver = {};
@@ -14596,7 +14610,7 @@ Inhalá contando cuatro y sostené cuatro."
              La lámina anterior no se borra de Drive y queda anotada en "antes". */
           const antes = Array.isArray(vieja.antes) ? vieja.antes : [];
           antes.push({ serieVer: Number(vieja.serieVer || 1), url: vieja.url || "", idDrive: vieja.idDrive || "",
-            imagenes: imagenesDe(vieja) });
+            imagenes: imagenesDe(vieja, true) });
           Object.assign(vieja, {
             titulo: k.titulo, texto: k.texto, nombre: archivo, url: im.url,
             idDrive: im.idDrive, peso: peso, imagenes: ims, serieVer: SERIE_VER, antes: antes
@@ -14655,6 +14669,136 @@ Inhalá contando cuatro y sostené cuatro."
   pintarYoga = function () {
     yogaSerie.apply(this, arguments);
     try { pintarBotonSerie(); } catch (e) { console.warn("serie kriyas:", e); }
+  };
+
+  /* ======================= compartir kriyas con sus láminas (Instagram y WhatsApp) =======================
+     "Compartir" en una kriya ya no manda solo el link: abre una ventanita para
+     mandar el carrusel entero (las láminas cuadradas del formato nuevo) a
+     Instagram o a WhatsApp desde el celular. Las de la serie salen de
+     kriyas/carrusel/ del sitio (siempre la versión nueva, aunque Drive todavía
+     tenga la vieja); las que subiste a mano, de Drive. En la computadora, que no
+     deja compartir archivos, se bajan las láminas y se copia el texto. */
+
+  const KRI_COMP = { id: "", files: null, cargando: false };
+
+  /* las láminas a compartir, en orden: rutas del sitio o de Drive */
+  function rutasKriyaCompartir(k) {
+    const def = KRIYAS_SERIE.find(s => s.id === String(k.serie || ""));
+    if (def) return serieImagenes(def);
+    return imagenesDe(k).map(im => im.url || (im.idDrive ? "https://drive.google.com/uc?id=" + im.idDrive : "")).filter(Boolean);
+  }
+
+  async function blobKriya(ruta) {
+    if (/^kriyas\//.test(ruta)) {
+      try {
+        const r = await fetch(ruta, { cache: "no-cache" });
+        if (!r.ok) return null;
+        const b = await r.blob();
+        return b && b.size > 500 ? b : null;
+      } catch (e) { return null; }
+    }
+    return blobFotoIG(ruta);
+  }
+
+  function prepararKriyaCompartir(k) {
+    const clave = String(k.id);
+    KRI_COMP.id = clave; KRI_COMP.files = null; KRI_COMP.cargando = true;
+    const rutas = rutasKriyaCompartir(k).slice(0, 20);      /* Instagram acepta hasta 20 por carrusel */
+    const base = (String(k.serie || "") || "kriya") + "-" + String(k.titulo || "").normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
+    return Promise.all(rutas.map(blobKriya)).then(blobs => {
+      if (KRI_COMP.id !== clave) return;
+      KRI_COMP.files = blobs.map((b, i) => b ? new File([b], base + "-" + String(i + 1).padStart(2, "0") + ".jpg",
+        { type: b.type && /^image\//.test(b.type) ? b.type : "image/jpeg" }) : null).filter(Boolean);
+      KRI_COMP.cargando = false;
+      const t = el("kriCompEstado");
+      if (t) t.textContent = KRI_COMP.files.length
+        ? KRI_COMP.files.length + " láminas listas para compartir."
+        : "No pude preparar las láminas: se comparte el link.";
+    });
+  }
+
+  function textoKriyaIG(k) {
+    const t = String(k.texto || "").trim();
+    const L = [k.titulo || k.nombre || "Kriya"];
+    if (t) L.push("", t.length > 1700 ? t.slice(0, 1700).replace(/\s+\S*$/, "") + "…" : t);
+    L.push("", "Las ilustraciones dan una idea corporal del movimiento: cada uno lo adapta a su cuerpo. Si tenés alguna contraindicación, mirá la opción adaptada.",
+      "", "Kriya de @" + IG_YOGA + " · yoga, reiki y meditación en Montevideo", "", "#yoga #kriya #yogamontevideo #yogauruguay #bienestar");
+    return L.join("\n");
+  }
+
+  function textoKriyaWhats(k) {
+    return (k.titulo || k.nombre || "Kriya") + "\n\nKriya de @" + IG_YOGA + " (deslizá las láminas)\n" + linkPropio("kriya", k.id);
+  }
+
+  async function mandarArchivos(files, texto) {
+    if (!files.length || !navigator.share || !navigator.canShare) return false;
+    let ok = false;
+    try { ok = navigator.canShare(texto ? { files, text: texto } : { files }); } catch (e) {}
+    if (!ok) return false;
+    try { await navigator.share(texto ? { files, text: texto } : { files }); }
+    catch (e) { if (!(e && e.name === "AbortError")) return false; }
+    return true;
+  }
+
+  function kriyaComp() { return kriyas().find(x => String(x.id) === KRI_COMP.id) || null; }
+
+  function esperandoLaminas() {
+    if (!KRI_COMP.cargando) return false;
+    aviso("Preparando las láminas… tocá de nuevo en un segundito.", "⏳");
+    return true;
+  }
+
+  window.anandaKriyaCompIG = async function () {
+    const k = kriyaComp();
+    if (!k || esperandoLaminas()) return;
+    const files = (KRI_COMP.files || []).slice();
+    if (!files.length) return aviso("No pude preparar las láminas. Probá de nuevo en un rato.", "⚠️");
+    const copiado = await copiarIG(textoKriyaIG(k));
+    aviso((copiado ? "Texto copiado: pegalo en el pie. " : "") + "Elegí Instagram → Publicación: van las " + files.length + " láminas como carrusel.", "📸");
+    if (await mandarArchivos(files)) return;
+    /* computadora: bajo las láminas y abro Instagram */
+    files.forEach((f, i) => setTimeout(() => bajarArchivo(f, f.name), i * 350));
+    try { window.open("https://www.instagram.com/", "_blank", "noopener"); } catch (e) {}
+    aviso(files.length + " láminas bajadas" + (copiado ? " y texto copiado" : "") + ". En Instagram: Crear → elegí las láminas en orden → pegá el texto.", "📸");
+  };
+
+  window.anandaKriyaCompWA = async function () {
+    const k = kriyaComp();
+    if (!k || esperandoLaminas()) return;
+    const files = (KRI_COMP.files || []).slice();
+    const txt = textoKriyaWhats(k);
+    if (files.length) {
+      const copiado = await copiarIG(txt);
+      aviso("Elegí WhatsApp y a quién (o Mi estado)." + (copiado ? " Si el texto no aparece, mantené apretado y Pegar." : ""), "💬");
+      if (await mandarArchivos(files, txt)) return;
+    }
+    window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+  };
+
+  window.anandaKriyaCompLink = async function () {
+    const k = kriyaComp();
+    if (!k) return;
+    const url = linkPropio("kriya", k.id);
+    if (await copiarIG(textoKriyaWhats(k))) aviso("Link copiado para compartir", "📋");
+    else prompt("Copiá este link:", url);
+  };
+
+  window.anandaKriyaCompartir = function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (!k) return;
+    prepararKriyaCompartir(k);
+    const n = rutasKriyaCompartir(k).length;
+    const boton = "w-full px-4 py-3 rounded-xl text-sm font-bold text-left";
+    abrirModal("Compartir: " + (k.titulo || k.nombre || "Kriya"), `
+      <p id="kriCompEstado" class="text-[11px] text-zinc-400">Preparando ${n > 1 ? "las " + n + " láminas" : "la lámina"}…</p>
+      <div class="space-y-2">
+        <button onclick="anandaKriyaCompIG()" class="${boton} ananda-gradient text-white">📸 Instagram: carrusel con ${n > 1 ? "las " + n + " láminas" : "la lámina"}</button>
+        <button onclick="anandaKriyaCompWA()" class="${boton} bg-emerald-800/80 hover:bg-emerald-700 text-emerald-50">💬 WhatsApp: las láminas con el link</button>
+        <button onclick="anandaKriyaCompLink()" class="${boton} bg-zinc-800 hover:bg-zinc-700 text-zinc-200">🔗 Copiar solo el link</button>
+      </div>
+      <p class="text-[10px] text-zinc-500">En el celular se abre el menú de compartir. En la computadora se bajan las láminas y se copia el texto.</p>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
 
   /* ======================= calculadora: descontar por fallo =======================
