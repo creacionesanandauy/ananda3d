@@ -12514,6 +12514,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "practica") { const p = practicaDelDia(); return p ? claveLimpia("practica", hashTexto(p.titulo)) : ""; }
       if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
       if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
+      if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("jyotish", jyClave(l.archivo)) : ""; }
     } catch (e) {}
     return "";
   }
@@ -12540,7 +12541,7 @@ Inhalá contando cuatro y sostené cuatro."
   })();
 
   function ponerLikes() {
-    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases" };
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish" };
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13504,9 +13505,11 @@ Inhalá contando cuatro y sostené cuatro."
     try { [...practicas(), ...practicasBase()].forEach(p => p && pon(claveLimpia("practica", hashTexto(p.titulo)), "Práctica", p.titulo)); } catch (e) {}
     try { kriyas().forEach(k => pon(claveLimpia("kriya", k.id), "Ilustración", k.titulo || k.nombre)); } catch (e) {}
     try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
+    try { if (!jyLista) jyCargar(); } catch (e) {}
+    try { (jyLista || []).forEach(x => pon(claveLimpia("jyotish", jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     return N;
   }
-  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase" };
+  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish" };
 
   function armarReporteLikes(likes, quien) {
     const N = nombresDeClaves();
@@ -13541,7 +13544,7 @@ Inhalá contando cuatro y sostené cuatro."
   function pintarReporteLikes() {
     const R = ultimoReporteLikes;
     if (!R) return;
-    const tipos = ["Todos", "Mercadería", "Frase", "Práctica", "Ilustración", "Clase"];
+    const tipos = ["Todos", "Mercadería", "Frase", "Práctica", "Ilustración", "Clase", "Jyotish"];
     const filas = R.filas.filter(f => filtroLikes === "Todos" || f.tipo === filtroLikes);
     const fecha = t => t ? String(t).slice(0, 10).split("-").reverse().join("/") : "";
     const chips = tipos.map(t => `<button type="button" onclick="anandaLikesFiltro('${t}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${t === filtroLikes ? "bg-pink-600/40 border-pink-500 text-pink-100" : "bg-zinc-900 border-zinc-700 text-zinc-300"}">${t}</button>`).join("");
@@ -14893,6 +14896,9 @@ Inhalá contando cuatro y sostené cuatro."
     return jyPidiendo;
   }
 
+  /* la clave del me gusta: el nombre del archivo sin carpeta ni extensión (ej. "pc_1sol_casa01") */
+  function jyClave(archivo) { return String(archivo || "").split("/").pop().replace(/\.webp$/i, ""); }
+
   function jyLaminaDelDia(fecha) {
     if (!jyLista || !jyLista.length) return null;
     const i = sorteoDelDia(jyLista.length, fecha, 47);
@@ -15012,6 +15018,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { safeIcons(); } catch (e) {}
     try { ordenCliente(); } catch (e) {}
     jyAbajoDeLaFrase();
+    try { ponerLikes(); traerLikes(); } catch (e) {}
     setTimeout(() => { jyPrepararPng(l.archivo).catch(() => {}); }, 1500);
   }
 
