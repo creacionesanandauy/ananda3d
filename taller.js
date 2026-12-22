@@ -6575,8 +6575,8 @@
     return L.join("\n");
   }
 
-  window.anandaCompartirPractica = function () {
-    const p = practicaDelDia();
+  window.anandaCompartirPractica = function (i) {
+    const p = typeof i === "number" ? practicas()[i] : practicaDelDia();
     if (!p) return;
     const t = textoPractica(p);
     try {
@@ -11555,7 +11555,8 @@ Inhalá contando cuatro y sostené cuatro."
         ${imgs.map((im, i) => `<img src="${esc(fotoDe(im, 1080))}" alt="${esc((x.titulo || "") + " " + (i + 1))}"
             loading="${i < 2 ? "eager" : "lazy"}" class="w-full h-auto block rounded-lg">`).join("")}
       </div>`,
-      `${soy ? `<a href="${esc(imgs[0].url || "#")}" target="_blank" rel="noopener noreferrer"
+      `${kriyas().includes(x) ? `<button onclick="anandaKriyaCompartir('${esc(x.id)}')" class="px-3 py-2 rounded-xl bg-purple-900/50 border border-purple-700/60 text-purple-100 text-xs font-bold">Compartir</button>` : ""}
+       ${soy ? `<a href="${esc(imgs[0].url || "#")}" target="_blank" rel="noopener noreferrer"
          class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">${/^kriyas\//.test(imgs[0].url || "") ? "Abrir la imagen" : "Abrir en Drive"}</a>` : ""}
        <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   }
@@ -13547,9 +13548,10 @@ Inhalá contando cuatro y sostené cuatro."
     if (t) t.style.fontSize = letraLector() + "px";
   }
 
-  window.anandaLeerPractica = function () {
+  /* sin número: la de hoy; con número: esa práctica de la lista */
+  window.anandaLeerPractica = function (i) {
     estiloLector();
-    const p = practicaDelDia();
+    const p = typeof i === "number" ? practicas()[i] : practicaDelDia();
     if (!p) return;
     const viejo = el("anandaLector");
     if (viejo) viejo.remove();
@@ -13561,6 +13563,7 @@ Inhalá contando cuatro y sostené cuatro."
         <div class="ananda-lector-barra">
           <button type="button" onclick="anandaLetraPractica(-2)" aria-label="Letra más chica">A−</button>
           <button type="button" onclick="anandaLetraPractica(2)" aria-label="Letra más grande">A+</button>
+          <button type="button" style="padding:0 .8rem" onclick="anandaCompartirPractica(${typeof i === "number" ? i : ""})">Compartir</button>
           <button type="button" class="ananda-lector-cerrar" onclick="anandaCerrarLector()">Cerrar ✕</button>
         </div>
         <div id="anandaLectorTexto" class="ananda-lector-texto">
@@ -15007,23 +15010,30 @@ Inhalá contando cuatro y sostené cuatro."
   function jyLaminaDelDia(fecha) {
     if (!jyLista || !jyLista.length) return null;
     const i = sorteoDelDia(jyLista.length, fecha, 47);
-    if (i < 0) return null;
-    return { archivo: "jyotish/" + jyLista[i][0], titulo: String(jyLista[i][1] || ""), i, total: jyLista.length };
+    return jyUna(i);
   }
 
-  window.anandaJyotishVer = function () {
-    const l = jyLaminaDelDia();
+  function jyUna(i) {
+    const x = (jyLista || [])[i];
+    return x ? { archivo: "jyotish/" + x[0], titulo: String(x[1] || ""), i, total: jyLista.length } : null;
+  }
+
+  /* sin número: la de hoy; con número: esa lámina de la lista */
+  window.anandaJyotishVer = function (i) {
+    const l = typeof i === "number" ? jyUna(i) : jyLaminaDelDia();
     if (!l) return;
     const ya = el("anandaJyotishGrande");
     if (ya) ya.remove();
     document.body.insertAdjacentHTML("beforeend", `
-      <div id="anandaJyotishGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out">
-        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full max-h-full rounded-xl shadow-2xl">
+      <div id="anandaJyotishGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out" style="flex-direction:column; gap:.75rem">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full rounded-xl shadow-2xl" style="max-height:calc(100% - 4rem)">
+        <button onclick="event.stopPropagation(); anandaJyotishCompartir(${l.i})" class="px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 text-sm font-bold" style="background:#064e3b; min-height:44px; min-width:12rem">Compartir</button>
         <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>`);
     try { safeIcons(); } catch (e) {}
+    jyPrepararPng(l.archivo).catch(() => {});
   };
 
   /* para compartir: la lámina pasada a PNG (WhatsApp e Instagram no aceptan bien WebP),
@@ -15048,10 +15058,10 @@ Inhalá contando cuatro y sostené cuatro."
     return jyPng[archivo];
   }
 
-  window.anandaJyotishCompartir = async function () {
-    const l = jyLaminaDelDia();
+  window.anandaJyotishCompartir = async function (i) {
+    const l = typeof i === "number" ? jyUna(i) : jyLaminaDelDia();
     if (!l) return;
-    const nombre = "jyotish-" + localDateStr() + ".png";
+    const nombre = "jyotish-" + jyClave(l.archivo) + ".png";
     const texto = "Jyotish · Astrología Védica — " + l.titulo + "\ninstagram.com/yoga_ananda.uy";
     try {
       const p = jyPrepararPng(l.archivo);
@@ -15105,6 +15115,7 @@ Inhalá contando cuatro y sostené cuatro."
           <button onclick="anandaJyotishCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
           <button onclick="anandaJyotishVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
         </div>
+        <button onclick="anandaBiblioteca('jyotish')" class="block mx-auto w-full max-w-[420px] rounded-xl border border-indigo-800/50 text-zinc-100 font-bold" style="background:#6a1fa8; min-height:48px !important; margin-top:.6rem; font-size:.9rem !important">Buscar en las ${l.total} láminas</button>
       </div>`;
     if (ya) {
       if (ya.dataset.i === String(l.i)) { jyAbajoDeLaFrase(); return; }
@@ -15124,7 +15135,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { ordenCliente(); } catch (e) {}
     jyAbajoDeLaFrase();
     try { ponerLikes(); traerLikes(); } catch (e) {}
-    setTimeout(() => { jyPrepararPng(l.archivo).catch(() => {}); }, 1500);
+    setTimeout(prepararVisibles, 1500);
   }
 
   /* siempre justo debajo de la frase del día */
@@ -15321,7 +15332,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { ordenCliente(); } catch (e) {}
     respEnSuLugar();
     try { ponerLikes(); traerLikes(); } catch (e) {}
-    setTimeout(() => { jyPrepararPng(l.archivo).catch(() => {}); }, 2500);
+    setTimeout(prepararVisibles, 2500);
   }
 
   /* debajo de la frase y de Jyotish */
@@ -15341,6 +15352,257 @@ Inhalá contando cuatro y sostené cuatro."
       try { cajaRespiracion(); } catch (e) { console.warn("respiración:", e); }
     };
   }
+
+
+  /* ======================= tienda: pestañas «Catálogos» y «Yoga y Reiki» =======================
+     El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
+     pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
+     contenido con buscador) y abajo lo demás de hoy, plegado en una línea.
+     Las cajas las siguen dibujando sus módulos; acá solo se decide cuál se ve y en qué
+     orden, por CSS, así no importa cuándo se repinten.
+     Link directo a la pestaña: ?ver=yoga */
+
+  const HOY_YOGA = [
+    { clave: "practica", caja: "anandaPractica", nombre: "🧘 Práctica del día", dato: () => (practicaDelDia() || {}).titulo },
+    { clave: "kriya", caja: "anandaKriya", nombre: "🪷 Kriya del día", dato: () => (kriyaAMostrar() || {}).titulo },
+    { clave: "clase", caja: "anandaClases", nombre: "🖼️ Práctica ilustrativa", dato: () => (claseAMostrar() || {}).titulo },
+    { clave: "jyotish", caja: "anandaJyotish", nombre: "☀️ Jyotish del día", dato: () => (jyLaminaDelDia() || {}).titulo },
+    { clave: "frase", caja: "anandaFrase", nombre: "💬 Frase del día", dato: () => (fraseDelDia() || {}).autor }
+  ];
+
+  let pestana = "catalogo";
+  const hoyAbiertas = new Set();
+  try {
+    if (new URLSearchParams(location.search).get("ver") === "yoga") pestana = "yoga";
+    ["kriya", "clase"].forEach(t => { if (PEDIDO[t]) { pestana = "yoga"; hoyAbiertas.add(t); } });
+  } catch (e) {}
+
+  /* las láminas se muestran enteras: ya se abren tocando su línea */
+  delete CAJAS_CLIENTE.kriya;
+  delete CAJAS_CLIENTE.clases;
+
+  function estiloPestanas() {
+    if (el("anandaEstiloPestanas")) return;
+    const T = "#publicStoreView";
+    const cajas = ["#anandaRespiracion"].concat(HOY_YOGA.map(h => "#" + h.caja)).join(",");
+    const s = document.createElement("style");
+    s.id = "anandaEstiloPestanas";
+    s.textContent = `
+      ${T}[data-pestana]:not(.hidden) { display: flex; flex-direction: column; gap: 1rem; }
+      ${T}[data-pestana] > * { margin-top: 0 !important; margin-bottom: 0 !important; min-width: 0; }
+      ${T}[data-pestana="catalogo"] > :is(${cajas}, .ananda-solo-yoga) { display: none !important; }
+      ${T}[data-pestana="yoga"] > :not(:is(${cajas}, .ananda-solo-yoga, #anandaPestanas)) { display: none !important; }
+      #anandaPestanas { order: -9; display: flex; gap: .5rem; }
+      html body ${T} button.ananda-pestana { flex: 1 1 0; min-width: 0; min-height: 60px !important; padding: .5rem .6rem; border-radius: 1rem;
+        border: 1px solid #3f3f46; background: #18181b; color: #d4d4d8; line-height: 1.2; text-align: center; }
+      html body ${T} button.ananda-pestana[aria-selected="true"] { background: #6a1fa8; border-color: #a855f7; color: #fff; }
+      .ananda-pestana b { display: block; font-size: 1rem; }
+      .ananda-pestana span { display: block; font-size: .78rem; margin-top: .15rem; }
+      ${T}[data-pestana="yoga"] > #anandaRespiracion { order: 1; }
+      #anandaTemas { order: 2; }
+      #anandaTemas h3, #anandaHoyTitulo { font-size: 1.05rem; font-weight: 700; color: #fafafa; margin-bottom: .6rem; }
+      #anandaTemasGrilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
+      html body ${T} button.ananda-tema { min-height: 64px !important; padding: .6rem .8rem; border-radius: 1rem; text-align: left;
+        background: #18181b; border: 1px solid rgba(126,34,206,.55); color: #fafafa; line-height: 1.25; }
+      html body ${T} button.ananda-tema.todo { grid-column: 1 / -1; min-height: 52px !important; background: #6a1fa8; }
+      @media (max-width: 480px) { #anandaTemasGrilla > :last-child:nth-child(even) { grid-column: 1 / -1; } }
+      .ananda-tema b { display: block; font-size: .95rem; }
+      .ananda-tema span { display: block; font-size: .78rem; color: #d4d4d8; }
+      #anandaHoyTitulo { order: 3; }
+      html body ${T} button.ananda-hoy { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 56px !important;
+        padding: .6rem .9rem; border-radius: 1rem; text-align: left; background: #18181b; border: 1px solid #3f3f46; color: #fafafa; line-height: 1.25; }
+      .ananda-hoy > span:first-child { flex: 1; min-width: 0; }
+      .ananda-hoy b { display: block; font-size: .92rem; }
+      .ananda-hoy small { display: block; font-size: .8rem; color: #d4d4d8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      ${HOY_YOGA.map((h, i) => `${T}[data-pestana="yoga"] > :is(#anandaHoy-${h.clave}, #${h.caja}) { order: ${4 + i}; }
+      ${T}[data-pestana]:not([data-abiertas~="${h.clave}"]) > #${h.caja} { display: none !important; }`).join("\n      ")}
+      #anandaBiblioteca { position: fixed; inset: 0; z-index: 45; background: #09090b; overflow-y: auto; }
+      #anandaBiblioteca .bib-campo { width: 100%; min-height: 48px; font-size: 16px; padding: 0 .9rem; margin-bottom: .6rem; border-radius: .8rem;
+        background: #18181b; border: 1px solid #3f3f46; color: #fafafa; }
+      #anandaBiblioteca .bib-fila { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 60px; text-align: left; padding: .6rem;
+        margin-bottom: .5rem; border-radius: .8rem; background: #18181b; border: 1px solid #27272a; }
+      #anandaBiblioteca .bib-fila img, #anandaBiblioteca .bib-fila i { width: 64px; height: 80px; object-fit: cover; flex-shrink: 0; border-radius: .5rem; background: #27272a; }
+      #anandaBiblioteca .bib-fila i { height: 64px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 1.7rem; }
+      #anandaBiblioteca .bib-fila span { flex: 1; min-width: 0; }
+      #anandaBiblioteca .bib-fila b { display: block; font-size: .95rem; line-height: 1.3; color: #fafafa; }
+      #anandaBiblioteca .bib-fila small { display: block; font-size: .8rem; color: #d4d4d8; margin-top: .15rem; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  /* ---------- los temas: qué hay para buscar en cada uno ---------- */
+
+  const GRUPOS_JY = { preg: "Preguntas frecuentes", g: "Planetas", s: "Signos", c: "Casas", n: "Nakshatras", a: "Ascendentes",
+    pc: "Planetas en las casas", ps: "Planetas en los signos", sc: "Signos en las casas", pn: "Planetas en los nakshatras" };
+
+  function itemsPracticas(reiki) {
+    if (!practicaOn()) return [];
+    return practicas().map((p, i) => ({ p, i }))
+      .filter(x => x.p && String(x.p.titulo || "").trim() && (x.p.tipo === "Reiki") === reiki)
+      .map(({ p, i }) => ({ titulo: p.titulo, grupo: p.tipo || "Otra", dato: [p.tipo, minutosTexto(p.min)].filter(Boolean).join(" · "),
+        texto: (p.cuerpo || "") + " " + (p.pasos || []).join(" "), icono: reiki ? "🤲" : "🧘", abrir: () => anandaLeerPractica(i) }));
+  }
+
+  const TEMAS = {
+    respiraciones: { nombre: "🌬️ Respiraciones", items: () => (respLista || []).map((x, i) => ({ titulo: x[1], grupo: x[2], dato: [x[2]].concat(x[4] || []).join(" · "),
+      texto: x[3], img: "respiraciones/" + x[0], abrir: () => anandaRespiracionVer(i) })) },
+    kriyas: { nombre: "🪷 Yoga: kriyas", items: () => kriyasVisibles().map(k => {
+      const def = KRIYAS_SERIE.find(s => s.id === String(k.serie || ""));
+      const tipo = def ? def.tipo.replace("energetica", "energética").replace("linfatica", "linfática") : "Otras";
+      return { titulo: k.titulo || k.nombre || "Kriya", grupo: tipo, dato: tipo, texto: k.texto,
+        img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
+    }) },
+    practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
+    reiki: { nombre: "🤲 Reiki", items: () => itemsPracticas(true) },
+    jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {
+      const pre = (String(x[0]).match(/^(preg|pc|ps|sc|pn|[gscna])\d*_|^([gscna])\d/) || []).slice(1).find(Boolean);
+      return { titulo: x[1], grupo: GRUPOS_JY[pre] || "Otras", dato: GRUPOS_JY[pre] || "Otras", img: "jyotish/" + x[0], abrir: () => anandaJyotishVer(i) };
+    }).sort((a, b) => ordenJy(a.grupo) - ordenJy(b.grupo)) },
+    clases: { nombre: "🖼️ Prácticas ilustrativas", items: () => clasesVisibles().map(c => ({ titulo: c.titulo || c.nombre, grupo: "Clases", dato: tipoClase(c.nombre).et,
+      texto: c.texto, img: esFoto(c) ? fotoDe(imagenesDe(c)[0] || {}, 200) : "", icono: tipoClase(c.nombre).ico,
+      abrir: () => (esFoto(c) ? anandaClaseVerGrande(c.id) : window.open(c.url, "_blank", "noopener")) })) }
+  };
+
+  function ordenJy(grupo) { const i = Object.values(GRUPOS_JY).indexOf(grupo); return i < 0 ? 99 : i; }
+
+  /* ---------- la pantalla con todo el contenido y el buscador ---------- */
+
+  const BIB_TANDA = 60;
+  let bibItems = [], bibCuantos = BIB_TANDA;
+
+  window.anandaBiblioteca = async function (tema) {
+    if (tema === "respiraciones") return anandaRespiracionTodas();
+    await Promise.all([jyCargar(), respCargar()]);
+    const todo = tema === "todo";
+    bibItems = todo
+      ? Object.values(TEMAS).flatMap(t => t.items().map(x => Object.assign(x, { dato: t.nombre + " · " + x.dato, grupo: t.nombre })))
+      : TEMAS[tema].items();
+    if (!bibItems.length) return aviso("No se pudo cargar. Probá de nuevo en un momento.", "⚠️");
+    bibItems.forEach(x => { x.enTitulo = sinAc(x.titulo); x.todoTexto = sinAc([x.titulo, x.dato, x.texto].join(" ")); });
+    bibCuantos = BIB_TANDA;
+    const grupos = [...new Set(bibItems.map(x => x.grupo))];
+    const ya = el("anandaBiblioteca");
+    if (ya) ya.remove();
+    const nombre = todo ? "Yoga, Reiki y Jyotish" : TEMAS[tema].nombre;
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaBiblioteca" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
+        <div class="mx-auto w-full p-4" style="max-width:560px">
+          <div class="flex items-center gap-2 mb-3">
+            <p class="flex-1 text-zinc-100 font-bold" style="font-size:1.15rem">${esc(nombre)}</p>
+            <button type="button" onclick="document.getElementById('anandaBiblioteca').remove()" class="rounded-xl border border-zinc-700 text-zinc-100 font-bold px-3" style="min-height:44px">Cerrar</button>
+          </div>
+          <input id="bibBuscar" type="search" class="bib-campo" oninput="anandaBibliotecaPintar(true)" aria-label="Buscar"
+            placeholder="${tema === "jyotish" ? "Buscar: sol en aries, casa 7…" : "Buscar: ansiedad, dormir, espalda…"}">
+          ${grupos.length > 1 ? `<select id="bibGrupo" class="bib-campo" onchange="anandaBibliotecaPintar(true)" aria-label="Tema">
+            <option value="">Ver todo</option>${grupos.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}
+          </select>` : ""}
+          <p id="bibCuenta" aria-live="polite" class="text-zinc-400" style="font-size:.8rem; margin-bottom:.6rem"></p>
+          <div id="bibLista"></div>
+        </div>
+      </div>`);
+    anandaBibliotecaPintar();
+  };
+
+  window.anandaBibliotecaPintar = function (deCero) {
+    const caja = el("bibLista");
+    if (!caja) return;
+    if (deCero) bibCuantos = BIB_TANDA;
+    const palabras = sinAc(el("bibBuscar").value).split(/\s+/).filter(Boolean);
+    const grupo = (el("bibGrupo") || {}).value || "";
+    const estan = (x, donde) => palabras.every(p => x[donde].includes(p));
+    const L = bibItems.map((x, i) => ({ x, i })).filter(f => (!grupo || f.x.grupo === grupo) && estan(f.x, "todoTexto"));
+    /* primero las que lo dicen en el título */
+    if (palabras.length) L.sort((a, b) => estan(b.x, "enTitulo") - estan(a.x, "enTitulo"));
+    el("bibCuenta").textContent = L.length === 1 ? "1 resultado" : L.length + " resultados";
+    caja.innerHTML = L.slice(0, bibCuantos).map(({ x, i }) => `
+      <button type="button" class="bib-fila" onclick="anandaBibliotecaAbrir(${i})">
+        ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" decoding="async">` : `<i aria-hidden="true">${x.icono || "🪷"}</i>`}
+        <span><b>${esc(x.titulo)}</b><small>${esc(x.dato)}</small></span>
+      </button>`).join("")
+      + (L.length > bibCuantos ? `<button type="button" class="bib-campo" style="font-weight:700; background:#6a1fa8" onclick="anandaBibliotecaMas()">Ver más</button>` : "")
+      || `<p class="text-sm text-zinc-300">No encontré nada con eso. Probá con una sola palabra.</p>`;
+  };
+
+  window.anandaBibliotecaMas = function () { bibCuantos += BIB_TANDA; anandaBibliotecaPintar(); };
+  window.anandaBibliotecaAbrir = function (i) { if (bibItems[i]) bibItems[i].abrir(); };
+
+  /* los "Ver los N" de las tarjetas abren lo mismo */
+  window.anandaKriyasTodos = function () { anandaBiblioteca("kriyas"); };
+  window.anandaClasesTodas = function () { anandaBiblioteca("clases"); };
+
+  /* ---------- las pestañas ---------- */
+
+  function yogaALaVista(clave) {
+    return tiendaVisible() && pestana === "yoga" && (clave === "respiracion" || hoyAbiertas.has(clave));
+  }
+
+  /* deja lista la imagen para compartir solo si la lámina está a la vista */
+  function prepararVisibles() {
+    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia]].forEach(([clave, cual]) => {
+      const l = yogaALaVista(clave) && cual();
+      if (l) jyPrepararPng(l.archivo).catch(() => {});
+    });
+  }
+
+  function pintarPestanas() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    estiloPestanas();
+    if (!el("anandaPestanas")) {
+      const boton = (v, t, d) => `<button type="button" role="tab" class="ananda-pestana" data-v="${v}" onclick="anandaPestana('${v}')"><b>${t}</b><span>${d}</span></button>`;
+      sec.insertAdjacentHTML("afterbegin", `
+        <div id="anandaPestanas" role="tablist" aria-label="Secciones de la tienda">
+          ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga y Reiki", "Técnicas para el día a día")}
+        </div>
+        <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla"></div></div>
+        <h3 id="anandaHoyTitulo" class="ananda-solo-yoga">También para hoy</h3>
+        ${HOY_YOGA.map(h => `<button type="button" id="anandaHoy-${h.clave}" class="ananda-hoy ananda-solo-yoga" onclick="anandaHoyAbrir('${h.clave}')"></button>`).join("")}`);
+    }
+    sec.dataset.pestana = pestana;
+    sec.dataset.abiertas = [...hoyAbiertas].join(" ");
+    document.querySelectorAll(".ananda-pestana").forEach(b => b.setAttribute("aria-selected", b.dataset.v === pestana ? "true" : "false"));
+
+    const temas = Object.keys(TEMAS).map(k => ({ k, n: TEMAS[k].items().length })).filter(t => t.n);
+    el("anandaTemasGrilla").innerHTML = `<button type="button" class="ananda-tema todo" onclick="anandaBiblioteca('todo')"><b>🔎 Buscar en todo</b></button>`
+      + temas.map(t => `<button type="button" class="ananda-tema" onclick="anandaBiblioteca('${t.k}')"><b>${TEMAS[t.k].nombre}</b><span>${t.n} para ver</span></button>`).join("");
+
+    HOY_YOGA.forEach(h => {
+      const b = el("anandaHoy-" + h.clave), abierta = hoyAbiertas.has(h.clave);
+      b.style.display = el(h.caja) ? "" : "none";
+      b.setAttribute("aria-expanded", abierta ? "true" : "false");
+      let dato = "";
+      try { dato = h.dato() || ""; } catch (e) {}
+      b.innerHTML = `<span><b>${h.nombre}</b>${dato ? `<small>${esc(dato)}</small>` : ""}</span><span aria-hidden="true">${abierta ? "▲" : "▼"}</span>`;
+    });
+  }
+
+  window.anandaPestana = function (v) {
+    pestana = v === "yoga" ? "yoga" : "catalogo";
+    pintarPestanas();
+    prepararVisibles();
+  };
+
+  window.anandaHoyAbrir = function (clave) {
+    if (!hoyAbiertas.delete(clave)) hoyAbiertas.add(clave);
+    pintarPestanas();
+    prepararVisibles();
+  };
+
+  /* cada vez que algo de la tienda se repinta, los botones se ponen al día */
+  function conPestanas(fn) {
+    return function () {
+      const r = fn.apply(this, arguments);
+      try { pintarPestanas(); } catch (e) { console.warn("pestañas:", e); }
+      return r;
+    };
+  }
+  window.renderPublicStore = conPestanas(window.renderPublicStore);
+  cajaPractica = conPestanas(cajaPractica);
+  cajaFrase = conPestanas(cajaFrase);
+  pintarKriyaTienda = conPestanas(pintarKriyaTienda);
+  pintarClasesTienda = conPestanas(pintarClasesTienda);
+  cajaJyotish = conPestanas(cajaJyotish);
+  cajaRespiracion = conPestanas(cajaRespiracion);
 
 
   /* ======================= arranque ======================= */
