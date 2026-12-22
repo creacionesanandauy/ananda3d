@@ -10939,7 +10939,20 @@ Inhalá contando cuatro y sostené cuatro."
   function kriyas() {
     if (!state.settings) state.settings = {};
     if (!Array.isArray(state.settings.kriyas)) state.settings.kriyas = [];
+    state.settings.kriyas.forEach(marcarSerie);
     return state.settings.kriyas;
+  }
+
+  /* Al que visita la tienda el servidor no le manda "serie" ni "serieVer". Sin ese
+     dato se le mostraban las láminas viejas de Drive y nunca las del sitio. Se saca
+     del nombre de la primera lámina: "18-columna-cuadrupedia_01.jpg" es kb18. */
+  function marcarSerie(k) {
+    if (!k || k.serie) return;
+    const m = /^(\d\d)-(.+)_01\.jpg$/.exec(String(k.nombre || ""));
+    if (!m) return;
+    let c = null;
+    try { c = SERIE_CARRUSEL["kb" + m[1]]; } catch (e) { return; }   /* la app todavía está arrancando */
+    if (c && c[0] === m[1] + "-" + m[2]) k.serie = "kb" + m[1];
   }
 
   function kriyasVisibles() {
