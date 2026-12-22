@@ -48,6 +48,20 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
     return { cat, yoga, busca };
   });
+  /* Yoga en el taller: están las herramientas y el buscador trae Editar y Borrar */
+  const yogaTaller = await pg.evaluate(async () => {
+    const b = document.getElementById('anandaBiblioteca'); if (b) b.remove();
+    isAdminView = true; updateModeVisibility(); setAdminTab('yoga');
+    const cajas = ['anandaKriyaPanel', 'anandaClasesPanel', 'tyPracticaPanel', 'anandaFrasesPanel', 'anandaBtnPosteo'];
+    ['kriya', 'clase', 'practica', 'frase', 'postear'].forEach(c => anandaTallerAbrir(c, true));
+    const herramientas = cajas.every(id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; });
+    await anandaBiblioteca('practicas');
+    const acciones = /Editar/.test(document.getElementById('bibLista').textContent);
+    return { herramientas, acciones };
+  });
+  console.log('YOGA DEL TALLER:', JSON.stringify(yogaTaller));
+  (await recolectar()).forEach(c => todas.add(c));
+  await pg.evaluate(() => document.getElementById('anandaBiblioteca').remove());
   console.log('PESTAÑAS DE LA TIENDA:', JSON.stringify(tienda));
   (await recolectar()).forEach(c => todas.add(c));
   console.log('ICONOS SIN DIBUJAR:', iconos.sinIcono.join(' ') || 'ninguno', '| QR al pedirlo:', iconos.qr, '| ZIP al pedirlo:', iconos.zip);
@@ -66,7 +80,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca) {
+  if (errs.length || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }

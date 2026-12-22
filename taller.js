@@ -13851,9 +13851,9 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaFotosDe = fotosDe;
 
   function estilosCarrusel() {
-    if (el("anandaEstiloCarrusel")) return;
+    if (el("anandaEstiloCarruselFotos")) return;
     const st = document.createElement("style");
-    st.id = "anandaEstiloCarrusel";
+    st.id = "anandaEstiloCarruselFotos";
     st.textContent = `
       .ananda-car{position:relative;}
       .ananda-car-pista{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;
@@ -15210,9 +15210,9 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   /* todas las respiraciones, por cómo llega la persona y por nivel */
-  let respNivel = "", respEstado = "";
+  let respNivel = "", respEstado = "", respBusca = "";
   window.anandaRespiracionFiltro = function (que, valor) {
-    if (que === "nivel") respNivel = valor; else respEstado = valor;
+    if (que === "nivel") respNivel = valor; else if (que === "texto") respBusca = valor; else respEstado = valor;
     pintarRespiraciones();
   };
 
@@ -15225,7 +15225,8 @@ Inhalá contando cuatro y sostené cuatro."
       b.setAttribute("aria-pressed", si ? "true" : "false");
     });
     const filas = (respLista || []).map((x, i) => ({ x, i }))
-      .filter(f => (!respNivel || f.x[2] === respNivel) && (!respEstado || (f.x[4] || []).includes(respEstado)));
+      .filter(f => (!respNivel || f.x[2] === respNivel) && (!respEstado || (f.x[4] || []).includes(respEstado))
+        && sinAc(respBusca).split(/\s+/).every(p => sinAc(f.x.flat().join(" ")).includes(p)));
     caja.innerHTML = filas.length ? filas.map(f => `
       <button type="button" onclick="anandaRespiracionVer(${f.i})" class="w-full flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-2.5" style="text-align:left; margin-bottom:.5rem; gap:.75rem">
         <img src="respiraciones/${esc(f.x[0])}" alt="" width="64" height="80" loading="lazy" decoding="async" class="shrink-0" style="width:64px; height:80px; border-radius:.5rem">
@@ -15242,7 +15243,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!respLista || !respLista.length) return aviso("No se pudieron cargar las respiraciones", "⚠️");
     const ya = el("anandaRespiraciones");
     if (ya) ya.remove();
-    respNivel = ""; respEstado = "";
+    respNivel = ""; respEstado = ""; respBusca = "";
     const estados = [...new Set(respLista.flatMap(x => x[4] || []))].sort((a, b) => a.localeCompare(b, "es"));
     const boton = (v, t) => `<button type="button" data-resp-nivel="${v}" onclick="anandaRespiracionFiltro('nivel', '${v}')" class="flex-1 rounded-xl border border-zinc-700 text-zinc-100 font-bold" style="min-height:44px; font-size:.8rem">${t}</button>`;
     document.body.insertAdjacentHTML("beforeend", `
@@ -15252,6 +15253,7 @@ Inhalá contando cuatro y sostené cuatro."
             <p class="flex-1 text-zinc-100 font-bold" style="font-size:1.15rem">Respiraciones</p>
             <button type="button" onclick="document.getElementById('anandaRespiraciones').remove()" class="rounded-xl border border-zinc-700 text-zinc-100 font-bold px-3" style="min-height:44px">Cerrar</button>
           </div>
+          <input type="search" oninput="anandaRespiracionFiltro('texto', this.value)" aria-label="Buscar una respiración" placeholder="Buscar: miedo, dormir, Bhramari…" class="w-full rounded-xl border border-zinc-700 text-zinc-100 px-3" style="background:#18181b; min-height:48px; font-size:1rem; margin-bottom:.75rem">
           <label class="block text-sm text-zinc-300 font-bold" for="anandaRespEstado" style="margin-bottom:.35rem">¿Cómo llegás hoy?</label>
           <select id="anandaRespEstado" onchange="anandaRespiracionFiltro('estado', this.value)" class="w-full rounded-xl border border-zinc-700 text-zinc-100 px-3" style="background:#18181b; min-height:48px; font-size:1rem; margin-bottom:.75rem">
             <option value="">Todos los estados</option>${estados.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join("")}
@@ -15534,7 +15536,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   function estiloPestanas() {
     if (el("anandaEstiloPestanas")) return;
-    const T = "#publicStoreView";
+    const T = "#publicStoreView", D = ":is(#publicStoreView, #panel-yoga)";
     const cajas = ["#anandaRespiracion"].concat(HOY_YOGA.map(h => "#" + h.caja)).join(",");
     const s = document.createElement("style");
     s.id = "anandaEstiloPestanas";
@@ -15552,15 +15554,15 @@ Inhalá contando cuatro y sostené cuatro."
       ${T}[data-pestana="yoga"] > #anandaRespiracion { order: 1; }
       #anandaTemas { order: 2; }
       #anandaTemas h3, #anandaHoyTitulo { font-size: 1.05rem; font-weight: 700; color: #fafafa; margin-bottom: .6rem; }
-      #anandaTemasGrilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .5rem; }
-      html body ${T} button.ananda-tema { min-height: 64px !important; padding: .6rem .8rem; border-radius: 1rem; text-align: left;
+      .ananda-temas-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, calc(50% - .25rem)), 1fr)); gap: .5rem; }
+      html body ${D} button.ananda-tema { min-height: 64px !important; padding: .6rem .8rem; border-radius: 1rem; text-align: left;
         background: #18181b; border: 1px solid rgba(126,34,206,.55); color: #fafafa; line-height: 1.25; }
-      html body ${T} button.ananda-tema.todo { grid-column: 1 / -1; min-height: 52px !important; background: #6a1fa8; }
-      @media (max-width: 480px) { #anandaTemasGrilla > :last-child:nth-child(even) { grid-column: 1 / -1; } }
+      html body ${D} button.ananda-tema.todo { grid-column: 1 / -1; min-height: 52px !important; background: #6a1fa8; }
+      @media (max-width: 480px) { body .ananda-temas-grilla > :last-child:nth-child(even) { grid-column: 1 / -1; } }
       .ananda-tema b { display: block; font-size: .95rem; }
       .ananda-tema span { display: block; font-size: .78rem; color: #d4d4d8; }
       #anandaHoyTitulo { order: 3; }
-      html body ${T} button.ananda-hoy { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 56px !important;
+      html body ${D} button.ananda-hoy { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 56px !important;
         padding: .6rem .9rem; border-radius: 1rem; text-align: left; background: #18181b; border: 1px solid #3f3f46; color: #fafafa; line-height: 1.25; }
       .ananda-hoy > span:first-child { flex: 1; min-width: 0; }
       .ananda-hoy b { display: block; font-size: .92rem; }
@@ -15576,6 +15578,9 @@ Inhalá contando cuatro y sostené cuatro."
       #anandaBiblioteca .bib-fila i { height: 64px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 1.7rem; }
       #anandaBiblioteca .bib-fila span { flex: 1; min-width: 0; }
       #anandaBiblioteca .bib-fila b { display: block; font-size: .95rem; line-height: 1.3; color: #fafafa; }
+      #anandaBiblioteca .bib-acciones { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.15rem 0 1rem; }
+      #anandaBiblioteca .bib-acciones button { min-height: 44px; padding: 0 .8rem; border-radius: .7rem; font-size: .82rem; font-weight: 700;
+        background: #27272a; border: 1px solid #3f3f46; color: #fafafa; }
       #anandaBiblioteca .bib-fila small { display: block; font-size: .8rem; color: #d4d4d8; margin-top: .15rem; }
     `;
     document.head.appendChild(s);
@@ -15586,32 +15591,51 @@ Inhalá contando cuatro y sostené cuatro."
   const GRUPOS_JY = { preg: "Preguntas frecuentes", g: "Planetas", s: "Signos", c: "Casas", n: "Nakshatras", a: "Ascendentes",
     pc: "Planetas en las casas", ps: "Planetas en los signos", sc: "Signos en las casas", pn: "Planetas en los nakshatras" };
 
+  /* en el taller se ve todo (también lo oculto) y cada resultado trae sus botones */
+  const enTaller = () => !esCliente();
+  const temasQueHay = () => Object.keys(TEMAS).filter(k => enTaller() || !TEMAS[k].soloTaller);
+  function siConfirma(clave, que, hacer) {
+    return () => { if (confirmTwice(clave, "borrar " + que)) hacer(); };
+  }
+  function accionesLamina(x, i, compartir, mostrar, borrar) {
+    return enTaller() ? [["Compartir", () => compartir(x.id)],
+      [x.visible === false ? "Oculta: mostrar" : "En la tienda: ocultar", () => mostrar(i)], ["Borrar", () => borrar(i)]] : [];
+  }
+
   function itemsPracticas(reiki) {
-    if (!practicaOn()) return [];
+    if (!practicaOn() && !enTaller()) return [];
     return practicas().map((p, i) => ({ p, i }))
-      .filter(x => x.p && String(x.p.titulo || "").trim() && (x.p.tipo === "Reiki") === reiki)
-      .map(({ p, i }) => ({ titulo: p.titulo, grupo: p.tipo || "Otra", dato: [p.tipo, minutosTexto(p.min)].filter(Boolean).join(" · "),
+      .filter(x => x.p && (enTaller() || String(x.p.titulo || "").trim()) && (x.p.tipo === "Reiki") === reiki)
+      .map(({ p, i }) => ({ titulo: p.titulo || "(sin título)",
+        acciones: enTaller() ? [["Compartir", () => anandaCompartirPractica(i)], ["Editar", () => anandaPracticaEditar(p.id)],
+          ["Borrar", siConfirma("practica-" + p.id, `la práctica "${p.titulo}"`, () => anandaPracticaBorrar(p.id))]] : [], grupo: p.tipo || "Otra", dato: [p.tipo, minutosTexto(p.min)].filter(Boolean).join(" · "),
         texto: (p.cuerpo || "") + " " + (p.pasos || []).join(" "), icono: reiki ? "🤲" : "🧘", abrir: () => anandaLeerPractica(i) }));
   }
 
   const TEMAS = {
     respiraciones: { nombre: "🌬️ Respiraciones", items: () => (respLista || []).map((x, i) => ({ titulo: x[1], grupo: x[2], dato: [x[2]].concat(x[4] || []).join(" · "),
-      texto: x[3], img: "respiraciones/" + x[0], abrir: () => anandaRespiracionVer(i) })) },
-    kriyas: { nombre: "🪷 Yoga: kriyas", items: () => kriyasVisibles().map(k => {
+      texto: x[3], img: "respiraciones/" + x[0], acciones: enTaller() ? [["Compartir", () => anandaRespiracionCompartir(i)]] : [], abrir: () => anandaRespiracionVer(i) })) },
+    kriyas: { nombre: "🪷 Yoga: kriyas", items: () => (enTaller() ? kriyas() : kriyasVisibles()).map((k, i) => {
       const def = KRIYAS_SERIE.find(s => s.id === String(k.serie || ""));
       const tipo = def ? def.tipo.replace("energetica", "energética").replace("linfatica", "linfática") : "Otras";
-      return { titulo: k.titulo || k.nombre || "Kriya", grupo: tipo, dato: tipo, texto: k.texto,
+      return { titulo: k.titulo || k.nombre || "Kriya", grupo: tipo, dato: tipo + (k.visible === false ? " · oculta" : ""), texto: k.texto,
+        acciones: accionesLamina(k, i, anandaKriyaCompartir, anandaKriyaVisible, anandaKriyaBorrar),
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
     reiki: { nombre: "🤲 Reiki", items: () => itemsPracticas(true) },
     jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {
       const pre = (String(x[0]).match(/^(preg|pc|ps|sc|pn|[gscna])\d*_|^([gscna])\d/) || []).slice(1).find(Boolean);
-      return { titulo: x[1], grupo: GRUPOS_JY[pre] || "Otras", dato: GRUPOS_JY[pre] || "Otras", img: "jyotish/" + x[0], abrir: () => anandaJyotishVer(i) };
+      return { titulo: x[1], grupo: GRUPOS_JY[pre] || "Otras", dato: GRUPOS_JY[pre] || "Otras", img: "jyotish/" + x[0],
+        acciones: enTaller() ? [["Compartir", () => anandaJyotishCompartir(i)]] : [], abrir: () => anandaJyotishVer(i) };
     }).sort((a, b) => ordenJy(a.grupo) - ordenJy(b.grupo)) },
-    clases: { nombre: "🖼️ Prácticas ilustrativas", items: () => clasesVisibles().map(c => ({ titulo: c.titulo || c.nombre, grupo: "Clases", dato: tipoClase(c.nombre).et,
+    clases: { nombre: "🖼️ Prácticas ilustrativas", items: () => (enTaller() ? clases() : clasesVisibles()).map((c, i) => ({ titulo: c.titulo || c.nombre, grupo: "Clases",
+      dato: tipoClase(c.nombre).et + (c.visible === false ? " · oculta" : ""), acciones: accionesLamina(c, i, anandaClaseCompartir, anandaClaseVer, anandaClaseBorrar),
       texto: c.texto, img: esFoto(c) ? fotoDe(imagenesDe(c)[0] || {}, 200) : "", icono: tipoClase(c.nombre).ico,
-      abrir: () => (esFoto(c) ? anandaClaseVerGrande(c.id) : window.open(c.url, "_blank", "noopener")) })) }
+      abrir: () => (esFoto(c) ? anandaClaseVerGrande(c.id) : window.open(c.url, "_blank", "noopener")) })) },
+    frases: { nombre: "💬 Frases", soloTaller: true, items: () => frasesLista().map(f => ({ titulo: f.texto || "(vacía)", grupo: f.autor || "Sin autor",
+      dato: [f.autor, f.obra].filter(Boolean).join(" · ") || "Sin autor ni obra", icono: "💬", abrir: () => anandaFraseEditar(f.id),
+      acciones: [["Editar", () => anandaFraseEditar(f.id)], ["Borrar", siConfirma("frase-" + f.id, "la frase", () => anandaFraseBorrar(f.id))]] })) }
   };
 
   function ordenJy(grupo) { const i = Object.values(GRUPOS_JY).indexOf(grupo); return i < 0 ? 99 : i; }
@@ -15619,24 +15643,35 @@ Inhalá contando cuatro y sostené cuatro."
   /* ---------- la pantalla con todo el contenido y el buscador ---------- */
 
   const BIB_TANDA = 60;
-  let bibItems = [], bibCuantos = BIB_TANDA;
+  let bibItems = [], bibCuantos = BIB_TANDA, bibTema = "";
+
+  function bibCargar() {
+    bibItems = bibTema === "todo"
+      ? temasQueHay().flatMap(k => TEMAS[k].items().map(x => Object.assign(x, { dato: TEMAS[k].nombre + " · " + x.dato, grupo: TEMAS[k].nombre })))
+      : TEMAS[bibTema].items();
+    bibItems.forEach(x => { x.enTitulo = sinAc(x.titulo); x.todoTexto = sinAc([x.titulo, x.dato, x.texto].join(" ")); });
+  }
+
+  /* si está abierta y algo cambió (se editó, ocultó o borró), sigue en la misma búsqueda */
+  window.anandaBibliotecaRefrescar = function () {
+    if (!el("anandaBiblioteca")) return;
+    try { bibCargar(); anandaBibliotecaPintar(); } catch (e) { console.warn("biblioteca:", e); }
+  };
 
   window.anandaBiblioteca = async function (tema) {
-    if (tema === "respiraciones") return anandaRespiracionTodas();
+    if (tema === "respiraciones" && !enTaller()) return anandaRespiracionTodas();
     await Promise.all([jyCargar(), respCargar()]);
     const todo = tema === "todo";
-    bibItems = todo
-      ? Object.values(TEMAS).flatMap(t => t.items().map(x => Object.assign(x, { dato: t.nombre + " · " + x.dato, grupo: t.nombre })))
-      : TEMAS[tema].items();
+    bibTema = tema;
+    bibCargar();
     if (!bibItems.length) return aviso("No se pudo cargar. Probá de nuevo en un momento.", "⚠️");
-    bibItems.forEach(x => { x.enTitulo = sinAc(x.titulo); x.todoTexto = sinAc([x.titulo, x.dato, x.texto].join(" ")); });
     bibCuantos = BIB_TANDA;
     const grupos = [...new Set(bibItems.map(x => x.grupo))];
     const ya = el("anandaBiblioteca");
     if (ya) ya.remove();
     const nombre = todo ? "Yoga, Reiki y Jyotish" : TEMAS[tema].nombre;
     document.body.insertAdjacentHTML("beforeend", `
-      <div id="anandaBiblioteca" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
+      <div id="anandaBiblioteca" class="fixed inset-0" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
         <div class="mx-auto w-full p-4" style="max-width:560px">
           <div class="flex items-center gap-2 mb-3">
             <p class="flex-1 text-zinc-100 font-bold" style="font-size:1.15rem">${esc(nombre)}</p>
@@ -15669,13 +15704,16 @@ Inhalá contando cuatro y sostené cuatro."
       <button type="button" class="bib-fila" onclick="anandaBibliotecaAbrir(${i})">
         ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" decoding="async">` : `<i aria-hidden="true">${x.icono || "🪷"}</i>`}
         <span><b>${esc(x.titulo)}</b><small>${esc(x.dato)}</small></span>
-      </button>`).join("")
+      </button>${(x.acciones || []).length ? `<div class="bib-acciones">${x.acciones.map((a, j) =>
+        `<button type="button" onclick="anandaBibliotecaAccion(${i}, ${j})">${esc(a[0])}</button>`).join("")}</div>` : ""}`).join("")
       + (L.length > bibCuantos ? `<button type="button" class="bib-campo" style="font-weight:700; background:#6a1fa8" onclick="anandaBibliotecaMas()">Ver más</button>` : "")
       || `<p class="text-sm text-zinc-300">No encontré nada con eso. Probá con una sola palabra.</p>`;
   };
 
   window.anandaBibliotecaMas = function () { bibCuantos += BIB_TANDA; anandaBibliotecaPintar(); };
   window.anandaBibliotecaAbrir = function (i) { if (bibItems[i]) bibItems[i].abrir(); };
+
+  window.anandaBibliotecaAccion = function (i, j) { const a = ((bibItems[i] || {}).acciones || [])[j]; if (a) a[1](); };
 
   /* los "Ver los N" de las tarjetas abren lo mismo */
   window.anandaKriyasTodos = function () { anandaBiblioteca("kriyas"); };
@@ -15695,6 +15733,12 @@ Inhalá contando cuatro y sostené cuatro."
     });
   }
 
+  function temasHTML() {
+    return `<button type="button" class="ananda-tema todo" onclick="anandaBiblioteca('todo')"><b>🔎 Buscar en todo</b></button>`
+      + temasQueHay().map(k => ({ k, n: TEMAS[k].items().length })).filter(t => t.n)
+        .map(t => `<button type="button" class="ananda-tema" onclick="anandaBiblioteca('${t.k}')"><b>${TEMAS[t.k].nombre}</b><span>${t.n} para ver</span></button>`).join("");
+  }
+
   function pintarPestanas() {
     const sec = el("publicStoreView");
     if (!sec) return;
@@ -15705,7 +15749,7 @@ Inhalá contando cuatro y sostené cuatro."
         <div id="anandaPestanas" role="tablist" aria-label="Secciones de la tienda">
           ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga, Reiki y Jyotish", "Prácticas para el día a día")}
         </div>
-        <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla"></div></div>
+        <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla" class="ananda-temas-grilla"></div></div>
         <h3 id="anandaHoyTitulo" class="ananda-solo-yoga">También para hoy</h3>
         ${HOY_YOGA.map(h => `<button type="button" id="anandaHoy-${h.clave}" class="ananda-hoy ananda-solo-yoga" onclick="anandaHoyAbrir('${h.clave}')"></button>`).join("")}`);
     }
@@ -15713,9 +15757,7 @@ Inhalá contando cuatro y sostené cuatro."
     sec.dataset.abiertas = [...hoyAbiertas].join(" ");
     document.querySelectorAll(".ananda-pestana").forEach(b => b.setAttribute("aria-selected", b.dataset.v === pestana ? "true" : "false"));
 
-    const temas = Object.keys(TEMAS).map(k => ({ k, n: TEMAS[k].items().length })).filter(t => t.n);
-    el("anandaTemasGrilla").innerHTML = `<button type="button" class="ananda-tema todo" onclick="anandaBiblioteca('todo')"><b>🔎 Buscar en todo</b></button>`
-      + temas.map(t => `<button type="button" class="ananda-tema" onclick="anandaBiblioteca('${t.k}')"><b>${TEMAS[t.k].nombre}</b><span>${t.n} para ver</span></button>`).join("");
+    el("anandaTemasGrilla").innerHTML = temasHTML();
 
     HOY_YOGA.forEach(h => {
       const b = el("anandaHoy-" + h.clave), abierta = hoyAbiertas.has(h.clave);
@@ -15744,6 +15786,7 @@ Inhalá contando cuatro y sostené cuatro."
     return function () {
       const r = fn.apply(this, arguments);
       try { pintarPestanas(); } catch (e) { console.warn("pestañas:", e); }
+      try { pintarTallerHoy(); } catch (e) { console.warn("yoga del taller:", e); }
       return r;
     };
   }
@@ -15755,6 +15798,156 @@ Inhalá contando cuatro y sostené cuatro."
   cajaJyotish = conPestanas(cajaJyotish);
   cajaRespiracion = conPestanas(cajaRespiracion);
   cajaCielo = conPestanas(cajaCielo);
+
+
+  /* ======================= taller: Yoga con la misma presentación que ve el cliente =======================
+     Arriba la técnica del día, después los temas con buscador (acá cada resultado trae
+     además sus botones de trabajo), lo de hoy plegado y, al final, las herramientas de
+     siempre, cada una en su línea. Los paneles los siguen dibujando sus módulos: acá solo
+     se acomodan. Las listas largas salieron de la pantalla porque ahora son el buscador. */
+
+  const tyAbiertas = new Set();
+  const TY_HERRAMIENTAS = [
+    { clave: "kriya", caja: "anandaKriyaPanel", nombre: "🪷 Subir un kriya", dato: "Láminas y texto" },
+    { clave: "clase", caja: "anandaClasesPanel", nombre: "🖼️ Subir una clase", dato: "PDF o fotos" },
+    { clave: "practica", caja: "tyPracticaPanel", nombre: "🧘 Práctica del día en la tienda", dato: "Mostrarla o no, ver la semana" },
+    { clave: "frase", caja: "anandaFrasesPanel", nombre: "💬 Frases del día", dato: "Cargar, compartir, volver a las de la base" },
+    { clave: "postear", caja: "anandaBtnPosteo", nombre: "📸 Postear en Instagram", dato: "La frase o la práctica de hoy" }
+  ];
+
+  /* la muestra "Así lo ven tus clientes" del panel de kriyas ahora es la línea «Kriya del día» */
+  vistaClienteHTML = function () { return ""; };
+
+  function estiloTallerYoga() {
+    if (el("anandaEstiloTallerYoga")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloTallerYoga";
+    s.textContent = `
+      #panel-yoga h3.ananda-yt { font-size: 1.05rem; font-weight: 700; color: #fafafa; margin-bottom: .6rem; }
+      #panel-yoga .ty-lista > * + * { margin-top: .5rem; }
+      @media (max-width: 640px) { #panel-yoga .grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      #anandaKriyaPanel > .space-y-2, #anandaClasesPanel > .space-y-2 { display: none; }
+      ${TY_HERRAMIENTAS.map(h => `#panel-yoga:not([data-abiertas~="${h.clave}"]) #${h.caja} { display: none !important; }`).join("\n      ")}
+    `;
+    document.head.appendChild(s);
+  }
+
+  function tyLinea(clave, nombre, dato, abierta, onclick) {
+    return `<button type="button" class="ananda-hoy" data-ty="${clave}" aria-expanded="${abierta ? "true" : "false"}" onclick="${onclick}">
+      <span><b>${nombre}</b>${dato ? `<small>${esc(dato)}</small>` : ""}</span><span class="ananda-flecha" aria-hidden="true">${abierta ? "▲" : "▼"}</span></button>`;
+  }
+
+  /* la tarjeta tal como la ve el cliente: se copia de la tienda, que está dibujada pero oculta */
+  function tyCopia(id) {
+    const c = el(id);
+    if (!c) return "";
+    const n = c.cloneNode(true);
+    n.querySelectorAll(".ananda-like-sitio").forEach(x => x.remove());
+    n.querySelectorAll("[data-lector]").forEach(x => x.removeAttribute("data-lector"));
+    [n].concat([...n.querySelectorAll("[id]")]).forEach(x => x.removeAttribute("id"));
+    return n.outerHTML;
+  }
+
+  const tyPuesto = {};
+  function tyPoner(caja, clave, html) {
+    if (!caja || (tyPuesto[clave] === html && caja.firstChild)) return;   // igual que antes: no se toca
+    tyPuesto[clave] = html;
+    caja.innerHTML = html;
+  }
+
+  /* lo de arriba: la del día, los temas y lo demás de hoy */
+  function pintarTallerHoy() {
+    const panel = el("panel-yoga"), arriba = el("tyArriba");
+    if (!arriba || panel.classList.contains("hidden")) return;
+    tyPoner(el("tyDelDia"), "respiracion", tyCopia("anandaRespiracion"));
+    tyPoner(el("tyTemas"), "temas", temasHTML());
+    HOY_YOGA.forEach(h => {
+      const sitio = el("tyHoy-" + h.clave);
+      const abierta = tyAbiertas.has("hoy-" + h.clave), hay = !!el(h.caja);
+      sitio.style.display = hay ? "" : "none";
+      if (!hay) return;
+      let dato = "";
+      try { dato = h.dato() || ""; } catch (e) {}
+      tyPoner(sitio.children[0], "linea-" + h.clave, tyLinea("hoy-" + h.clave, h.nombre, dato, abierta, `anandaTallerAbrir('hoy-${h.clave}')`));
+      tyPoner(sitio.children[1], "caja-" + h.clave, abierta ? tyCopia(h.caja) : "");
+    });
+  }
+
+  const yogaTallerBase = pintarYoga;
+  pintarYoga = function () {
+    yogaTallerBase.apply(this, arguments);
+    try { acomodarTallerYoga(); } catch (e) { console.warn("yoga del taller:", e); }
+    anandaBibliotecaRefrescar();
+  };
+
+  function acomodarTallerYoga() {
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    estiloPestanas();
+    estiloTallerYoga();
+    const hijos = [...panel.children];
+    const fila = hijos.find(d => d.querySelector("[data-acc]"));
+    const prac = hijos.find(d => d.querySelector("#pracOn"));
+    if (!fila || !prac) return;
+    prac.id = "tyPracticaPanel";
+    /* las listas largas de prácticas y frases: ahora están en el buscador */
+    const lista = prac.nextElementSibling;
+    if (lista && lista.querySelector('[onclick^="anandaPracticaBorrar"]')) lista.remove();
+    const chips = [...prac.children].find(d => d.querySelector('[onclick^="anandaPracFiltro"]'));
+    if (chips) chips.remove();
+    const fr = el("anandaFrasesPanel");
+    if (fr) fr.querySelectorAll(':scope > .space-y-2, :scope > [onclick="anandaFrasesTodas()"]').forEach(x => x.remove());
+    const volver = fila.querySelector('[onclick="anandaPracticaRestaurar()"]');
+    if (volver) prac.appendChild(volver);
+
+    Object.keys(tyPuesto).forEach(k => delete tyPuesto[k]);
+    panel.insertAdjacentHTML("afterbegin", `
+      <div id="tyArriba" class="space-y-4">
+        <div id="tyDelDia"></div>
+        <div><h3 class="ananda-yt">Buscá lo que necesitás</h3><div id="tyTemas" class="ananda-temas-grilla"></div></div>
+        <div id="tyCargar"><h3 class="ananda-yt">Cargar algo nuevo</h3></div>
+        <div class="ty-lista"><h3 class="ananda-yt">También para hoy</h3>
+          ${HOY_YOGA.map(h => `<div id="tyHoy-${h.clave}"><div></div><div style="margin-top:.5rem"></div></div>`).join("")}</div>
+      </div>
+      <div id="tyHerramientas" class="ty-lista"><h3 class="ananda-yt">Herramientas</h3></div>`);
+    el("tyCargar").appendChild(fila);
+    const her = el("tyHerramientas");
+    TY_HERRAMIENTAS.forEach(h => {
+      const caja = el(h.caja);
+      if (!caja) return;
+      her.insertAdjacentHTML("beforeend", tyLinea(h.clave, h.nombre, h.dato, tyAbiertas.has(h.clave), `anandaTallerAbrir('${h.clave}')`));
+      her.appendChild(caja);
+    });
+    panel.dataset.abiertas = [...tyAbiertas].join(" ");
+    pintarTallerHoy();
+    try { safeIcons(); } catch (e) {}
+  }
+
+  window.anandaTallerAbrir = function (clave, siempre) {
+    if (siempre || !tyAbiertas.has(clave)) tyAbiertas.add(clave); else tyAbiertas.delete(clave);
+    const panel = el("panel-yoga");
+    if (!panel) return;
+    panel.dataset.abiertas = [...tyAbiertas].join(" ");
+    panel.querySelectorAll("#tyHerramientas > .ananda-hoy").forEach(b => {
+      const si = tyAbiertas.has(b.dataset.ty);
+      b.setAttribute("aria-expanded", si ? "true" : "false");
+      b.querySelector(".ananda-flecha").textContent = si ? "▲" : "▼";
+    });
+    pintarTallerHoy();
+    try { safeIcons(); pintarMini(); } catch (e) {}
+  };
+
+  /* los botones "+ Kriya" y "+ Clase" abren su herramienta antes de ir */
+  ["anandaIrAKriyas:kriya", "anandaIrAClases:clase"].forEach(par => {
+    const [fn, clave] = par.split(":"), ir = window[fn];
+    window[fn] = function () { anandaTallerAbrir(clave, true); return ir.apply(this, arguments); };
+  });
+
+  /* al mostrar, ocultar o sacar algo desde el buscador, la lista abierta se pone al día */
+  const kriyaPanelTY = pintarKriyaPanel;
+  pintarKriyaPanel = function () { kriyaPanelTY.apply(this, arguments); anandaBibliotecaRefrescar(); };
+  const clasesPanelTY = pintarClasesPanel;
+  pintarClasesPanel = function () { clasesPanelTY.apply(this, arguments); anandaBibliotecaRefrescar(); };
 
 
   /* ======================= arranque ======================= */
