@@ -12544,7 +12544,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaJyotish", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaRespiracion", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -12617,6 +12617,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "practica") { const p = practicaDelDia(); return p ? claveLimpia("practica", hashTexto(p.titulo)) : ""; }
       if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
       if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
+      if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("respiracion", jyClave(l.archivo)) : ""; }
       if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("jyotish", jyClave(l.archivo)) : ""; }
     } catch (e) {}
     return "";
@@ -12644,7 +12645,7 @@ Inhalá contando cuatro y sostené cuatro."
   })();
 
   function ponerLikes() {
-    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish" };
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion" };
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13609,10 +13610,11 @@ Inhalá contando cuatro y sostené cuatro."
     try { kriyas().forEach(k => pon(claveLimpia("kriya", k.id), "Ilustración", k.titulo || k.nombre)); } catch (e) {}
     try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
     try { if (!jyLista) jyCargar(); } catch (e) {}
+    try { if (!respLista) respCargar(); (respLista || []).forEach(x => pon(claveLimpia("respiracion", jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
     try { (jyLista || []).forEach(x => pon(claveLimpia("jyotish", jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     return N;
   }
-  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish" };
+  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración" };
 
   function armarReporteLikes(likes, quien) {
     const N = nombresDeClaves();
@@ -13647,7 +13649,7 @@ Inhalá contando cuatro y sostené cuatro."
   function pintarReporteLikes() {
     const R = ultimoReporteLikes;
     if (!R) return;
-    const tipos = ["Todos", "Mercadería", "Frase", "Práctica", "Ilustración", "Clase", "Jyotish"];
+    const tipos = ["Todos", "Mercadería", "Frase", "Práctica", "Ilustración", "Clase", "Jyotish", "Respiración"];
     const filas = R.filas.filter(f => filtroLikes === "Todos" || f.tipo === filtroLikes);
     const fecha = t => t ? String(t).slice(0, 10).split("-").reverse().join("/") : "";
     const chips = tipos.map(t => `<button type="button" onclick="anandaLikesFiltro('${t}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${t === filtroLikes ? "bg-pink-600/40 border-pink-500 text-pink-100" : "bg-zinc-900 border-zinc-700 text-zinc-300"}">${t}</button>`).join("");
@@ -15140,6 +15142,137 @@ Inhalá contando cuatro y sostené cuatro."
     window.renderPublicStore = function () {
       tiendaJy.apply(this, arguments);
       try { cajaJyotish(); } catch (e) { console.warn("jyotish:", e); }
+    };
+  }
+
+
+  /* ======================= técnica respiratoria del día ======================= */
+  /* 40 láminas de Svara Vidya (respiraciones/*.webp, lista en respiraciones/laminas.json:
+     [archivo, título, nivel]). Sale una por día, en orden desde el 22/12/2026, la misma
+     para todos; al terminar las 40 vuelve a empezar. */
+
+  let respLista = null, respPidiendo = null;
+
+  function respCargar() {
+    if (respLista) return Promise.resolve(respLista);
+    if (!respPidiendo) {
+      respPidiendo = fetch("respiraciones/laminas.json?v=1")
+        .then(r => (r.ok ? r.json() : []))
+        .then(L => { respLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return respLista; })
+        .catch(() => { respPidiendo = null; return []; });
+    }
+    return respPidiendo;
+  }
+
+  function respDelDia(fecha) {
+    if (!respLista || !respLista.length) return null;
+    const p = String(fecha || localDateStr()).slice(0, 10).split("-").map(Number);
+    const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 22)) / 86400000);
+    if (!isFinite(dias)) return null;
+    const total = respLista.length, i = ((dias % total) + total) % total, x = respLista[i];
+    return { archivo: "respiraciones/" + x[0], titulo: String(x[1] || ""), nivel: String(x[2] || ""), i, total };
+  }
+
+  window.anandaRespiracionVer = function () {
+    const l = respDelDia();
+    if (!l) return;
+    const ya = el("anandaRespiracionGrande");
+    if (ya) ya.remove();
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaRespiracionGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full max-h-full rounded-xl shadow-2xl">
+        <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+  };
+
+  window.anandaRespiracionCompartir = async function () {
+    const l = respDelDia();
+    if (!l) return;
+    const nombre = "respiracion-" + localDateStr() + ".png";
+    const texto = "Técnica respiratoria del día — " + l.titulo + "\nSvara Vidya · Natha Yoga\ninstagram.com/yoga_ananda.uy";
+    try {
+      const p = jyPrepararPng(l.archivo);
+      const blob = p.listo || await p;
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) {
+          if (e && e.name === "AbortError") return;
+          if (e && e.name === "NotAllowedError") return aviso("Tocá Compartir de nuevo", "👆");
+          throw e;
+        }
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) {
+      console.warn("compartir respiración:", e);
+      aviso("No se pudo compartir la lámina", "⚠️");
+    }
+  };
+
+  function cajaRespiracion() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!respLista) { respCargar().then(L => { if (L.length) cajaRespiracion(); }); return; }
+    const l = respDelDia();
+    const ya = el("anandaRespiracion");
+    if (!l) { if (ya) ya.remove(); return; }
+    if (ya && ya.dataset.i === String(l.i)) { respEnSuLugar(); return; }
+    const html = `
+      <div id="anandaRespiracion" data-i="${l.i}" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <div class="flex items-center justify-center gap-2 mb-3">
+          <span class="text-[11px] uppercase tracking-wide text-indigo-200/90 font-bold">🌬️ Técnica respiratoria del día</span>
+        </div>
+        <button onclick="anandaRespiracionVer()" class="block mx-auto w-full max-w-[420px] rounded-2xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
+          <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
+        </button>
+        <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
+          <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.titulo)} · ${esc(l.nivel)}</p>
+          <p class="text-[11px] text-zinc-500 mt-0.5">Mirá primero los cuidados · Mañana hay otra</p>
+        </div>
+        <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
+          <button onclick="anandaRespiracionCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          <button onclick="anandaRespiracionVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
+        </div>
+      </div>`;
+    if (ya) ya.outerHTML = html;
+    else {
+      const antes = el("anandaFrase") || el("anandaPractica");
+      const banner = el("directLinkBanner");
+      if (antes) antes.insertAdjacentHTML("afterend", html);
+      else if (banner) banner.insertAdjacentHTML("beforebegin", html);
+      else sec.insertAdjacentHTML("afterbegin", html);
+    }
+    try { ordenCliente(); } catch (e) {}
+    respEnSuLugar();
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+    setTimeout(() => { jyPrepararPng(l.archivo).catch(() => {}); }, 2500);
+  }
+
+  /* debajo de la frase y de Jyotish */
+  function respEnSuLugar() {
+    const r = el("anandaRespiracion");
+    let ancla = el("anandaJyotish") || el("anandaFrase");
+    if (!r || !ancla) return;
+    const sig = ancla.nextElementSibling;
+    if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) ancla = sig;
+    if (ancla.nextElementSibling !== r) ancla.after(r);
+  }
+
+  const tiendaResp = window.renderPublicStore;
+  if (typeof tiendaResp === "function") {
+    window.renderPublicStore = function () {
+      tiendaResp.apply(this, arguments);
+      try { cajaRespiracion(); } catch (e) { console.warn("respiración:", e); }
     };
   }
 
