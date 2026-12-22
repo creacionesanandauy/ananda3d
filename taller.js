@@ -15148,7 +15148,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= técnica respiratoria del día ======================= */
   /* 40 láminas de Svara Vidya (respiraciones/*.webp, lista en respiraciones/laminas.json:
-     [archivo, título, nivel, para qué estado]). Sale una por día, en orden desde el 22/12/2026, la misma
+     [archivo, título, nivel, para qué estado, [estados]]). Sale una por día, en orden desde el 22/12/2026, la misma
      para todos; al terminar las 40 vuelve a empezar. */
 
   let respLista = null, respPidiendo = null;
@@ -15156,7 +15156,7 @@ Inhalá contando cuatro y sostené cuatro."
   function respCargar() {
     if (respLista) return Promise.resolve(respLista);
     if (!respPidiendo) {
-      respPidiendo = fetch("respiraciones/laminas.json?v=2")
+      respPidiendo = fetch("respiraciones/laminas.json?v=3")
         .then(r => (r.ok ? r.json() : []))
         .then(L => { respLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return respLista; })
         .catch(() => { respPidiendo = null; return []; });
@@ -15169,29 +15169,93 @@ Inhalá contando cuatro y sostené cuatro."
     const p = String(fecha || localDateStr()).slice(0, 10).split("-").map(Number);
     const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 22)) / 86400000);
     if (!isFinite(dias)) return null;
-    const total = respLista.length, i = ((dias % total) + total) % total, x = respLista[i];
+    const total = respLista.length;
+    return respUna(((dias % total) + total) % total);
+  }
+
+  function respUna(i) {
+    const total = (respLista || []).length, x = (respLista || [])[i];
+    if (!x) return null;
     return { archivo: "respiraciones/" + x[0], titulo: String(x[1] || ""), nivel: String(x[2] || ""), para: String(x[3] || "Técnica respiratoria del día"), i, total };
   }
 
-  window.anandaRespiracionVer = function () {
-    const l = respDelDia();
+  /* sin número: la de hoy; con número: esa lámina de la lista */
+  window.anandaRespiracionVer = function (i) {
+    const l = typeof i === "number" ? respUna(i) : respDelDia();
     if (!l) return;
     const ya = el("anandaRespiracionGrande");
     if (ya) ya.remove();
     document.body.insertAdjacentHTML("beforeend", `
-      <div id="anandaRespiracionGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out">
-        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full max-h-full rounded-xl shadow-2xl">
+      <div id="anandaRespiracionGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out" style="flex-direction:column; gap:.75rem">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full rounded-xl shadow-2xl" style="max-height:calc(100% - 4rem)">
+        <button onclick="event.stopPropagation(); anandaRespiracionCompartir(${l.i})" class="px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 text-sm font-bold" style="background:#064e3b; min-height:44px; min-width:12rem">Compartir</button>
         <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>`);
     try { safeIcons(); } catch (e) {}
+    jyPrepararPng(l.archivo).catch(() => {});
   };
 
-  window.anandaRespiracionCompartir = async function () {
-    const l = respDelDia();
+  /* todas las respiraciones, por cómo llega la persona y por nivel */
+  let respNivel = "", respEstado = "";
+  window.anandaRespiracionFiltro = function (que, valor) {
+    if (que === "nivel") respNivel = valor; else respEstado = valor;
+    pintarRespiraciones();
+  };
+
+  function pintarRespiraciones() {
+    const caja = el("anandaRespiracionesLista");
+    if (!caja) return;
+    document.querySelectorAll("[data-resp-nivel]").forEach(b => {
+      const si = b.dataset.respNivel === respNivel;
+      b.style.background = si ? "#6a1fa8" : "#18181b";
+      b.setAttribute("aria-pressed", si ? "true" : "false");
+    });
+    const filas = (respLista || []).map((x, i) => ({ x, i }))
+      .filter(f => (!respNivel || f.x[2] === respNivel) && (!respEstado || (f.x[4] || []).includes(respEstado)));
+    caja.innerHTML = filas.length ? filas.map(f => `
+      <button type="button" onclick="anandaRespiracionVer(${f.i})" class="w-full flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-2.5" style="text-align:left; margin-bottom:.5rem; gap:.75rem">
+        <img src="respiraciones/${esc(f.x[0])}" alt="" width="64" height="80" loading="lazy" decoding="async" class="shrink-0" style="width:64px; height:80px; border-radius:.5rem">
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm text-zinc-100 font-bold leading-snug">${esc(f.x[1])}</span>
+          <span class="block text-zinc-300" style="font-size:.8rem; line-height:1.3">${esc((f.x[4] || []).join(" · "))}</span>
+          <span class="block text-zinc-400" style="font-size:.75rem; margin-top:.15rem">${esc(f.x[2])}</span>
+        </span>
+      </button>`).join("") : `<p class="text-sm text-zinc-300">No hay láminas con esa combinación.</p>`;
+  }
+
+  window.anandaRespiracionTodas = async function () {
+    await respCargar();
+    if (!respLista || !respLista.length) return aviso("No se pudieron cargar las respiraciones", "⚠️");
+    const ya = el("anandaRespiraciones");
+    if (ya) ya.remove();
+    respNivel = ""; respEstado = "";
+    const estados = [...new Set(respLista.flatMap(x => x[4] || []))].sort((a, b) => a.localeCompare(b, "es"));
+    const boton = (v, t) => `<button type="button" data-resp-nivel="${v}" onclick="anandaRespiracionFiltro('nivel', '${v}')" class="flex-1 rounded-xl border border-zinc-700 text-zinc-100 font-bold" style="min-height:44px; font-size:.8rem">${t}</button>`;
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaRespiraciones" role="dialog" aria-modal="true" aria-label="Todas las respiraciones" class="fixed inset-0 z-50" style="background:#09090b; overflow-y:auto">
+        <div class="mx-auto w-full p-4" style="max-width:560px">
+          <div class="flex items-center gap-2 mb-3">
+            <p class="flex-1 text-zinc-100 font-bold" style="font-size:1.15rem">Respiraciones</p>
+            <button type="button" onclick="document.getElementById('anandaRespiraciones').remove()" class="rounded-xl border border-zinc-700 text-zinc-100 font-bold px-3" style="min-height:44px">Cerrar</button>
+          </div>
+          <label class="block text-sm text-zinc-300 font-bold" for="anandaRespEstado" style="margin-bottom:.35rem">¿Cómo llegás hoy?</label>
+          <select id="anandaRespEstado" onchange="anandaRespiracionFiltro('estado', this.value)" class="w-full rounded-xl border border-zinc-700 text-zinc-100 px-3" style="background:#18181b; min-height:48px; font-size:1rem; margin-bottom:.75rem">
+            <option value="">Todos los estados</option>${estados.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join("")}
+          </select>
+          <div class="flex gap-2 mb-3">${boton("", "Todos")}${boton("Básico", "Básico")}${boton("Intermedio", "Intermedio")}${boton("Avanzado", "Avanzado")}</div>
+          <p class="text-zinc-400" style="font-size:.8rem; margin-bottom:.75rem">Si recién empezás, elegí Básico. Las avanzadas, con tu profesor. Mirá siempre los cuidados de la lámina.</p>
+          <div id="anandaRespiracionesLista"></div>
+        </div>
+      </div>`);
+    pintarRespiraciones();
+  };
+
+  window.anandaRespiracionCompartir = async function (i) {
+    const l = typeof i === "number" ? respUna(i) : respDelDia();
     if (!l) return;
-    const nombre = "respiracion-" + localDateStr() + ".png";
+    const nombre = "respiracion-" + jyClave(l.archivo) + ".png";
     const texto = l.para + " — " + l.titulo + "\nSvara Vidya · Natha Yoga\ninstagram.com/yoga_ananda.uy";
     try {
       const p = jyPrepararPng(l.archivo);
@@ -15244,6 +15308,7 @@ Inhalá contando cuatro y sostené cuatro."
           <button onclick="anandaRespiracionCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
           <button onclick="anandaRespiracionVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
         </div>
+        <button onclick="anandaRespiracionTodas()" class="block mx-auto w-full max-w-[420px] rounded-xl border border-indigo-800/50 text-zinc-100 font-bold" style="background:#6a1fa8; min-height:48px !important; margin-top:.6rem; font-size:.9rem !important">¿Cómo llegás hoy? Elegí tu respiración</button>
       </div>`;
     if (ya) ya.outerHTML = html;
     else {
