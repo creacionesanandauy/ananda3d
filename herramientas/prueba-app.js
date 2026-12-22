@@ -35,6 +35,21 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     const qr = await cargarLib(LIB_QR), zip = await cargarLib(LIB_ZIP);
     return { sinIcono, qr: qr && typeof Html5Qrcode, zip: zip && typeof JSZip };
   });
+  /* la tienda del cliente: cada pestaña muestra solo lo suyo y el buscador encuentra */
+  const tienda = await pg.evaluate(async () => {
+    isAdminView = false; updateModeVisibility();
+    const seVe = id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; };
+    anandaPestana('catalogo');
+    const cat = seVe('publicGrid') && !seVe('anandaRespiracion') && !seVe('anandaTemas');
+    anandaPestana('yoga');
+    const yoga = !seVe('publicGrid') && seVe('anandaRespiracion') && seVe('anandaTemas');
+    await anandaBiblioteca('jyotish');
+    document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);
+    const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
+    return { cat, yoga, busca };
+  });
+  console.log('PESTAÑAS DE LA TIENDA:', JSON.stringify(tienda));
+  (await recolectar()).forEach(c => todas.add(c));
   console.log('ICONOS SIN DIBUJAR:', iconos.sinIcono.join(' ') || 'ninguno', '| QR al pedirlo:', iconos.qr, '| ZIP al pedirlo:', iconos.zip);
   const faltan = await pg.evaluate(cls => {
     const sels = [];
@@ -49,9 +64,9 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log('EXTERNOS:', [...new Set(ext)].join(' '));
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
-  const propias = /^(lucide|ananda|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
+  const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || iconos.sinIcono.length || twFaltan.length) {
+  if (errs.length || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
