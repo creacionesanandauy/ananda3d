@@ -11438,6 +11438,7 @@ Inhalá contando cuatro y sostené cuatro."
     s.id = "anandaEstiloCarrusel";
     s.textContent = [
       ".anandaCarrusel{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:16px;background:#fff}",
+      ".anandaCarrusel.alta{aspect-ratio:4/5}",
       ".anandaPista{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;",
       "scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch}",
       ".anandaPista::-webkit-scrollbar{display:none}",
@@ -11458,7 +11459,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* imgs: lista de imágenes. Una sola imagen alta (las láminas viejas) se
      muestra desde arriba; varias cuadradas se muestran enteras */
-  function carruselHTML(imgs, alt) {
+  function carruselHTML(imgs, alt, alta) {
     estiloCarrusel();
     if (!imgs.length) return "";
     const una = imgs.length === 1;
@@ -11475,7 +11476,7 @@ Inhalá contando cuatro y sostené cuatro."
         <button type="button" class="anandaFlecha der" aria-label="Siguiente" onclick="anandaCarruselIr(this,1)">›</button>
         <div class="anandaPuntos">${imgs.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>`;
     return `
-      <div class="anandaCarrusel border border-zinc-800" data-total="${imgs.length}">
+      <div class="anandaCarrusel${alta ? " alta" : ""} border border-zinc-800" data-total="${imgs.length}">
         <div class="anandaPista" onscroll="anandaCarruselMovio(this)">${hojas}</div>
         ${controles}
       </div>`;
@@ -11551,6 +11552,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!imgs.length) return;
     const soy = typeof soyYo === "function" && soyYo();
     abrirModal(x.titulo || x.nombre, `
+      ${botonVideoHTML(x)}
       <div class="max-h-[72vh] overflow-y-auto rounded-xl bg-zinc-950 space-y-2">
         ${imgs.map((im, i) => `<img src="${esc(fotoDe(im, 1080))}" alt="${esc((x.titulo || "") + " " + (i + 1))}"
             loading="${i < 2 ? "eager" : "lazy"}" class="w-full h-auto block rounded-lg">`).join("")}
@@ -11624,7 +11626,8 @@ Inhalá contando cuatro y sostené cuatro."
           ${otras > 0 ? `<button onclick="anandaKriyasTodos()" class="ml-auto text-[11px] text-zinc-400 hover:text-zinc-200 font-bold">Ver los ${otras + 1}</button>` : ""}
         </div>
         <div class="mx-auto w-full max-w-[420px]">
-          ${carruselHTML(imgs, k.titulo || k.nombre || "Kriya")}
+          ${carruselHTML(imgs, k.titulo || k.nombre || "Kriya", !!k.serie)}
+          ${botonVideoHTML(k)}
           <div class="flex gap-2 mt-2.5">
             <button onclick="anandaKriyaVer('${esc(k.id)}')"
               class="flex-1 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">${varias ? "Verlas en grande" : "Ver la lámina completa"}</button>
@@ -11651,7 +11654,8 @@ Inhalá contando cuatro y sostené cuatro."
           <span class="ml-auto text-[10px] text-zinc-500">${tot > 1 ? tot + " cargados, va rotando" : "el único cargado"}</span>
         </div>
         <div class="mx-auto w-full max-w-[420px]">
-          ${carruselHTML(imgs, k.titulo || "Kriya")}
+          ${carruselHTML(imgs, k.titulo || "Kriya", !!k.serie)}
+          ${botonVideoHTML(k)}
           <button onclick="anandaKriyaVer('${esc(k.id)}')"
             class="w-full mt-2.5 px-3 py-2 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-100 text-[11px] font-bold hover:bg-purple-900">${imgs.length > 1 ? "Verlas en grande" : "Ver la lámina completa"}</button>
         </div>
@@ -14638,8 +14642,10 @@ Inhalá contando cuatro y sostené cuatro."
      Versión 3 (21/12/2026): cada kriya pasa a ser un carrusel de láminas cuadradas
      (portada, qué trabaja, contraindicaciones, opción adaptada, sobre las
      ilustraciones y después un paso por lámina). Están en kriyas/carrusel/<carpeta>/
-     01.jpg, 02.jpg… La lámina larga de antes queda en kriyas/ y en Drive no se borra. */
-  const SERIE_VER = 3;
+     01.jpg, 02.jpg… La lámina larga de antes queda en kriyas/ y en Drive no se borra.
+     Versión 4 (22/12/2026): mismas láminas, textos y orden, redibujadas con el monigote
+     de las respiraciones (1080x1350), y un video de cada kriya en kriyas/video/<carpeta>.mp4. */
+  const SERIE_VER = 4;
   const SERIE_CARRUSEL = {"kb01": ["01-ojos", 13], "kb02": ["02-cara", 10], "kb03": ["03-cuello", 13], "kb04": ["04-hombros", 14], "kb05": ["05-codos", 10], "kb06": ["06-munecas-manos", 12], "kb07": ["07-columna", 11], "kb08": ["08-caderas", 14], "kb09": ["09-rodillas", 13], "kb10": ["10-tobillos-pies", 11], "kb11": ["11-cuello-isometricos", 11], "kb12": ["12-brazos-hombros", 10], "kb13": ["13-tronco", 11], "kb14": ["14-abdomen", 9], "kb15": ["15-laterales", 11], "kb16": ["16-piernas", 9], "kb17": ["17-pantorrillas-pies", 10], "kb18": ["18-columna-cuadrupedia", 12], "kb19": ["19-torsiones-de-pie", 11], "kb20": ["20-caderas-acostado", 11], "kb21": ["21-en-silla", 13], "kb22": ["22-gluteos-piernas", 11], "kb23": ["23-espalda-boca-abajo", 11], "kb24": ["24-core-lateral", 10], "kb25": ["25-piernas-de-costado", 10], "kb26": ["26-cardiorrespiratorias", 11], "kb27": ["27-abdomen-digestion", 11], "kb28": ["28-fuelle-de-pie", 11], "kb29": ["29-lenador", 10], "kb30": ["30-respiraciones-solares", 11], "kb31": ["31-respiracion-tres-tiempos", 10], "kb32": ["32-molienda-y-cuerda", 10], "kb33": ["33-agni-sara", 11], "kb34": ["34-hombros-completo", 11], "kb35": ["35-manos-y-dedos", 11], "kb36": ["36-pies-y-dedos", 11], "kb37": ["37-columna-ondulante", 10], "kb38": ["38-cuclillas", 10], "kb39": ["39-cadera-en-estocada", 11], "kb40": ["40-piernas-de-pie", 10], "kb41": ["41-brazos", 11], "kb42": ["42-espalda-alta", 11], "kb43": ["43-abdomen-profundo", 11], "kb44": ["44-piernas-abiertas", 10], "kb45": ["45-zona-pelvica", 11], "kb46": ["46-garganta", 11], "kb47": ["47-puente-dinamico", 10], "kb48": ["48-pez", 10], "kb49": ["49-camello", 11], "kb50": ["50-torsiones", 10], "kb51": ["51-timo-y-pecho", 11], "kb52": ["52-golpecitos", 11], "kb53": ["53-rebote-y-sacudida", 11], "kb54": ["54-piernas-arriba", 10], "kb55": ["55-axilas-e-ingles", 12], "kb56": ["56-respiracion-diafragma", 10], "kb57": ["57-cara-y-cuello", 11]};
 
   /* las imágenes de una kriya de la serie, en orden */
@@ -14650,6 +14656,27 @@ Inhalá contando cuatro y sostené cuatro."
     for (let i = 1; i <= c[1]; i++) L.push("kriyas/carrusel/" + c[0] + "/" + String(i).padStart(2, "0") + ".jpg");
     return L;
   }
+
+  /* el video de una kriya de la serie, con el monigote en movimiento ("" si no tiene) */
+  function videoDe(x) {
+    const c = SERIE_CARRUSEL[String((x && x.serie) || "")];
+    return c ? "kriyas/video/" + c[0] + ".mp4" : "";
+  }
+
+  function botonVideoHTML(x) {
+    return videoDe(x) ? `<button type="button" onclick="anandaKriyaVideo('${esc(x.id)}')"
+      class="w-full mt-2.5 px-3 py-2 rounded-xl ananda-gradient text-white text-sm font-bold">▶ Ver en movimiento</button>` : "";
+  }
+
+  window.anandaKriyaVideo = function (id) {
+    const k = kriyas().find(x => String(x.id) === String(id));
+    if (!k || !videoDe(k)) return;
+    abrirModal(k.titulo || "Kriya", `
+      <video src="${esc(videoDe(k))}" poster="${esc(videoDe(k).replace("/video/", "/carrusel/").replace(".mp4", "/01.jpg"))}"
+        controls autoplay muted playsinline preload="metadata" class="mx-auto block rounded-xl"
+        style="max-width:100%;max-height:72vh;aspect-ratio:4/5"></video>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
 
   /* el carrusel nuevo desde el sitio, para una kriya de la serie con versión vieja en Drive */
   function serieLocal(x) {
@@ -14753,7 +14780,7 @@ Inhalá contando cuatro y sostené cuatro."
     return `
       <div id="anandaSerieDrive" class="rounded-xl border border-purple-700/50 bg-purple-950/30 p-3 space-y-2">
         <p class="text-xs font-bold text-purple-100">Serie de kriyas de arriba a abajo: ${n} de ${KRIYAS_SERIE.length} para subir o actualizar en tu Drive</p>
-        <p class="text-[11px] text-zinc-400">Cada kriya es un carrusel de láminas cuadradas: portada, qué trabaja, contraindicaciones, opción adaptada, sobre las ilustraciones y después un paso por lámina. Se suben a tu Drive y quedan en esta lista, igual que las que subís a mano. Si una ya estaba, se reemplaza por la versión nueva (no se repite y la lámina vieja no se borra de Drive). Son unas 620 láminas: tarda un rato, dejá la app abierta. Si se corta, tocá el botón de nuevo y sigue.</p>
+        <p class="text-[11px] text-zinc-400">Cada kriya es un carrusel de láminas: portada, qué trabaja, contraindicaciones, opción adaptada, sobre las ilustraciones y después un paso por lámina. Se suben a tu Drive y quedan en esta lista, igual que las que subís a mano. Si una ya estaba, se reemplaza por la versión nueva (no se repite y la lámina vieja no se borra de Drive). Son unas 620 láminas: tarda un rato, dejá la app abierta. Si se corta, tocá el botón de nuevo y sigue.</p>
         <button id="btnSerieDrive" onclick="anandaSerieADrive()"
           class="w-full px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Subir las ${n} a mi Drive</button>
       </div>`;
@@ -14785,7 +14812,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= compartir kriyas con sus láminas (Instagram y WhatsApp) =======================
      "Compartir" en una kriya ya no manda solo el link: abre una ventanita para
-     mandar el carrusel entero (las láminas cuadradas del formato nuevo) a
+     mandar el carrusel entero (las láminas del formato nuevo) a
      Instagram o a WhatsApp desde el celular. Las de la serie salen de
      kriyas/carrusel/ del sitio (siempre la versión nueva, aunque Drive todavía
      tenga la vieja); las que subiste a mano, de Drive. En la computadora, que no
