@@ -15148,7 +15148,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= técnica respiratoria del día ======================= */
   /* 40 láminas de Svara Vidya (respiraciones/*.webp, lista en respiraciones/laminas.json:
-     [archivo, título, nivel]). Sale una por día, en orden desde el 22/12/2026, la misma
+     [archivo, título, nivel, para qué estado]). Sale una por día, en orden desde el 22/12/2026, la misma
      para todos; al terminar las 40 vuelve a empezar. */
 
   let respLista = null, respPidiendo = null;
@@ -15156,7 +15156,7 @@ Inhalá contando cuatro y sostené cuatro."
   function respCargar() {
     if (respLista) return Promise.resolve(respLista);
     if (!respPidiendo) {
-      respPidiendo = fetch("respiraciones/laminas.json?v=1")
+      respPidiendo = fetch("respiraciones/laminas.json?v=2")
         .then(r => (r.ok ? r.json() : []))
         .then(L => { respLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return respLista; })
         .catch(() => { respPidiendo = null; return []; });
@@ -15170,7 +15170,7 @@ Inhalá contando cuatro y sostené cuatro."
     const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 22)) / 86400000);
     if (!isFinite(dias)) return null;
     const total = respLista.length, i = ((dias % total) + total) % total, x = respLista[i];
-    return { archivo: "respiraciones/" + x[0], titulo: String(x[1] || ""), nivel: String(x[2] || ""), i, total };
+    return { archivo: "respiraciones/" + x[0], titulo: String(x[1] || ""), nivel: String(x[2] || ""), para: String(x[3] || "Técnica respiratoria del día"), i, total };
   }
 
   window.anandaRespiracionVer = function () {
@@ -15192,7 +15192,7 @@ Inhalá contando cuatro y sostené cuatro."
     const l = respDelDia();
     if (!l) return;
     const nombre = "respiracion-" + localDateStr() + ".png";
-    const texto = "Técnica respiratoria del día — " + l.titulo + "\nSvara Vidya · Natha Yoga\ninstagram.com/yoga_ananda.uy";
+    const texto = l.para + " — " + l.titulo + "\nSvara Vidya · Natha Yoga\ninstagram.com/yoga_ananda.uy";
     try {
       const p = jyPrepararPng(l.archivo);
       const blob = p.listo || await p;
@@ -15236,7 +15236,8 @@ Inhalá contando cuatro y sostené cuatro."
           <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
         </button>
         <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
-          <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.titulo)} · ${esc(l.nivel)}</p>
+          <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.para)}</p>
+          <p class="text-[11px] text-zinc-300 mt-0.5">${esc(l.titulo)} · ${esc(l.nivel)}</p>
           <p class="text-[11px] text-zinc-500 mt-0.5">Mirá primero los cuidados · Mañana hay otra</p>
         </div>
         <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
