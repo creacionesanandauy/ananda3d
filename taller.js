@@ -12545,7 +12545,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaJyotish", "anandaRespiracion", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -15146,6 +15146,7 @@ Inhalá contando cuatro y sostené cuatro."
     const sig = f.nextElementSibling;   // el botón de desplegar viaja con su caja
     if (sig && sig.classList && sig.classList.contains("ananda-desplegar")) ancla = sig;
     if (ancla.nextElementSibling !== j) ancla.after(j);
+    try { ciUbicar(); } catch (e) {}
   }
 
   const tiendaJy = window.renderPublicStore;
@@ -15354,6 +15355,155 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
 
+  /* ======================= Jyotish: el cielo de hoy (tránsitos reales) ======================= */
+  /* Posiciones calculadas con Swiss Ephemeris, sistema sideral, ayanamsa Lahiri, al amanecer
+     de Montevideo (jyotish/cielo.json, un registro por día: hora del amanecer, longitudes ×100
+     de Sol, Luna, Marte, Mercurio, Júpiter, Venus, Saturno y Rahu, y qué planetas van retrógrados).
+     Son datos del cielo, no una predicción personal. */
+
+  const CI_SIGNOS = [["Aries", "Mesha"], ["Tauro", "Vrishabha"], ["Géminis", "Mithuna"], ["Cáncer", "Karka"],
+    ["Leo", "Simha"], ["Virgo", "Kanya"], ["Libra", "Tula"], ["Escorpio", "Vrishchika"], ["Sagitario", "Dhanu"],
+    ["Capricornio", "Makara"], ["Acuario", "Kumbha"], ["Piscis", "Mina"]];
+  const CI_GRAHAS = [["Sol", "Surya", "☉"], ["Luna", "Chandra", "☽"], ["Marte", "Mangala", "♂"], ["Mercurio", "Budha", "☿"],
+    ["Júpiter", "Guru", "♃"], ["Venus", "Shukra", "♀"], ["Saturno", "Shani", "♄"], ["Rahu", "nodo norte", "☊"], ["Ketu", "nodo sur", "☋"]];
+  const CI_TITHI = ["Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami", "Shashthi", "Saptami", "Ashtami",
+    "Navami", "Dashami", "Ekadashi", "Dvadashi", "Trayodashi", "Chaturdashi"];
+  /* día de la semana: su graha regente y su mantra (como en las láminas de la serie) */
+  const CI_VARA = [["Domingo", "Ravivara", 0, "Om Suryaya Namah"], ["Lunes", "Somavara", 1, "Om Som Somaya Namah"],
+    ["Martes", "Mangalavara", 2, "Om Angarakaya Namah"], ["Miércoles", "Budhavara", 3, "Om Bum Budhaya Namah"],
+    ["Jueves", "Guruvara", 4, "Om Brim Brihaspataye Namah"], ["Viernes", "Shukravara", 5, "Om Shum Shukraya Namah"],
+    ["Sábado", "Shanivara", 6, "Om Sham Shanaischaraya Namah"]];
+
+  let ciDatos = null, ciPidiendo = null;
+  function ciCargar() {
+    if (ciDatos) return Promise.resolve(ciDatos);
+    if (!ciPidiendo) {
+      ciPidiendo = fetch("jyotish/cielo.json?v=1")
+        .then(r => (r.ok ? r.json() : null))
+        .then(D => { ciDatos = D && Array.isArray(D.dias) ? D : { dias: [] }; return ciDatos; })
+        .catch(() => { ciPidiendo = null; return { dias: [] }; });
+    }
+    return ciPidiendo;
+  }
+
+  /* las 9 posiciones de un día (Ketu = Rahu + 180°) */
+  function ciPosiciones(reg) {
+    const L = reg[1].map(x => x / 100);
+    L.push((L[7] + 180) % 360);
+    return L.map((g, i) => ({ g, signo: Math.floor(g / 30), grados: g % 30,
+      retro: i >= 7 || !!(reg[2] & (1 << i)) }));
+  }
+
+  function ciDelDia(fecha) {
+    if (!ciDatos || !ciDatos.dias.length) return null;
+    const k = diaDe(fecha) - diaDe(ciDatos.desde);
+    const reg = ciDatos.dias[k];
+    if (!reg) return null;
+    const P = ciPosiciones(reg);
+    const ayer = k > 0 && ciDatos.dias[k - 1] ? ciPosiciones(ciDatos.dias[k - 1]) : null;
+    const luna = P[1].g, sol = P[0].g;
+    const nak = Math.floor(luna / (360 / 27));
+    const pada = Math.floor((luna % (360 / 27)) / (360 / 108)) + 1;
+    const t = Math.floor((((luna - sol) % 360) + 360) % 360 / 12);   // 0..29
+    const paksha = t < 15 ? "Shukla paksha (Luna creciente)" : "Krishna paksha (Luna menguante)";
+    const nTithi = t % 15;
+    const tithi = nTithi === 14 ? (t < 15 ? "Purnima (luna llena)" : "Amavasya (luna nueva)") : CI_TITHI[nTithi] + " · día " + (nTithi + 1);
+    const ms = Date.parse(String(fecha || localDateStr()) + "T12:00:00");
+    const vara = CI_VARA[new Date(isNaN(ms) ? Date.now() : ms).getDay()];
+    /* lo que cambió desde ayer: entradas a un signo y cambios de dirección */
+    const novedades = [];
+    if (ayer) P.forEach((p, i) => {
+      if (i === 1 || i === 8) return;   // la Luna cambia cada 2 días y medio; Ketu va con Rahu
+      const nom = CI_GRAHAS[i][0] + (i === 7 ? " y Ketu" : "");
+      if (p.signo !== ayer[i].signo) {
+        const s = CI_SIGNOS[p.signo];
+        novedades.push(i === 7 ? `Rahu entra en ${s[0]} (${s[1]}) y Ketu en ${CI_SIGNOS[P[8].signo][0]}`
+                               : `${nom} entra en ${s[0]} (${s[1]})`);
+      }
+      if (i < 7 && p.retro !== ayer[i].retro)
+        novedades.push(p.retro ? `${nom} empieza a verse retrógrado` : `${nom} retoma su marcha directa`);
+    });
+    return { amanecer: reg[0], P, nak, pada, naks: (ciDatos.naks || [])[nak] || [], paksha, tithi, vara, novedades };
+  }
+
+  function cajaCielo() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!ciDatos) { ciCargar().then(D => { if (D.dias.length) cajaCielo(); }); return; }
+    const c = ciDelDia();
+    const ya = el("anandaCielo");
+    if (!c) { if (ya) ya.remove(); return; }
+    const hoy = localDateStr();
+    if (ya && ya.dataset.dia === hoy) { ciUbicar(); return; }
+    const sig = i => CI_SIGNOS[c.P[i].signo];
+    const grad = p => Math.floor(p.grados) + "°";
+    const filas = c.P.map((p, i) => `
+          <div class="flex items-center gap-2 rounded-lg bg-zinc-900/60 border border-zinc-800 px-2 py-1.5">
+            <span class="w-5 text-center text-amber-300 shrink-0">${CI_GRAHAS[i][2]}</span>
+            <span class="min-w-0 leading-tight">
+              <span class="block text-zinc-100 font-bold">${esc(CI_GRAHAS[i][0])}${p.retro && i < 7 ? ' <span class="text-amber-300" title="retrógrado">R</span>' : ""}</span>
+              <span class="block text-[11px] text-zinc-400">${esc(sig(i)[0])} ${grad(p)}</span>
+            </span>
+          </div>`).join("");
+    const n = c.naks;
+    const nov = c.novedades.length
+      ? `<div class="mt-3 rounded-xl border border-amber-700/50 bg-amber-950/20 px-3 py-2 text-xs sm:text-sm text-amber-100">
+           ${c.novedades.map(x => `<p class="leading-snug">✦ Hoy: ${esc(x)}.</p>`).join("")}
+         </div>` : "";
+    const html = `
+      <div id="anandaCielo" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <div class="mx-auto w-full max-w-[420px]">
+          <div class="text-center">
+            <p class="text-[11px] uppercase tracking-wide text-indigo-200/90 font-bold">🌙 El cielo de hoy · Jyotish</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Al amanecer en Montevideo (${esc(c.amanecer)}) · sistema sideral, Lahiri</p>
+          </div>
+          <div class="mt-3 rounded-xl border border-indigo-800/50 bg-indigo-950/30 px-3 py-2.5">
+            <p class="text-sm sm:text-base text-zinc-100 font-bold leading-snug">Luna en ${esc(sig(1)[0])} (${esc(sig(1)[1])}), nakshatra ${esc(n[0] || "")}${n[0] ? " · pada " + c.pada : ""}</p>
+            ${n[1] ? `<p class="text-[11px] text-indigo-300/90 mt-0.5">${esc(n[0])}: ${esc(n[1])} · regente: ${esc(n[2])}</p>` : ""}
+            ${n[3] ? `<p class="text-xs sm:text-sm text-zinc-300 mt-1.5 leading-snug">${esc(n[3])}</p>` : ""}
+            ${n[4] ? `<p class="text-xs sm:text-sm text-emerald-300/90 mt-1 leading-snug">Sugerencia: ${esc(n[4])}</p>` : ""}
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-2 text-xs sm:text-sm">
+            <div class="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2">
+              <p class="text-[11px] text-zinc-500">Día lunar (tithi)</p>
+              <p class="text-zinc-100 font-bold leading-snug">${esc(c.tithi)}</p>
+              <p class="text-[11px] text-zinc-400 leading-snug">${esc(c.paksha)}</p>
+            </div>
+            <div class="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2">
+              <p class="text-[11px] text-zinc-500">Día de la semana (vara)</p>
+              <p class="text-zinc-100 font-bold leading-snug">${esc(c.vara[0])} · ${esc(c.vara[1])}</p>
+              <p class="text-[11px] text-zinc-400 leading-snug">Día de ${esc(CI_GRAHAS[c.vara[2]][0])} · ${esc(c.vara[3])}</p>
+            </div>
+          </div>
+          ${nov}
+          <p class="text-[11px] uppercase tracking-wide text-zinc-500 font-bold mt-3 mb-1.5">Dónde está cada graha (planeta)</p>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">${filas}</div>
+          <p class="text-[11px] text-zinc-500 mt-3 leading-snug text-center">R = retrógrado (visto desde la Tierra parece ir hacia atrás). Rahu y Ketu siempre lo están. Son datos del cielo, no una predicción personal: tu carta natal dice cómo te toca.</p>
+        </div>
+      </div>`;
+    if (ya) ya.outerHTML = html;
+    else sec.insertAdjacentHTML("afterbegin", html);
+    const nuevo = el("anandaCielo");
+    if (nuevo) nuevo.dataset.dia = hoy;
+    ciUbicar();
+  }
+
+  /* justo debajo de la lámina Jyotish (o de la frase si la lámina no está) */
+  function ciUbicar() {
+    const c = el("anandaCielo");
+    if (!c) return;
+    const ancla = el("anandaJyotish") || el("anandaFrase");
+    if (ancla && ancla.parentElement && ancla.nextElementSibling !== c) ancla.after(c);
+  }
+
+  const tiendaCielo = window.renderPublicStore;
+  if (typeof tiendaCielo === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaCielo.apply(this, arguments);
+      try { cajaCielo(); } catch (e) { console.warn("cielo:", e); }
+      return r;
+    };
+  }
   /* ======================= tienda: pestañas «Catálogos» y «Yoga y Reiki» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
@@ -15367,6 +15517,7 @@ Inhalá contando cuatro y sostené cuatro."
     { clave: "kriya", caja: "anandaKriya", nombre: "🪷 Kriya del día", dato: () => (kriyaAMostrar() || {}).titulo },
     { clave: "clase", caja: "anandaClases", nombre: "🖼️ Práctica ilustrativa", dato: () => (claseAMostrar() || {}).titulo },
     { clave: "jyotish", caja: "anandaJyotish", nombre: "☀️ Jyotish del día", dato: () => (jyLaminaDelDia() || {}).titulo },
+    { clave: "cielo", caja: "anandaCielo", nombre: "🌙 El cielo de hoy", dato: () => { const c = ciDelDia(); return c ? "Luna en " + CI_SIGNOS[c.P[1].signo][0] + (c.naks[0] ? " · nakshatra " + c.naks[0] : "") : ""; } },
     { clave: "frase", caja: "anandaFrase", nombre: "💬 Frase del día", dato: () => (fraseDelDia() || {}).autor }
   ];
 
@@ -15603,6 +15754,7 @@ Inhalá contando cuatro y sostené cuatro."
   pintarClasesTienda = conPestanas(pintarClasesTienda);
   cajaJyotish = conPestanas(cajaJyotish);
   cajaRespiracion = conPestanas(cajaRespiracion);
+  cajaCielo = conPestanas(cajaCielo);
 
 
   /* ======================= arranque ======================= */
