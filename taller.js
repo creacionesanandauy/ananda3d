@@ -15504,7 +15504,7 @@ Inhalá contando cuatro y sostené cuatro."
       return r;
     };
   }
-  /* ======================= tienda: pestañas «Catálogos» y «Yoga y Reiki» =======================
+  /* ======================= tienda: pestañas «Catálogos» y «Yoga, Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
      contenido con buscador) y abajo lo demás de hoy, plegado en una línea.
@@ -15703,7 +15703,7 @@ Inhalá contando cuatro y sostené cuatro."
       const boton = (v, t, d) => `<button type="button" role="tab" class="ananda-pestana" data-v="${v}" onclick="anandaPestana('${v}')"><b>${t}</b><span>${d}</span></button>`;
       sec.insertAdjacentHTML("afterbegin", `
         <div id="anandaPestanas" role="tablist" aria-label="Secciones de la tienda">
-          ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga y Reiki", "Técnicas para el día a día")}
+          ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga, Reiki y Jyotish", "Técnicas para el día a día")}
         </div>
         <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla"></div></div>
         <h3 id="anandaHoyTitulo" class="ananda-solo-yoga">También para hoy</h3>
