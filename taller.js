@@ -16162,7 +16162,23 @@ Inhalá contando cuatro y sostené cuatro."
   ];
 
   /* clave: [autor, licencia, página de origen] */
-  const FOTOS_FALLOS = {};
+  const FOTOS_FALLOS = {
+    "no-pega": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-BA-I02.jpg"],
+    "warping": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-BA-I03.jpg"],
+    "capas-separadas": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-PT-TC02.jpg"],
+    "hilos": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-SS-S01.jpg"],
+    "subextrusion": ["Mappler", "GNU FDL 1.2", "https://reprap.org/wiki/File:IMG_3184.JPG"],
+    "boquilla-tapada": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-CE-01.jpg"],
+    "filamento-cortado": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-MD01b.jpg"],
+    "capas-faltantes": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:Pic03%3DPTPG-MC02d.jpg"],
+    "techo-agujereado": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-FNT-IG01.jpg"],
+    "voladizos": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-B-DB01.jpg"],
+    "recalentada": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-PT-TH02.jpg"],
+    "humedad": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-MH-MC01.jpg"],
+    "medidas": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-HS-HU01.JPG"],
+    "soportes": ["Casainho", "GNU FDL 1.2", "https://reprap.org/wiki/File:Test_part_with_support-01.jpg"],
+    "capas-corridas": ["A7N8X", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stampa_3d_scostamento_strati.jpg"]
+  };
 
   const FALLO_VISTA = { q: "", g: "Todos" };
   const falloDe = k => FALLOS.find(f => f.k === k);
@@ -16190,6 +16206,7 @@ Inhalá contando cuatro y sostené cuatro."
       .ananda-fa-mini { display: flex; flex-direction: column; text-align: left; border-radius: 1rem; overflow: hidden; background: #18181b; border: 1px solid #27272a; }
       .ananda-fa-mini:hover, .ananda-fa-mini:focus-visible { border-color: #a855f7; }
       .ananda-fa-mini img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #27272a; }
+      .ananda-fa-mini i { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4/3; font-size: .78rem; font-style: normal; color: #a1a1aa; background: #27272a; }
       .ananda-fa-mini span { padding: .6rem .7rem .7rem; font-size: .9rem; line-height: 1.25; font-weight: 700; color: #fafafa; }
       .ananda-fa-mini small { display: block; margin-top: .2rem; font-size: .78rem; font-weight: 400; color: #a1a1aa; }
       .ananda-fa-foto { width: 100%; max-height: 60vh; object-fit: contain; border-radius: .9rem; background: #000; }
@@ -16243,7 +16260,7 @@ Inhalá contando cuatro y sostené cuatro."
     caja.innerHTML = L.length
       ? `<div class="ananda-fa-lista">${L.map(f => `
           <button type="button" class="ananda-fa-mini" onclick="anandaVerFallo('${f.k}')">
-            ${fotoFallo(f) ? `<img src="${fotoFallo(f)}" alt="" loading="lazy">` : ""}
+            ${fotoFallo(f) ? `<img src="${fotoFallo(f)}" alt="" loading="lazy">` : `<i>Todavía sin foto</i>`}
             <span>${esc(f.n)}<small>${esc(f.g)}</small></span>
           </button>`).join("")}</div>`
       : `<p class="text-xs text-zinc-400 py-2">No encontré ese fallo. Probá con otra palabra o tocá “Todos”.</p>`;
@@ -16311,15 +16328,8 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tabFallos = window.setAdminTab;
-  if (typeof tabFallos === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "fallos") crearPestanaFallos();
-      const r = tabFallos.apply(this, arguments);
-      if (id === "fallos") { try { pintarFallos(); } catch (e) { console.warn("fallos:", e); } }
-      return r;
-    };
-  }
+  PESTANA.antes(id => { if (id === "fallos") crearPestanaFallos(); });
+  PESTANA.despues(id => { if (id === "fallos") { try { pintarFallos(); } catch (e) { console.warn("fallos:", e); } } });
 
   /* ======================= arranque ======================= */
 
