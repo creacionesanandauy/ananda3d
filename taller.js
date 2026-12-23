@@ -15990,6 +15990,38 @@ Inhalá contando cuatro y sostené cuatro."
   pintarClasesPanel = function () { clasesPanelTY.apply(this, arguments); anandaBibliotecaRefrescar(); };
 
 
+  /* ======================= cambio de día =======================
+     La kriya, la práctica, la frase y lo demás del día se eligen por la fecha, pero
+     solo al dibujar la pantalla. En el celular la app queda abierta de un día para el
+     otro y seguía mostrando lo de ayer. Ahora se fija al volver a ella y cada minuto. */
+
+  let diaPintado = localDateStr();
+
+  function revisarDia() {
+    const hoy = localDateStr();
+    if (document.hidden || hoy === diaPintado) return;
+    diaPintado = hoy;
+    PEDIDO.kriya = PEDIDO.clase = "";      /* el link compartido vale por el día en que se abrió */
+    try { window.renderPublicStore(); } catch (e) { console.warn("cambio de día:", e); }
+  }
+
+  document.addEventListener("visibilitychange", revisarDia);
+  window.addEventListener("pageshow", revisarDia);
+  window.addEventListener("focus", revisarDia);
+  setInterval(revisarDia, 60000);
+
+  /* el link de una kriya o clase compartida se usa una vez: si queda en la dirección,
+     cada vez que el celular recarga la pestaña vuelve a salir esa y nunca la del día */
+  if (PEDIDO.kriya || PEDIDO.clase) {
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete("kriya");
+      u.searchParams.delete("clase");
+      u.searchParams.set("ver", "yoga");
+      history.replaceState(history.state, "", u);
+    } catch (e) {}
+  }
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
