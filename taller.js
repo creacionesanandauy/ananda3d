@@ -16177,7 +16177,9 @@ Inhalá contando cuatro y sostené cuatro."
     "humedad": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-MH-MC01.jpg"],
     "medidas": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-HS-HU01.JPG"],
     "soportes": ["Casainho", "GNU FDL 1.2", "https://reprap.org/wiki/File:Test_part_with_support-01.jpg"],
-    "capas-corridas": ["A7N8X", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stampa_3d_scostamento_strati.jpg"]
+    "capas-corridas": ["A7N8X", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stampa_3d_scostamento_strati.jpg"],
+    "espagueti": ["A7N8X", "CC0", "https://commons.wikimedia.org/wiki/File:Spaghetti_monster.jpg"],
+    "despega-mitad": ["EwkaC", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Nieudany_wydruk_3D_01.jpg"]
   };
 
   const FALLO_VISTA = { q: "", g: "Todos" };
