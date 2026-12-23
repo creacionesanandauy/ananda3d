@@ -76,11 +76,38 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log(JSON.stringify(info), 'clases:', todas.size);
   console.log('SIN REGLA:', faltan.join(' '));
   console.log('EXTERNOS:', [...new Set(ext)].join(' '));
+  /* la kriya del día: 57 días, 57 distintas; y si la app queda abierta, cambia sola al otro día */
+  const pd = await b.newPage({ viewport: { width: 420, height: 900 } });
+  pd.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  await pd.route(/script\.google\.com/, r => r.abort());
+  await pd.clock.install({ time: new Date(2026, 11, 23, 23, 58) });
+  await pd.goto('http://localhost:8765/index.html?kriya=K7');
+  await pd.waitForFunction(() => window.anandaTaller);
+  await pd.clock.runFor(3000);
+  const kriyaEnPantalla = () => pd.evaluate(() => {
+    const e = document.querySelector('#anandaKriya img');
+    return { ve: e ? e.alt : '', toca: anandaTaller.kriyaDelDia().titulo };
+  });
+  const distintas = await pd.evaluate(() => {
+    state.settings.kriyas = Array.from({ length: 57 }, (_, i) => ({ id: 'K' + i, titulo: 'Kriya ' + i, nombre: 'a.jpg', visible: true,
+      url: 'https://drive.google.com/file/d/prueba-prueba-prueba-prueba-' + i + '/view' }));
+    renderPublicStore();
+    const v = new Set();
+    /* arranca en un comienzo de vuelta para contar una entera */
+    const ini = Math.floor(Date.now() / 86400000 / 57) * 57;
+    for (let d = 0; d < 57; d++) v.add(anandaTaller.kriyaDelDia(new Date((ini + d) * 86400000).toISOString().slice(0, 10)).id);
+    return v.size;
+  });
+  const link = await kriyaEnPantalla();
+  await pd.clock.runFor(4 * 60000);
+  const otroDia = await kriyaEnPantalla();
+  const kriyaOk = distintas === 57 && link.ve === 'Kriya 7' && otroDia.ve === otroDia.toca && !/kriya=/.test(pd.url());
+  console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ distintas, link, otroDia, url: pd.url() }));
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
