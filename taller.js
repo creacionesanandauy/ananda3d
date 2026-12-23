@@ -16015,6 +16015,324 @@ Inhalá contando cuatro y sostené cuatro."
     } catch (e) {}
   }
 
+  /* ======================= taller: tips para impresión y arreglo de fallos =======================
+     Una pestaña con buscador y láminas: cómo se ve el fallo, por qué pasa y qué probar,
+     en orden. Es contenido fijo: no guarda ni cambia ningún dato del taller.
+     Las fotos están en fallos/ (una por clave: fallos/<clave>.jpg) y se anotan en
+     FOTOS_FALLOS con su autor y licencia, que se muestran al pie de cada foto. */
+
+  const GRUPOS_FALLOS = ["Primera capa", "Se despega o se rompe", "Hilos y restos", "Falta material", "Superficie", "Medidas", "Máquina"];
+
+  /* clave, nombre, grupo, otras palabras para encontrarlo, cómo se ve, por qué pasa, qué hacer (en orden), motivo del registro de fallas */
+  const FALLOS = [
+    { k: "no-pega", n: "No pega a la cama", g: "Primera capa", m: "No pegó a la cama",
+      b: "adherencia despegada suelta resbala arrastra plato",
+      ve: "Las primeras líneas se levantan, se arrastran con la boquilla o quedan sueltas.",
+      por: ["Cama con grasa de los dedos o polvo", "Boquilla demasiado lejos de la cama", "Cama fría para ese material"],
+      hac: ["Lavá la placa con agua tibia y detergente, secala y no toques la zona de impresión.", "Repetí la nivelación automática y bajá un poco el offset Z (de a 0,02 mm).", "Subí la cama 5 °C, dentro del rango del material.", "Primera capa lenta (20 a 50 mm/s) y sin ventilador.", "Si la pieza apoya poco, agregá borde (brim)."] },
+    { k: "aplastada", n: "Primera capa aplastada", g: "Primera capa", m: "Primera capa fea",
+      b: "boquilla muy cerca pegada transparente rugosa offset z bajo",
+      ve: "La capa queda finita, casi transparente o con crestas ásperas entre línea y línea.",
+      por: ["Boquilla demasiado cerca de la cama", "Demasiado flujo en la primera capa"],
+      hac: ["Subí el offset Z de a 0,02 mm hasta que las líneas queden unidas y lisas.", "Repetí la nivelación con la cama caliente.", "Si sigue, revisá el flujo del filamento."] },
+    { k: "lineas-separadas", n: "Primera capa con líneas separadas", g: "Primera capa", m: "Primera capa fea",
+      b: "boquilla lejos huecos entre lineas offset z alto",
+      ve: "Se ve la cama entre las líneas, que quedan redondas y se despegan con la uña.",
+      por: ["Boquilla demasiado lejos de la cama", "Falta de flujo", "Cama desnivelada, si pasa en un solo lado"],
+      hac: ["Bajá el offset Z de a 0,02 mm.", "Si pasa en un solo lado, volvé a nivelar.", "Revisá que la boquilla no esté medio tapada."] },
+    { k: "pata-elefante", n: "Pata de elefante", g: "Primera capa", m: "Primera capa fea",
+      b: "base ancha reborde abajo ensanchada elephant foot",
+      ve: "La base de la pieza queda más ancha que el resto, con un reborde.",
+      por: ["Cama muy caliente: la base se ablanda y se aplasta", "Boquilla muy cerca en la primera capa"],
+      hac: ["Bajá la cama 5 °C después de la primera capa.", "Subí apenas el offset Z.", "En el laminador, activá la compensación de pata de elefante (0,1 a 0,2 mm)."] },
+    { k: "warping", n: "Esquinas levantadas (warping)", g: "Se despega o se rompe", m: "Warping",
+      b: "se dobla curva punta combada alabeo deforma abs asa",
+      ve: "Las esquinas se despegan de la cama y la base queda curva.",
+      por: ["El plástico se achica al enfriarse, sobre todo ABS, ASA y Nylon", "Corrientes de aire", "Cama sucia o fría"],
+      hac: ["Lavá la placa.", "Agregá borde (brim) de 5 a 8 mm.", "Subí la cama 5 a 10 °C, dentro del rango.", "En ABS y ASA, cerrá la cámara y dejala calentar antes. En PLA, al revés: dejala ventilada.", "Bajá el ventilador en las primeras capas y evitá esquinas muy filosas en el diseño."] },
+    { k: "despega-mitad", n: "Se despegó a mitad de la impresión", g: "Se despega o se rompe", m: "Se despegó a mitad",
+      b: "se cayo solto choque boquilla tumbada volteada",
+      ve: "La pieza se suelta con la impresión avanzada y la boquilla sigue tirando plástico al aire.",
+      por: ["Pieza alta con poca base", "La boquilla choca con una punta levantada", "Cama sucia"],
+      hac: ["Pará la impresión para que no se forme una bola en la boquilla.", "Lavá la placa y agregá borde (brim).", "Apoyá la pieza por su cara más grande.", "Bajá la velocidad en piezas altas y finas."] },
+    { k: "capas-separadas", n: "Capas que se abren o rajan", g: "Se despega o se rompe", m: "Capas separadas",
+      b: "delaminacion grieta rajadura cracking quiebra parte capas despegadas",
+      ve: "Aparecen grietas horizontales o la pieza se parte por una capa.",
+      por: ["Boquilla fría: las capas no se sueldan", "Demasiado ventilador o corriente de aire", "Filamento húmedo"],
+      hac: ["Subí la boquilla de a 5 °C, dentro del rango.", "Bajá el ventilador (en ABS y ASA, casi apagado).", "Cerrá la cámara si es ABS o ASA.", "Secá el filamento.", "Usá una altura de capa de hasta 75 % del diámetro de la boquilla."] },
+    { k: "pieza-debil", n: "Pieza que se rompe fácil", g: "Se despega o se rompe", m: "Capas separadas",
+      b: "fragil debil quebradiza relleno flojo",
+      ve: "La pieza sale bien a la vista, pero se quiebra con poca fuerza.",
+      por: ["Pocas paredes", "La fuerza va en contra de las capas", "Poca unión entre capas"],
+      hac: ["Usá 3 o 4 paredes: da más fuerza que subir el relleno.", "Girá la pieza para que la fuerza no separe las capas.", "Subí la boquilla 5 °C.", "Para uso exigente, PETG en vez de PLA."] },
+    { k: "hilos", n: "Hilos o pelitos (stringing)", g: "Hilos y restos", m: "Hilos (stringing)",
+      b: "telarana pelos hebras stringing retraccion petg",
+      ve: "Quedan hilos finos entre las partes de la pieza, como telaraña.",
+      por: ["Filamento húmedo, lo más común en PETG y TPU", "Boquilla muy caliente", "Poca retracción"],
+      hac: ["Secá el filamento.", "Bajá la boquilla de a 5 °C.", "Ajustá la retracción de a poco con una torre de prueba: alrededor de 0,5 a 1 mm en extrusor directo.", "Los que ya salieron se sacan con una pasada rápida de aire caliente."] },
+    { k: "granitos", n: "Granitos y costura marcada", g: "Hilos y restos", m: "Otro",
+      b: "blobs zits verrugas puntos costura seam bolitas",
+      ve: "Puntos o una línea vertical de bultitos en la pared.",
+      por: ["Es donde empieza y termina cada vuelta", "Avance de presión (pressure advance) sin calibrar", "Boquilla muy caliente"],
+      hac: ["En el laminador, poné la costura en una esquina o atrás.", "Calibrá el avance de presión y el flujo de ese filamento.", "Bajá la boquilla 5 °C."] },
+    { k: "soportes", n: "Soportes que dejan marca o no salen", g: "Hilos y restos", m: "Soportes mal puestos",
+      b: "support soporte pegado cicatriz marca arbol",
+      ve: "El soporte queda soldado o deja la cara de abajo áspera.",
+      por: ["Poca distancia entre el soporte y la pieza", "Boquilla muy caliente", "La pieza pide otra orientación"],
+      hac: ["Subí la distancia Z del soporte: probá con una altura de capa (0,2 mm).", "Usá soportes de árbol.", "Girá la pieza para necesitar menos soporte.", "Sacalos con la pieza todavía tibia."] },
+    { k: "espagueti", n: "Espagueti", g: "Hilos y restos", m: "Se despegó a mitad",
+      b: "spaghetti marana enredo fideos bola desastre",
+      ve: "Una maraña de plástico suelto en lugar de la pieza.",
+      por: ["La pieza se despegó", "Una parte quedó en el aire, sin soporte", "Se corrieron las capas"],
+      hac: ["Pará la impresión y revisá que no haya plástico pegado alrededor de la boquilla.", "Buscá en qué altura empezó: eso dice la causa.", "Si se despegó: lavá la placa y usá borde (brim).", "Si quedó en el aire: agregá soportes.", "Dejá activada la detección de espagueti si tu impresora la tiene."] },
+    { k: "subextrusion", n: "Falta material (subextrusión)", g: "Falta material", m: "Huecos / poco material",
+      b: "huecos poco material lineas finas agujeros under extrusion flujo bajo",
+      ve: "Líneas finas, huecos en las paredes o capas incompletas.",
+      por: ["Boquilla medio tapada", "Boquilla fría o velocidad muy alta para ese filamento", "Bobina trabada o engranaje con polvo de plástico", "Flujo mal calibrado"],
+      hac: ["Mirá que la bobina gire libre.", "Subí la boquilla 5 a 10 °C o bajá la velocidad.", "Limpiá la boquilla con una pasada en frío (cold pull).", "Limpiá los engranajes del extrusor.", "Calibrá el flujo."] },
+    { k: "boquilla-tapada", n: "Boquilla tapada", g: "Falta material", m: "Se tapó el pico",
+      b: "pico tapado atasco clog no sale no extruye extrusor clac ruido",
+      ve: "No sale plástico, sale finito y torcido, o el extrusor hace “clac”.",
+      por: ["Restos quemados o polvo adentro", "El calor subió y ablandó el filamento antes de tiempo (PLA con la cámara cerrada)", "Filamento con fibra, madera o brillo en boquilla chica"],
+      hac: ["Calentá la boquilla y empujá filamento a mano, despacio.", "Hacé una pasada en frío (cold pull): calentá, dejá enfriar a unos 90 °C con PLA y tirá.", "Pasá la aguja de limpieza con la boquilla caliente.", "Con PLA, abrí la tapa o la puerta.", "Si vuelve a pasar, cambiá la boquilla."] },
+    { k: "filamento-cortado", n: "Filamento cortado o comido", g: "Falta material", m: "Se cortó el filamento",
+      b: "quebrado partido grinding mordido engranaje polvo extrusor resbala",
+      ve: "El filamento se parte antes del extrusor o tiene una mordida y polvo.",
+      por: ["Filamento viejo o húmedo, quebradizo", "Bobina trabada o enredada", "Boquilla tapada que frena el paso"],
+      hac: ["Sacá el pedazo cortado y limpiá los engranajes.", "Desenredá la bobina y fijá siempre la punta al guardarla.", "Secá el filamento.", "Revisá que la boquilla no esté tapada."] },
+    { k: "capas-faltantes", n: "Capas que faltan", g: "Falta material", m: "Huecos / poco material",
+      b: "salteadas linea horizontal hueco layer missing",
+      ve: "Una franja con huecos en una altura y después sigue bien.",
+      por: ["El filamento se frenó un momento", "Atasco parcial", "Eje Z sucio o trabado"],
+      hac: ["Revisá que la bobina no tenga vueltas cruzadas.", "Limpiá y engrasá el tornillo del eje Z.", "Hacé una pasada en frío de la boquilla."] },
+    { k: "techo-agujereado", n: "Techo con huecos (pillowing)", g: "Superficie", m: "Huecos / poco material",
+      b: "superficie de arriba tapa agujeros almohada top layer pillowing abultada",
+      ve: "La cara de arriba tiene agujeritos o se ve el relleno abultado.",
+      por: ["Pocas capas arriba", "Poco relleno para sostener el techo", "Poco ventilador"],
+      hac: ["Usá 5 o más capas superiores (1 mm de techo).", "Relleno de 15 % o más.", "En PLA, ventilador al 100 %."] },
+    { k: "ondas", n: "Ondas o eco en las esquinas (ringing)", g: "Superficie", m: "Otro",
+      b: "ghosting fantasma vibracion eco ringing resonancia",
+      ve: "Al lado de esquinas y letras se repite la forma, como un eco.",
+      por: ["Vibración por ir muy rápido", "Correas flojas", "Mesa que se mueve"],
+      hac: ["Poné la impresora sobre algo firme y pesado.", "Repetí la calibración de vibración.", "Bajá la velocidad y la aceleración de la pared exterior.", "Revisá la tensión de las correas."] },
+    { k: "sobreextrusion", n: "Sobra material (sobreextrusión)", g: "Superficie", m: "Otro",
+      b: "exceso rebaba over extrusion flujo alto aspera gorda",
+      ve: "Superficie áspera, con crestas y bordes gordos.",
+      por: ["Flujo muy alto", "Boquilla muy caliente", "Diámetro de filamento mal puesto (tiene que ser 1,75 mm)"],
+      hac: ["Calibrá el flujo de ese filamento y bajalo de a 2 %.", "Bajá la boquilla 5 °C.", "Revisá que el perfil elegido sea el del material."] },
+    { k: "voladizos", n: "Voladizos y puentes caídos", g: "Superficie", m: "Soportes mal puestos",
+      b: "overhang bridge puente colgado caido rulos enrulado abajo fea",
+      ve: "Las partes inclinadas o en el aire quedan colgando, con rulos.",
+      por: ["Ángulo de más de 45 a 50° sin soporte", "Poco ventilador", "Demasiado calor o velocidad"],
+      hac: ["Agregá soportes donde pase los 50°.", "Subí el ventilador (en PLA, 100 %).", "Bajá la velocidad en voladizos y puentes.", "Bajá la boquilla 5 °C."] },
+    { k: "recalentada", n: "Puntas derretidas", g: "Superficie", m: "Otro",
+      b: "calor recalentado blando deformada chica curling overheating detalle",
+      ve: "Las partes chicas o en punta quedan blandas y sin forma.",
+      por: ["La capa es tan chica que no llega a enfriarse", "Boquilla muy caliente", "Poco ventilador"],
+      hac: ["Imprimí dos piezas juntas, así cada capa tiene tiempo de enfriar.", "Subí el tiempo mínimo por capa (8 a 10 segundos).", "Subí el ventilador y bajá la boquilla 5 °C.", "Con PLA, abrí la puerta o la tapa."] },
+    { k: "humedad", n: "Filamento húmedo", g: "Superficie", m: "Hilos (stringing)",
+      b: "burbujas chasquido pop vapor agua mojado secar rugosa",
+      ve: "Ruiditos o vapor al salir, burbujas y superficie áspera con hilos.",
+      por: ["El filamento tomó agua del aire. Nylon, TPU y PETG son los que más absorben."],
+      hac: ["Secalo: PLA 45 a 50 °C, 6 horas; PETG 60 a 65 °C, 6 horas; TPU 50 °C, 6 a 8 horas; ABS y ASA 75 a 80 °C, 4 a 6 horas; Nylon 75 a 80 °C, 12 horas o más.", "Guardalo en bolsa cerrada con sílica.", "Anotá la fecha con el botón 💧 de la bobina, en Stock."] },
+    { k: "medidas", n: "No encastra o mide mal", g: "Medidas", m: "Otro",
+      b: "tolerancia holgura agujero chico encaje ajuste vidrio argolla tamano",
+      ve: "Los agujeros salen chicos o las piezas entran forzadas.",
+      por: ["Los agujeros siempre salen un poco más chicos", "Flujo alto", "Pata de elefante en la base"],
+      hac: ["Dejá holgura: 0,2 mm para un encaje justo, 0,3 a 0,4 mm para uno suelto.", "Calibrá el flujo.", "Hacé una prueba chica con solo la parte del encaje.", "Anotá el resultado en Calidad de impresión, Holguras."] },
+    { k: "capas-corridas", n: "Capas corridas", g: "Máquina", m: "Otro",
+      b: "layer shift desplazada escalon corrida movida torcida",
+      ve: "Desde una altura, la pieza sigue corrida hacia un costado, como un escalón.",
+      por: ["La boquilla chocó con una punta levantada", "Correa floja o polea suelta", "Velocidad muy alta", "Algo traba el recorrido"],
+      hac: ["Con la máquina apagada, mové los ejes a mano: tienen que ir suaves.", "Revisá correas y poleas.", "Activá levantar Z en los traslados (Z hop).", "Bajá velocidad y aceleración.", "Corregí las esquinas levantadas, si las hay."] },
+    { k: "bandas", n: "Líneas parejas en la pared (banding)", g: "Máquina", m: "Otro",
+      b: "wobble bandas horizontales z rayas eje capas desparejas",
+      ve: "Rayas horizontales que se repiten en toda la altura.",
+      por: ["Tornillo del eje Z sucio, seco o torcido", "Temperatura que sube y baja", "Filamento de grosor desparejo"],
+      hac: ["Limpiá y engrasá el tornillo del eje Z.", "Revisá los tornillos del cabezal y la cama.", "Mirá en la pantalla que la temperatura se quede firme.", "Probá con otra bobina para descartar el filamento."] }
+  ];
+
+  const TIPS_IMPRESION = [
+    ["🧼 Antes de cada impresión", ["Placa limpia: agua tibia y detergente cuando algo no pega.", "Mirá la primera capa completa antes de irte.", "Compará los gramos de la pieza con lo que queda en la bobina."]],
+    ["🎯 Cuando algo falla", ["Cambiá un solo ajuste por prueba y anotá el resultado.", "Orden: temperatura, retracción, flujo y velocidad.", "Probá con una pieza chica, no con el trabajo entero."]],
+    ["💧 Filamento", ["Guardalo cerrado, con sílica.", "Si hay hilos o ruiditos, primero secalo y después tocá los ajustes.", "Guardá un perfil por marca, color y material."]],
+    ["📐 Diseño y orientación", ["Apoyá la cara más grande y plana en la cama.", "Las capas son el punto débil: que la fuerza no las separe.", "Hasta 45° se imprime sin soporte."]],
+    ["🛠️ Mantenimiento", ["Limpiá boquilla y engranajes si ves polvo de plástico.", "Engrasá el eje Z según el manual de tu impresora.", "Volvé a calibrar una vez por mes o si movés la máquina."]],
+    ["⚠️ Cuidado", ["ABS y ASA largan vapores: ventilá el ambiente.", "Para limpiar la boquilla, usá guantes: pasa los 200 °C.", "Con fibra de vidrio o de carbono, usá boquilla endurecida."]]
+  ];
+
+  /* clave: [autor, licencia, página de origen] */
+  const FOTOS_FALLOS = {
+    "no-pega": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-BA-I02.jpg"],
+    "warping": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-BA-I03.jpg"],
+    "capas-separadas": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-PT-TC02.jpg"],
+    "hilos": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-SS-S01.jpg"],
+    "subextrusion": ["Mappler", "GNU FDL 1.2", "https://reprap.org/wiki/File:IMG_3184.JPG"],
+    "boquilla-tapada": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-CE-01.jpg"],
+    "filamento-cortado": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-MD01b.jpg"],
+    "capas-faltantes": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:Pic03%3DPTPG-MC02d.jpg"],
+    "techo-agujereado": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-FNT-IG01.jpg"],
+    "voladizos": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-B-DB01.jpg"],
+    "recalentada": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-PT-TH02.jpg"],
+    "humedad": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-MH-MC01.jpg"],
+    "medidas": ["Rrr7", "GNU FDL 1.2", "https://reprap.org/wiki/File:PTPG-HS-HU01.JPG"],
+    "soportes": ["Casainho", "GNU FDL 1.2", "https://reprap.org/wiki/File:Test_part_with_support-01.jpg"],
+    "capas-corridas": ["A7N8X", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stampa_3d_scostamento_strati.jpg"],
+    "espagueti": ["A7N8X", "CC0", "https://commons.wikimedia.org/wiki/File:Spaghetti_monster.jpg"],
+    "despega-mitad": ["EwkaC", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Nieudany_wydruk_3D_01.jpg"]
+  };
+
+  const FALLO_VISTA = { q: "", g: "Todos" };
+  const falloDe = k => FALLOS.find(f => f.k === k);
+  const fotoFallo = f => FOTOS_FALLOS[f.k] ? `fallos/${f.k}.jpg` : "";
+
+  /* todas las palabras tienen que estar; primero los que la tienen en el nombre */
+  function buscarFallos(q, grupo) {
+    const P = sinAc(String(q || "").trim()).split(/\s+/).filter(Boolean);
+    const enNombre = f => P.some(p => sinAc(f.n).includes(p)) ? 0 : 1;
+    return FALLOS.filter(f => !grupo || grupo === "Todos" || f.g === grupo)
+      .filter(f => {
+        const t = sinAc([f.n, f.g, f.b, f.ve, f.m].concat(f.por).join(" "));
+        return P.every(p => t.includes(p));
+      })
+      .sort((a, b) => P.length ? enNombre(a) - enNombre(b) : 0);
+  }
+
+  function estiloFallos() {
+    if (el("anandaEstiloFallos")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloFallos";
+    s.textContent = `
+      .ananda-fa-lista { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); }
+      @media (max-width: 640px) { .ananda-fa-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .ananda-fa-mini { display: flex; flex-direction: column; text-align: left; border-radius: 1rem; overflow: hidden; background: #18181b; border: 1px solid #27272a; }
+      .ananda-fa-mini:hover, .ananda-fa-mini:focus-visible { border-color: #a855f7; }
+      .ananda-fa-mini img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #27272a; }
+      .ananda-fa-mini i { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4/3; font-size: .78rem; font-style: normal; color: #a1a1aa; background: #27272a; }
+      .ananda-fa-mini span { padding: .6rem .7rem .7rem; font-size: .9rem; line-height: 1.25; font-weight: 700; color: #fafafa; }
+      .ananda-fa-mini small { display: block; margin-top: .2rem; font-size: .78rem; font-weight: 400; color: #a1a1aa; }
+      .ananda-fa-foto { width: 100%; max-height: 60vh; object-fit: contain; border-radius: .9rem; background: #000; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  function crearPestanaFallos() {
+    if (el("tab-fallos")) return;
+    const ancla = el("tab-stock") || el("tab-calc");
+    if (ancla) ancla.insertAdjacentHTML("afterend", `
+      <button onclick="setAdminTab('fallos')" id="tab-fallos"
+        class="admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i> Tips y fallos
+      </button>`);
+    const ref = el("panel-calc");
+    if (ref) ref.insertAdjacentHTML("beforebegin", `<div id="panel-fallos" class="admin-panel hidden space-y-4"></div>`);
+    try { safeIcons(); } catch (e) {}
+  }
+
+  function pintarFallos() {
+    const caja = el("panel-fallos");
+    if (!caja) return;
+    estiloFallos();
+    caja.innerHTML = `
+      <div class="card-dark rounded-2xl p-3.5 space-y-3">
+        <h3 class="font-bold text-white text-sm">Tips para impresión y arreglo de fallos</h3>
+        <input id="falloBuscar" type="search" autocomplete="off" value="${esc(FALLO_VISTA.q)}" oninput="anandaFalloBuscar(this.value)"
+          aria-label="Buscar un fallo" placeholder="¿Qué te pasó? Ej: hilos, no pega, huecos…" class="input-dark w-full px-3 py-2.5 rounded-xl" />
+        <div id="falloGrupos" class="flex flex-wrap gap-1.5"></div>
+        <div id="falloLista"></div>
+      </div>
+      <div class="card-dark rounded-2xl p-3.5 space-y-3">
+        <h3 class="font-bold text-white text-sm">Tips para que salga bien</h3>
+        <div class="grid sm:grid-cols-2 gap-2">${TIPS_IMPRESION.map(([t, L]) => `
+          <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
+            <p class="text-xs font-bold text-white">${esc(t)}</p>
+            <ul class="list-disc ml-5 text-xs text-zinc-300">${L.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+          </div>`).join("")}</div>
+        <button onclick="anandaCalidad()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Temperaturas, calibración y holguras</button>
+      </div>`;
+    pintarListaFallos();
+  }
+
+  function pintarListaFallos() {
+    const caja = el("falloLista"), grupos = el("falloGrupos");
+    if (!caja || !grupos) return;
+    grupos.innerHTML = ["Todos"].concat(GRUPOS_FALLOS).map(g =>
+      `<button onclick="anandaFalloGrupo('${esc(g)}')" aria-pressed="${g === FALLO_VISTA.g}" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${g === FALLO_VISTA.g ? "bg-purple-600 text-white" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}">${esc(g)}</button>`).join("");
+    const L = buscarFallos(FALLO_VISTA.q, FALLO_VISTA.g);
+    caja.innerHTML = L.length
+      ? `<div class="ananda-fa-lista">${L.map(f => `
+          <button type="button" class="ananda-fa-mini" onclick="anandaVerFallo('${f.k}')">
+            ${fotoFallo(f) ? `<img src="${fotoFallo(f)}" alt="" loading="lazy">` : `<i>Todavía sin foto</i>`}
+            <span>${esc(f.n)}<small>${esc(f.g)}</small></span>
+          </button>`).join("")}</div>`
+      : `<p class="text-xs text-zinc-400 py-2">No encontré ese fallo. Probá con otra palabra o tocá “Todos”.</p>`;
+  }
+
+  window.anandaFalloBuscar = function (q) {
+    FALLO_VISTA.q = q;
+    if (String(q).trim()) FALLO_VISTA.g = "Todos";     /* al escribir se busca en todos */
+    pintarListaFallos();
+  };
+  window.anandaFalloGrupo = function (g) { FALLO_VISTA.g = g; pintarListaFallos(); };
+
+  window.anandaVerFallo = function (k) {
+    const f = falloDe(k);
+    if (!f) return;
+    estiloFallos();
+    const L = buscarFallos(FALLO_VISTA.q, FALLO_VISTA.g);
+    const i = L.indexOf(f), otro = d => L[(i + d + L.length) % L.length].k;
+    const veces = fallas().filter(x => x.motivo === f.m && f.m !== "Otro").length;
+    const c = FOTOS_FALLOS[k];
+    abrirModal(f.n, `
+      ${c ? `<figure><img class="ananda-fa-foto" src="${fotoFallo(f)}" alt="Foto real: ${esc(f.n)}">
+        <figcaption class="text-[10px] text-zinc-500 mt-1">Foto: <a href="${esc(c[2])}" target="_blank" rel="noopener" class="underline">${esc(c[0])}</a>, ${esc(c[1])}</figcaption></figure>` : ""}
+      <p class="text-sm text-zinc-200">${esc(f.ve)}</p>
+      <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
+        <p class="font-bold text-amber-300 text-xs">Por qué pasa</p>
+        <ul class="list-disc ml-5 text-sm text-zinc-300">${f.por.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      </div>
+      <div class="rounded-xl border border-emerald-600/70 bg-emerald-950/20 p-3">
+        <p class="font-bold text-emerald-400 text-xs">Cómo arreglarlo, en este orden</p>
+        <ol class="list-decimal ml-5 text-sm text-zinc-100 space-y-2">${f.hac.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      </div>
+      ${veces ? `<p class="text-[11px] text-zinc-400">Anotaste ${veces} falla(s) como “${esc(f.m)}”.</p>` : ""}`,
+      `${i >= 0 && L.length > 1 ? `<button onclick="anandaVerFallo('${otro(-1)}')" aria-label="Lámina anterior" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">◀</button>
+        <button onclick="anandaVerFallo('${otro(1)}')" aria-label="Lámina siguiente" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-bold">▶</button>` : ""}
+       <button onclick="anandaFalloAnotar('${k}')" class="flex-1 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Anotar esta falla</button>`);
+    try { el("anandaModalT").scrollTop = 0; } catch (e) {}
+  };
+
+  /* abre el registro de siempre con el motivo ya elegido */
+  window.anandaFalloAnotar = function (k) {
+    const f = falloDe(k);
+    window.anandaFalla();
+    const s = el("faMotivo");
+    if (f && s) { s.value = f.m; s.dispatchEvent(new Event("change")); }
+  };
+
+  /* el buscador general del taller también los encuentra */
+  const buscarTodoFallos = buscarTodo;
+  buscarTodo = function (q) {
+    const r = buscarTodoFallos.apply(this, arguments);
+    if (sinAc(String(q || "").trim()).length < 3) return r;
+    return buscarFallos(q).slice(0, 4).map(f => ({ tipo: "Fallo de impresión", icono: "🩹", titulo: f.n, detalle: f.g,
+      accion: `anandaVerFallo('${f.k}')` })).concat(r);
+  };
+
+  if (!PESTANAS.some(p => p.id === "fallos")) PESTANAS.push({ id: "fallos", icono: "search", corto: "Tips y fallos" });
+
+  const inicioFallos = pintarInicio;
+  pintarInicio = function () {
+    const r = inicioFallos.apply(this, arguments);
+    const cal = el("anandaBtnCalidad");
+    if (cal && !el("anandaBtnTipsFallos")) cal.insertAdjacentHTML("afterend", `
+      <button id="anandaBtnTipsFallos" onclick="anandaIrA('fallos')" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Tips y arreglo de fallos</button>`);
+    return r;
+  };
+
+  PESTANA.antes(id => { if (id === "fallos") crearPestanaFallos(); });
+  PESTANA.despues(id => { if (id === "fallos") { try { pintarFallos(); } catch (e) { console.warn("fallos:", e); } } });
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
@@ -16030,6 +16348,7 @@ Inhalá contando cuatro y sostené cuatro."
       campoVendedorPedido();
       crearPestanaInicio();
       try { crearPestanaYoga(); } catch (e) {}
+      try { crearPestanaFallos(); } catch (e) {}
       try { botonResetCalc(); } catch (e) {}
       try { crearPestanaSeguridad(); campoCodigo(); } catch (e) {}
       try { logoCabecera(); } catch (e) {}
