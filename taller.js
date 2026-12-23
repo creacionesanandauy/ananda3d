@@ -16003,6 +16003,119 @@ Inhalá contando cuatro y sostené cuatro."
   pintarClasesPanel = function () { clasesPanelTY.apply(this, arguments); anandaBibliotecaRefrescar(); };
 
 
+  /* ======================= kriya del día: mezclada y sin repetir =======================
+     Antes la mezcla dependía de cuántas kriyas había en la lista: al salir una (de 57
+     quedaron 56) se barajó todo de nuevo y la de axilas tocó dos días seguidos.
+     Ahora se reparte por kriya, no por cantidad: cada vuelta pasa por todas una sola
+     vez, no pone seguidas dos del mismo tipo ni de la misma zona, y agregar, ocultar
+     o sacar una no mueve lo que ya salió. Igual para todos los teléfonos. */
+
+  const KD_INICIO = "2026-12-24";
+  /* lo que ya había salido hasta el 23/12/2026, para no repetirlo enseguida */
+  const KD_ANTES = ["kb27", "kb24", "kb11", "kb21", "kb31", "kb44", "kb13", "kb55"];
+  const KD_ZONAS = {
+    cabeza: [1, 2, 3, 11, 46, 57], brazos: [4, 5, 6, 12, 34, 35, 41], columna: [7, 13, 18, 19, 23, 37, 42, 50],
+    abdomen: [14, 15, 24, 27, 33, 43], cadera: [8, 20, 25, 39, 45, 47], piernas: [9, 10, 16, 17, 22, 36, 38, 40, 44, 54],
+    pecho: [26, 30, 31, 48, 49, 51, 56], cuerpo: [21, 28, 29, 32, 52, 53, 55]
+  };
+  const kdDia = f => Math.round(Date.parse(f + "T00:00:00Z") / 86400000);
+  let kdMemo = { firma: "", dias: [] };
+
+  /* qué kriya toca cada día, desde KD_INICIO hasta el pedido */
+  function kdReparto(hasta) {
+    const info = {};
+    KRIYAS_SERIE.forEach(k => { info[k.id] = { tipo: k.tipo, zona: "", desde: -1 }; });
+    Object.keys(KD_ZONAS).forEach(z => KD_ZONAS[z].forEach(i => { info["kb" + String(i).padStart(2, "0")].zona = z; }));
+    /* las que subís vos entran al sorteo al día siguiente de cargarlas */
+    kriyas().forEach(k => {
+      if (!k || k.serie || !k.id) return;
+      const f = kdDia(String(k.fecha || "").slice(0, 10));
+      info[k.id] = { tipo: "", zona: "", desde: isNaN(f) ? -1 : f - kdDia(KD_INICIO) };
+    });
+    const claves = Object.keys(info);
+    const firma = claves.map(c => c + info[c].desde).join();
+    if (kdMemo.firma !== firma) kdMemo = { firma: firma, dias: [], vuelta: 0, usadas: new Set() };
+    const M = kdMemo;
+    while (M.dias.length <= hasta) {
+      const d = M.dias.length;
+      const listas = claves.filter(c => info[c].desde < d);
+      let quedan = listas.filter(c => !M.usadas.has(c));
+      if (!quedan.length) { M.vuelta++; M.usadas.clear(); quedan = listas; }
+      const previas = KD_ANTES.concat(M.dias.slice(-20));
+      const orden = {};
+      quedan.forEach(c => { orden[c] = azar(parseInt(hashTexto(M.vuelta + "-" + c), 36))(); });
+      quedan.sort((a, b) => orden[a] - orden[b]);
+      const igual = (c, que, cuantas) => !!info[c][que] && previas.slice(-cuantas).some(x => info[x] && info[x][que] === info[c][que]);
+      const reciente = c => previas.slice(-20).includes(c);
+      /* si de un tipo quedan tantas que se van a juntar al final, va primero ese */
+      const cuenta = {};
+      quedan.forEach(c => { const t = info[c].tipo; if (t) cuenta[t] = (cuenta[t] || 0) + 1; });
+      const apura = c => (cuenta[info[c].tipo] || 0) * 2 > quedan.length;
+      const reglas = [
+        c => !reciente(c) && apura(c) && !igual(c, "tipo", 1) && !igual(c, "zona", 1),
+        c => !reciente(c) && !igual(c, "tipo", 2) && !igual(c, "zona", 2),
+        c => !reciente(c) && !igual(c, "tipo", 1) && !igual(c, "zona", 1),
+        c => !reciente(c) && !igual(c, "tipo", 1),
+        c => !reciente(c),
+        () => true
+      ];
+      let va = null;
+      for (const r of reglas) { va = quedan.find(r); if (va) break; }
+      M.dias.push(va);
+      M.usadas.add(va);
+    }
+    return M.dias;
+  }
+
+  const kriyaDelDiaVieja = kriyaDelDia;
+  kriyaDelDia = function (fecha) {
+    const L = kriyasVisibles();
+    if (!L.length) return null;
+    const hoy = kdDia(String(fecha || localDateStr()).slice(0, 10)) - kdDia(KD_INICIO);
+    if (isNaN(hoy)) return kriyaDelDiaVieja(fecha);
+    const cual = c => L.findIndex(k => String(k.serie || k.id) === c);
+    let i = -1;
+    if (hoy < 0) {
+      i = cual(KD_ANTES[KD_ANTES.length + hoy]);
+      if (i < 0) return kriyaDelDiaVieja(fecha);
+    } else {
+      const dias = kdReparto(hoy);
+      i = cual(dias[hoy]);
+      /* si la de hoy está oculta o la sacaste, va la que hace más tiempo que no sale */
+      if (i < 0) {
+        const antes = KD_ANTES.concat(dias.slice(0, hoy));
+        const ult = k => antes.lastIndexOf(String(k.serie || k.id));
+        const pronto = kdReparto(hoy + 14).slice(hoy + 1, hoy + 15);
+        const libres = L.filter(k => !pronto.includes(String(k.serie || k.id)));
+        i = L.indexOf((libres.length ? libres : L).reduce((a, b) => ult(b) < ult(a) ? b : a));
+      }
+    }
+    const k = L[i];
+    return { i: i, total: L.length, id: k.id, titulo: k.titulo || k.nombre,
+      nombre: k.nombre, url: k.url, texto: k.texto || "", foto: fotoKriya(k), peso: k.peso };
+  };
+
+  /* La de hombros se salió de la lista sin querer (23/12/2026). Se repone una sola vez,
+     al entrar al taller; si después la sacás a propósito, no vuelve. */
+  function reponerHombros() {
+    if (!adminToken || !state || !state.settings || state.settings.hombrosRepuesta) return;
+    const L = kriyas();
+    if (L.filter(k => k && k.serie).length < 40) return;      /* todavía no llegaron los datos de Drive */
+    if (!L.some(k => k && k.serie === "kb04")) {
+      const k = KRIYAS_SERIE.find(x => x.id === "kb04");
+      L.push({ id: uid("KRI"), serie: "kb04", serieVer: 1, titulo: k.titulo, texto: k.texto,
+        nombre: "04-hombros_01.jpg", url: new URL(k.img, location.href.split(/[?#]/)[0]).href, idDrive: "",
+        fecha: localDateStr(), visible: true });
+    }
+    state.settings.hombrosRepuesta = true;
+    persistState();
+  }
+  const refrescoHombros = refreshAllUI;
+  refreshAllUI = function () {
+    try { if (esTaller()) reponerHombros(); } catch (e) { console.warn("kriya de hombros:", e); }
+    return refrescoHombros.apply(this, arguments);
+  };
+
   /* ======================= cambio de día =======================
      La kriya, la práctica, la frase y lo demás del día se eligen por la fecha, pero
      solo al dibujar la pantalla. En el celular la app queda abierta de un día para el
@@ -16082,7 +16195,7 @@ Inhalá contando cuatro y sostené cuatro."
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, fotoKriya, textoKriyaWA, vistaClienteHTML,
+    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
     traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE,
     imagenesDe, fotoDe, carruselHTML, ordenNatural };
 })();

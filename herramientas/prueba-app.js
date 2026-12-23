@@ -76,7 +76,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log(JSON.stringify(info), 'clases:', todas.size);
   console.log('SIN REGLA:', faltan.join(' '));
   console.log('EXTERNOS:', [...new Set(ext)].join(' '));
-  /* la kriya del día: 57 días, 57 distintas; y si la app queda abierta, cambia sola al otro día */
+  /* la kriya del día: 57 días, 57 distintas, sin repetir aunque se saque o agregue una; y si la app queda abierta, cambia sola al otro día */
   const pd = await b.newPage({ viewport: { width: 420, height: 900 } });
   pd.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   await pd.route(/script\.google\.com/, r => r.abort());
@@ -88,21 +88,25 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     const e = document.querySelector('#anandaKriya img');
     return { ve: e ? e.alt : '', toca: anandaTaller.kriyaDelDia().titulo };
   });
-  const distintas = await pd.evaluate(() => {
-    state.settings.kriyas = Array.from({ length: 57 }, (_, i) => ({ id: 'K' + i, titulo: 'Kriya ' + i, nombre: 'a.jpg', visible: true,
+  const reparto = await pd.evaluate(() => {
+    const T = anandaTaller, dia = d => new Date(Date.UTC(2026, 11, 24 + d)).toISOString().slice(0, 10);
+    const todas = T.KRIYAS_SERIE.map((k, i) => ({ id: 'K' + i, serie: k.id, titulo: k.titulo, nombre: 'a.jpg', visible: true, fecha: '2026-12-14',
       url: 'https://drive.google.com/file/d/prueba-prueba-prueba-prueba-' + i + '/view' }));
-    renderPublicStore();
-    const v = new Set();
-    /* arranca en un comienzo de vuelta para contar una entera */
-    const ini = Math.floor(Date.now() / 86400000 / 57) * 57;
-    for (let d = 0; d < 57; d++) v.add(anandaTaller.kriyaDelDia(new Date((ini + d) * 86400000).toISOString().slice(0, 10)).id);
-    return v.size;
+    const salen = lista => { state.settings.kriyas = lista; return Array.from({ length: 171 }, (_, d) => T.kriyaDelDia(dia(d)).id); };
+    const seguidas = v => v.some((x, i) => v.slice(Math.max(0, i - 7), i).includes(x));
+    const a = salen(todas), sin = salen(todas.filter(k => k.serie !== 'kb04'));
+    const mas = salen(todas.concat({ id: 'MIA', titulo: 'Mía', nombre: 'm.jpg', url: 'https://x/', visible: true, fecha: dia(10) }));
+    const tipo = id => (todas.find(k => k.id === id) || {}).serie && T.KRIYAS_SERIE.find(s => s.id === todas.find(k => k.id === id).serie).tipo;
+    const r = { vuelta: new Set(a.slice(0, 57)).size, repite: seguidas(a) || seguidas(sin) || seguidas(mas),
+      tipoSeguido: a.some((x, i) => i && tipo(x) === tipo(a[i - 1])), agregarNoMueve: a.slice(0, 11).join() === mas.slice(0, 11).join() };
+    state.settings.kriyas = todas; renderPublicStore();
+    return r;
   });
   const link = await kriyaEnPantalla();
   await pd.clock.runFor(4 * 60000);
   const otroDia = await kriyaEnPantalla();
-  const kriyaOk = distintas === 57 && link.ve === 'Kriya 7' && otroDia.ve === otroDia.toca && !/kriya=/.test(pd.url());
-  console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ distintas, link, otroDia, url: pd.url() }));
+  const kriyaOk = reparto.vuelta === 57 && !reparto.repite && !reparto.tipoSeguido && reparto.agregarNoMueve && /caderas/.test(link.ve) && otroDia.ve.startsWith(otroDia.toca) && otroDia.toca !== link.toca && !/kriya=/.test(pd.url());
+  console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ reparto, link, otroDia, url: pd.url() }));
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
