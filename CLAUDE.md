@@ -2,6 +2,7 @@
 
 - Responder siempre en español, simple y paso a paso. Nunca perder datos guardados (están en Drive, vía Apps Script).
 - La rama `main` es lo que publica GitHub Pages. Los módulos nuevos de `taller.js` van antes de la línea `/* ======================= arranque ======================= */`.
+- Para sumar algo a la tienda, a las pestañas o al catálogo del taller NO se envuelven `renderPublicStore`, `setAdminTab` ni `renderAdminCatalog`: se anota el paso con `alPintarTienda(nombre, paso)`, `PESTANA.antes/despues(fn)` o `CATALOGO_TALLER.despues(fn)` (principio de `taller.js`).
 
 ## Librerías: todo local, nada de CDN
 Desde el 13/12/2026 no se carga nada de cdn.tailwindcss.com, unpkg ni cdnjs. Las copias están en `vendor/` (sacadas de npm, versiones fijas).
