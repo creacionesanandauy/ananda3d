@@ -15,6 +15,50 @@
   const sinAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const LUZ_POR_HORA = 20;
 
+  /* ======================= tienda: un solo enganche =======================
+     renderPublicStore (en index.html) dibuja las tarjetas de la tienda.
+     Todo lo que taller.js le agrega después (stock, ficha, colores, frase,
+     práctica, posteo, orden, me gusta, foto grande, carrusel) se anota acá con
+     alPintarTienda(nombre, paso), en vez de envolver la función otra vez.
+     Los pasos corren en el orden en que se anotan (el orden de este archivo),
+     cada uno con su propio try: si uno falla, los demás siguen. */
+  const PASOS_TIENDA = [];
+  function alPintarTienda(nombre, paso) { PASOS_TIENDA.push({ nombre: nombre, paso: paso }); }
+  const tiendaBase = window.renderPublicStore;
+  if (typeof tiendaBase === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaBase.apply(this, arguments);
+      PASOS_TIENDA.forEach(p => {
+        try { p.paso(); } catch (e) { console.warn(p.nombre + ":", e); }
+      });
+      return r;
+    };
+  }
+
+  /* ======================= capas: un solo enganche por función =======================
+     Para funciones de index.html que varias partes de taller.js necesitan
+     ampliar (cambiar de pestaña, catálogo del taller). En vez de envolver la
+     función una y otra vez, cada parte anota lo suyo:
+       .antes(fn)   corre antes de la original
+       .despues(fn) corre después de la original
+     Orden: igual que cuando se envolvía. Los "antes" corren del último anotado
+     al primero; los "después", del primero al último. No se agrega ningún try:
+     cada paso trae el suyo, así un error se corta en el mismo lugar que antes. */
+  function capas(nombre) {
+    const antes = [], despues = [];
+    const base = window[nombre];
+    if (typeof base === "function") {
+      window[nombre] = function () {
+        for (let i = antes.length - 1; i >= 0; i--) antes[i].apply(this, arguments);
+        base.apply(this, arguments);
+        for (let i = 0; i < despues.length; i++) despues[i].apply(this, arguments);
+      };
+    }
+    return { antes: fn => { antes.push(fn); }, despues: fn => { despues.push(fn); } };
+  }
+  const PESTANA = capas("setAdminTab");
+  const CATALOGO_TALLER = capas("renderAdminCatalog");
+
   /* ======================= costos ======================= */
 
   const porGramo = f => n(f.price) / (n(f.initialGrams) || 1000);
@@ -699,24 +743,20 @@
   }
 
   // 8) catálogo: botón de revisar precios + costo y margen en cada ficha
-  const catalogoOriginal = window.renderAdminCatalog;
-  if (typeof catalogoOriginal === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoOriginal.apply(this, arguments);
-      try {
-        if (!el("anandaBtnPrecios")) {
-          const grid = el("adminCatalogGrid");
-          if (grid) grid.insertAdjacentHTML("beforebegin", `
-            <div class="flex flex-wrap gap-2 mb-2">
-              <button type="button" id="anandaBtnPrecios" onclick="anandaRevisarPrecios()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Revisar precios</button>
-            </div>`);
-        }
-        botonQRTienda();
-        botonCatalogoCompleto();
-        botonesCompartir();
-      } catch (e) {}
-    };
-  }
+  CATALOGO_TALLER.despues(function () {
+    try {
+      if (!el("anandaBtnPrecios")) {
+        const grid = el("adminCatalogGrid");
+        if (grid) grid.insertAdjacentHTML("beforebegin", `
+          <div class="flex flex-wrap gap-2 mb-2">
+            <button type="button" id="anandaBtnPrecios" onclick="anandaRevisarPrecios()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Revisar precios</button>
+          </div>`);
+      }
+      botonQRTienda();
+      botonCatalogoCompleto();
+      botonesCompartir();
+    } catch (e) {}
+  });
 
   /* ======================= ventas, descuentos y stock público ======================= */
 
@@ -885,20 +925,18 @@
     try { safeIcons(); } catch (e) {}
   }
 
-  const tabOriginal = window.setAdminTab;
-  if (typeof tabOriginal === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "ventas") crearPestanaVentas();
-      if (id === "inicio") crearPestanaInicio();
-      tabOriginal.apply(this, arguments);
-      window.__anandaTab = id;
-      try { marcarNav(); } catch (e) {}
-      if (id === "ventas") pintarVentas();
-      if (id === "workshop") { try { cajaRespaldo(); } catch (e) {} }
-      if (id === "inicio") { try { pintarInicio(); } catch (e) {} }
-      if (id === "orders") { try { cajaPresus(); } catch (e) {} }
-    };
-  }
+  PESTANA.antes(function (id) {
+    if (id === "ventas") crearPestanaVentas();
+    if (id === "inicio") crearPestanaInicio();
+  });
+  PESTANA.despues(function (id) {
+    window.__anandaTab = id;
+    try { marcarNav(); } catch (e) {}
+    if (id === "ventas") pintarVentas();
+    if (id === "workshop") { try { cajaRespaldo(); } catch (e) {} }
+    if (id === "inicio") { try { pintarInicio(); } catch (e) {} }
+    if (id === "orders") { try { cajaPresus(); } catch (e) {} }
+  });
 
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
   const nombreMes = m => { const p = String(m).split("-"); return `${MESES[(+p[1] || 1) - 1]} ${p[0]}`; };
@@ -1050,39 +1088,33 @@
     return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-700/40">${s} disponibles</span>`;
   }
 
-  const tiendaOriginal = window.renderPublicStore;
-  if (typeof tiendaOriginal === "function") {
-    window.renderPublicStore = function () {
-      tiendaOriginal.apply(this, arguments);
-      try {
-        if (typeof publicSection !== "undefined" && publicSection !== "stock") return;
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaStock) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art || art.priceMode === "quote") return;
-          card.dataset.anandaStock = "1";
-          const fila = card.querySelector(".flex.items-center.justify-between");
-          if (fila) fila.insertAdjacentHTML("beforebegin",
-            `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
-          if (stockCliente(art) <= 0) {
-            const boton = card.querySelector('[onclick^="addToCart"]');
-            if (boton && boton.parentElement) {
-              boton.parentElement.outerHTML = `
-                <button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)"
-                  class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
-                  <i data-lucide="message-circle" class="w-4 h-4"></i> Encargar por WhatsApp
-                </button>`;
-            }
-          }
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("taller tienda:", e); }
-    };
-  }
+  alPintarTienda("taller tienda", function () {
+    if (typeof publicSection !== "undefined" && publicSection !== "stock") return;
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaStock) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art || art.priceMode === "quote") return;
+      card.dataset.anandaStock = "1";
+      const fila = card.querySelector(".flex.items-center.justify-between");
+      if (fila) fila.insertAdjacentHTML("beforebegin",
+        `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
+      if (stockCliente(art) <= 0) {
+        const boton = card.querySelector('[onclick^="addToCart"]');
+        if (boton && boton.parentElement) {
+          boton.parentElement.outerHTML = `
+            <button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)"
+              class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> Encargar por WhatsApp
+            </button>`;
+        }
+      }
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
   const carritoOriginal = window.addToCart;
   if (typeof carritoOriginal === "function") {
@@ -5568,43 +5600,31 @@
 
   /* ---------- enganches ---------- */
 
-  const tiendaLote = window.renderPublicStore;
-  if (typeof tiendaLote === "function") {
-    window.renderPublicStore = function () {
-      tiendaLote.apply(this, arguments);
-      try {
-        cabeceraTienda();
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaFicha) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art) return;
-          card.dataset.anandaFicha = "1";
-          const h = fichaCliente(art);
-          if (!h) return;
-          const med = card.querySelector('[data-lucide="ruler"]');
-          const destino = med ? med.closest("p") : null;
-          if (destino) destino.insertAdjacentHTML("afterend", h);
-          else {
-            const t = card.querySelector("h3");
-            if (t) t.insertAdjacentHTML("afterend", h);
-          }
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("ficha cliente:", e); }
-    };
-  }
+  alPintarTienda("ficha cliente", function () {
+    cabeceraTienda();
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaFicha) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaFicha = "1";
+      const h = fichaCliente(art);
+      if (!h) return;
+      const med = card.querySelector('[data-lucide="ruler"]');
+      const destino = med ? med.closest("p") : null;
+      if (destino) destino.insertAdjacentHTML("afterend", h);
+      else {
+        const t = card.querySelector("h3");
+        if (t) t.insertAdjacentHTML("afterend", h);
+      }
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
-  const catalogoLote = window.renderAdminCatalog;
-  if (typeof catalogoLote === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoLote.apply(this, arguments);
-      try { fotosCatalogo(); } catch (e) {}
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { fotosCatalogo(); } catch (e) {} });
 
   const edicionLote = window.openEditArticleModal;
   if (typeof edicionLote === "function") {
@@ -5898,40 +5918,28 @@
 
   /* ---------- enganches ---------- */
 
-  const catalogoCol = window.renderAdminCatalog;
-  if (typeof catalogoCol === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoCol.apply(this, arguments);
-      try { botonColores(); } catch (e) { console.warn("colores:", e); }
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { botonColores(); } catch (e) { console.warn("colores:", e); } });
 
-  const tiendaCol = window.renderPublicStore;
-  if (typeof tiendaCol === "function") {
-    window.renderPublicStore = function () {
-      tiendaCol.apply(this, arguments);
-      try {
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaColores) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art) return;
-          card.dataset.anandaColores = "1";
-          const boton = card.querySelector('[onclick^="selectArticleColor"]');
-          let cont = boton ? (boton.closest("div.space-y-1\\.5") || (boton.parentElement && boton.parentElement.parentElement)) : null;
-          if (!cont) cont = [...card.querySelectorAll("p")].find(p => /Sin filamentos disponibles/.test(p.textContent)) || null;
-          if (cont) cont.outerHTML = bloqueColoresCliente(art);
-          const chip = card.querySelector(".flex.justify-end");
-          const extra = stockPorColor(art);
-          if (chip && extra) chip.insertAdjacentHTML("afterend", extra);
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("colores tienda:", e); }
-    };
-  }
+  alPintarTienda("colores tienda", function () {
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaColores) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaColores = "1";
+      const boton = card.querySelector('[onclick^="selectArticleColor"]');
+      let cont = boton ? (boton.closest("div.space-y-1\\.5") || (boton.parentElement && boton.parentElement.parentElement)) : null;
+      if (!cont) cont = [...card.querySelectorAll("p")].find(p => /Sin filamentos disponibles/.test(p.textContent)) || null;
+      if (cont) cont.outerHTML = bloqueColoresCliente(art);
+      const chip = card.querySelector(".flex.justify-end");
+      const extra = stockPorColor(art);
+      if (chip && extra) chip.insertAdjacentHTML("afterend", extra);
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
   // venta rápida: elegir el color que sale
   const vrCol = window.quickSellArticle;
@@ -6199,13 +6207,7 @@
     };
   }
 
-  const tiendaFrase = window.renderPublicStore;
-  if (typeof tiendaFrase === "function") {
-    window.renderPublicStore = function () {
-      tiendaFrase.apply(this, arguments);
-      try { cajaFrase(); } catch (e) { console.warn("frase:", e); }
-    };
-  }
+  alPintarTienda("frase", () => cajaFrase());
 
   /* ======================= la descripción, a la vista en el taller ======================= */
 
@@ -6273,13 +6275,7 @@
     aviso(d ? "Descripción guardada." : "Descripción borrada.", "📝");
   };
 
-  const catalogoDesc = window.renderAdminCatalog;
-  if (typeof catalogoDesc === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoDesc.apply(this, arguments);
-      try { descripcionCatalogo(); } catch (e) { console.warn("descripcion:", e); }
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { descripcionCatalogo(); } catch (e) { console.warn("descripcion:", e); } });
 
 
   /* ======================= práctica diaria y frases de yoga ======================= */
@@ -6761,21 +6757,11 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabPrac = window.setAdminTab;
-  if (typeof tabPrac === "function") {
-    window.setAdminTab = function (id) {
-      tabPrac.apply(this, arguments);
-      if (id === "inicio") { try { botonPracticas(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { botonPracticas(); } catch (e) {} } });
 
-  const tiendaPrac = window.renderPublicStore;
-  if (typeof tiendaPrac === "function") {
-    window.renderPublicStore = function () {
-      tiendaPrac.apply(this, arguments);
-      try { cajaPractica(); } catch (e) { console.warn("practica:", e); }
-    };
-  }
+  /* cajaPractica se llama por su nombre al momento de pintar: así usa la
+     versión más nueva (más abajo le agregan el orden y los me gusta). */
+  alPintarTienda("practica", () => cajaPractica());
 
 
   /* ======================= el tiempo siempre en horas y minutos ======================= */
@@ -6968,14 +6954,8 @@ Inhalá contando cuatro y sostené cuatro."
     try { window.anandaIrA("yoga"); } catch (e) { try { setAdminTab("yoga"); } catch (e2) {} }
   };
 
-  const tabYoga = window.setAdminTab;
-  if (typeof tabYoga === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "yoga") crearPestanaYoga();
-      tabYoga.apply(this, arguments);
-      if (id === "yoga") { try { pintarYoga(); } catch (e) { console.warn("yoga:", e); } }
-    };
-  }
+  PESTANA.antes(id => { if (id === "yoga") crearPestanaYoga(); });
+  PESTANA.despues(id => { if (id === "yoga") { try { pintarYoga(); } catch (e) { console.warn("yoga:", e); } } });
 
 
   /* ======================= citas verificables y sorteo al azar ======================= */
@@ -7489,13 +7469,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { safeIcons(); } catch (e) {}
   }
 
-  const tabReset = window.setAdminTab;
-  if (typeof tabReset === "function") {
-    window.setAdminTab = function (id) {
-      tabReset.apply(this, arguments);
-      if (id === "calc") { try { botonResetCalc(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "calc") { try { botonResetCalc(); } catch (e) {} } });
 
 
   /* ======================= seguridad: candado en el backend y doble factor ======================= */
@@ -7937,14 +7911,8 @@ Inhalá contando cuatro y sostené cuatro."
     ta.classList.toggle("hidden");
   };
 
-  const tabSeg = window.setAdminTab;
-  if (typeof tabSeg === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "seg") crearPestanaSeguridad();
-      tabSeg.apply(this, arguments);
-      if (id === "seg") { try { pintarSeguridad(); } catch (e) { console.warn("seg:", e); } }
-    };
-  }
+  PESTANA.antes(id => { if (id === "seg") crearPestanaSeguridad(); });
+  PESTANA.despues(id => { if (id === "seg") { try { pintarSeguridad(); } catch (e) { console.warn("seg:", e); } } });
 
   window.anandaSeguridad = function () {
     crearPestanaSeguridad();
@@ -8193,13 +8161,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabLetra = window.setAdminTab;
-  if (typeof tabLetra === "function") {
-    window.setAdminTab = function (id) {
-      tabLetra.apply(this, arguments);
-      if (id === "inicio") { try { tarjetaLetra(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { tarjetaLetra(); } catch (e) {} } });
 
 
   /* ======================= el pedido de WhatsApp, cargado solo ======================= */
@@ -8657,13 +8619,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabExtra = window.setAdminTab;
-  if (typeof tabExtra === "function") {
-    window.setAdminTab = function (id) {
-      tabExtra.apply(this, arguments);
-      if (id === "inicio") { try { botonesExtra(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { botonesExtra(); } catch (e) {} } });
 
 
   /* ======================= la imagen para postear en Instagram ======================= */
@@ -9812,14 +9768,7 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   /* el botón en cada producto de la tienda, solo para vos */
-  const gridPosteo = typeof renderPublicStore === "function" ? renderPublicStore : null;
-  if (gridPosteo) {
-    renderPublicStore = function () {
-      const r = gridPosteo.apply(this, arguments);
-      try { botonesPosteoArt(); } catch (e) { console.warn("posteo producto:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("posteo producto", () => botonesPosteoArt());
 
   function botonesPosteoArt() {
     if (!soyYo()) return;
@@ -10083,14 +10032,7 @@ Inhalá contando cuatro y sostené cuatro."
     else panel.insertAdjacentHTML("beforeend", cajaZonasHTML());
   }
 
-  const tabEnvios = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabEnvios) {
-    setAdminTab = function (id) {
-      const r = tabEnvios.apply(this, arguments);
-      try { if (id === "workshop") pintarEnviosPanel(); } catch (e) { console.warn("envios panel:", e); }
-      return r;
-    };
-  }
+  PESTANA.despues(id => { try { if (id === "workshop") pintarEnviosPanel(); } catch (e) { console.warn("envios panel:", e); } });
 
   /* ---------------- el pedido de WhatsApp trae la entrega y el pago ---------------- */
 
@@ -10900,17 +10842,12 @@ Inhalá contando cuatro y sostené cuatro."
     else panel.insertAdjacentHTML("afterbegin", cajaSugeridosHTML());
   }
 
-  const tabBob = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabBob) {
-    setAdminTab = function (id) {
-      const r = tabBob.apply(this, arguments);
-      try {
-        if (id === "orders") pintarSugeridos();
-        if (id === "stock") adornarBobinas();
-      } catch (e) { console.warn("bobinas:", e); }
-      return r;
-    };
-  }
+  PESTANA.despues(function (id) {
+    try {
+      if (id === "orders") pintarSugeridos();
+      if (id === "stock") adornarBobinas();
+    } catch (e) { console.warn("bobinas:", e); }
+  });
 
   /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
   let yendoWA = false;
@@ -12356,14 +12293,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabPedidos = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabPedidos) {
-    setAdminTab = function (id) {
-      const r = tabPedidos.apply(this, arguments);
-      if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} }
-      return r;
-    };
-  }
+  PESTANA.despues(id => { if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} } });
 
 
   /* ======================= modo 100% de descuento =======================
@@ -12584,14 +12514,7 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tiendaCompacta = window.renderPublicStore;
-  if (typeof tiendaCompacta === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCompacta.apply(this, arguments);
-      try { ordenCliente(); } catch (e) {}
-      return r;
-    };
-  }
+  alPintarTienda("cliente compacto", () => { try { ordenCliente(); } catch (e) {} });
 
   const modoCompacto = window.updateModeVisibility;
   if (typeof modoCompacto === "function") {
@@ -12761,14 +12684,7 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tiendaLikes = window.renderPublicStore;
-  if (typeof tiendaLikes === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaLikes.apply(this, arguments);
-      try { ponerLikes(); traerLikes(); } catch (e) {}
-      return r;
-    };
-  }
+  alPintarTienda("me gusta", () => { try { ponerLikes(); traerLikes(); } catch (e) {} });
 
 
   /* ======================= balance: sin cobrar, descuentos y regalos =======================
@@ -13470,17 +13386,12 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tabCalidad = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabCalidad) {
-    setAdminTab = function (id) {
-      const r = tabCalidad.apply(this, arguments);
-      try {
-        if (id === "inicio") calidadEnInicio();
-        if (id === "stock") calidadEnStock();
-      } catch (e) {}
-      return r;
-    };
-  }
+  PESTANA.despues(function (id) {
+    try {
+      if (id === "inicio") calidadEnInicio();
+      if (id === "stock") calidadEnStock();
+    } catch (e) {}
+  });
 
   /* ======================= práctica del día: letra grande y scroll =======================
      Los clientes decían que la letra de la práctica era chica: en la imagen
@@ -13737,14 +13648,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { likesEnInicio(); } catch (e) {}
     return r;
   };
-  const tabLikes = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabLikes) {
-    setAdminTab = function (id) {
-      const r = tabLikes.apply(this, arguments);
-      try { if (id === "inicio") likesEnInicio(); } catch (e) {}
-      return r;
-    };
-  }
+  PESTANA.despues(id => { try { if (id === "inicio") likesEnInicio(); } catch (e) {} });
 
 
   /* ======================= foto completa en el catálogo =======================
@@ -13831,14 +13735,7 @@ Inhalá contando cuatro y sostené cuatro."
   document.addEventListener("keydown", e => { if (e.key === "Escape" && fotoAbierta) cerrarFotoCompleta(false); });
   window.addEventListener("popstate", () => { if (fotoAbierta) cerrarFotoCompleta(true); });
 
-  const tiendaFoto = window.renderPublicStore;
-  if (typeof tiendaFoto === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaFoto.apply(this, arguments);
-      try { marcarFotosTienda(); } catch (e) { console.warn("foto completa:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("foto completa", () => marcarFotosTienda());
 
 
   /* ======================= varias fotos por producto (carrusel) =======================
@@ -14260,23 +14157,9 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tiendaCarrusel = window.renderPublicStore;
-  if (typeof tiendaCarrusel === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCarrusel.apply(this, arguments);
-      try { estilosCarrusel(); carruselTienda(); } catch (e) { console.warn("carrusel tienda:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("carrusel tienda", () => { estilosCarrusel(); carruselTienda(); });
 
-  const tallerCarrusel = window.renderAdminCatalog;
-  if (typeof tallerCarrusel === "function") {
-    window.renderAdminCatalog = function () {
-      const r = tallerCarrusel.apply(this, arguments);
-      try { estilosCarrusel(); carruselTaller(); } catch (e) { console.warn("carrusel taller:", e); }
-      return r;
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { estilosCarrusel(); carruselTaller(); } catch (e) { console.warn("carrusel taller:", e); } });
 
   try { permitirVariasAlCrear(); } catch (e) {}
 
@@ -15189,13 +15072,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { ciUbicar(); } catch (e) {}
   }
 
-  const tiendaJy = window.renderPublicStore;
-  if (typeof tiendaJy === "function") {
-    window.renderPublicStore = function () {
-      tiendaJy.apply(this, arguments);
-      try { cajaJyotish(); } catch (e) { console.warn("jyotish:", e); }
-    };
-  }
+  alPintarTienda("jyotish", () => cajaJyotish());
 
 
   /* ======================= técnica respiratoria del día ======================= */
@@ -15388,13 +15265,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (ancla.nextElementSibling !== r) ancla.after(r);
   }
 
-  const tiendaResp = window.renderPublicStore;
-  if (typeof tiendaResp === "function") {
-    window.renderPublicStore = function () {
-      tiendaResp.apply(this, arguments);
-      try { cajaRespiracion(); } catch (e) { console.warn("respiración:", e); }
-    };
-  }
+  alPintarTienda("respiración", () => cajaRespiracion());
 
 
   /* ======================= Jyotish: el cielo de hoy (tránsitos reales) ======================= */
@@ -15538,14 +15409,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (ancla && ancla.parentElement && ancla.nextElementSibling !== c) ancla.after(c);
   }
 
-  const tiendaCielo = window.renderPublicStore;
-  if (typeof tiendaCielo === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCielo.apply(this, arguments);
-      try { cajaCielo(); } catch (e) { console.warn("cielo:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("cielo", () => cajaCielo());
   /* ======================= tienda: pestañas «Catálogos» y «Yoga, Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
@@ -15843,7 +15707,7 @@ Inhalá contando cuatro y sostené cuatro."
       return r;
     };
   }
-  window.renderPublicStore = conPestanas(window.renderPublicStore);
+  alPintarTienda("pestañas", conPestanas(() => {}));
   cajaPractica = conPestanas(cajaPractica);
   cajaFrase = conPestanas(cajaFrase);
   pintarKriyaTienda = conPestanas(pintarKriyaTienda);
