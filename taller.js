@@ -12555,15 +12555,17 @@ Inhalá contando cuatro y sostené cuatro."
     return tipo + ":" + String(id || "").replace(/[^\w\-.]/g, "").slice(0, 80);
   }
 
+  /* el Apps Script solo acepta frase, practica, kriya, clase y art: las respiraciones, Jyotish y
+     Gendai Reiki van como "practica:resp-…", "practica:jy-…" y "practica:reiki-…" */
   function claveDe(tipo) {
     try {
       if (tipo === "frase") { const f = fraseDelDia(); return f ? claveLimpia("frase", hashTexto(f.texto)) : ""; }
       if (tipo === "practica") { const p = practicaDelDia(); return p ? claveLimpia("practica", hashTexto(p.titulo)) : ""; }
       if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
       if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
-      if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("respiracion", jyClave(l.archivo)) : ""; }
+      if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("practica", "resp-" + jyClave(l.archivo)) : ""; }
       if (tipo === "reiki") { const l = reikiDelDia(); return l ? claveLimpia("practica", "reiki-" + jyClave(l.archivo)) : ""; }
-      if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("jyotish", jyClave(l.archivo)) : ""; }
+      if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("practica", "jy-" + jyClave(l.archivo)) : ""; }
     } catch (e) {}
     return "";
   }
@@ -12618,8 +12620,32 @@ Inhalá contando cuatro y sostené cuatro."
     likesPedidos = true;
     try {
       const r = await gas("obtenerLikes");
-      if (r && r.ok && r.likes) { LIKES = r.likes; ponerLikes(); }
+      if (r && r.ok && r.likes) { LIKES = r.likes; ponerLikes(); recuperarLikes(); }
     } catch (e) { likesPedidos = false; }
+  }
+
+  /* hasta el 23/12/2026 los de respiraciones y Jyotish no se contaban, pero quedaron marcados
+     en el teléfono de cada persona: se mandan de nuevo, una sola vez, con la clave que sirve */
+  let recuperando = false;
+  async function recuperarLikes() {
+    if (recuperando) return;
+    recuperando = true;
+    const nueva = k => k.replace(/^respiracion:/, "practica:resp-").replace(/^jyotish:/, "practica:jy-");
+    try {
+      for (const vieja of Object.keys(misLikes()).filter(k => nueva(k) !== k)) {
+        const k = nueva(vieja);
+        if (!misLikes()[k]) {
+          const r = await gas("darLike", k, 1, miQuien());
+          if (!r || !r.ok) break;            /* sin señal o frenado: queda para la próxima visita */
+          LIKES[k] = n(r.total);
+        }
+        const m = misLikes();
+        delete m[vieja]; m[k] = 1;
+        guardarMios(m);
+      }
+    } catch (e) { console.warn("recuperar me gusta:", e); }
+    recuperando = false;
+    ponerLikes();
   }
 
   /* quién da el me gusta: un código al azar de este teléfono y, si quiere, su nombre.
@@ -13544,13 +13570,12 @@ Inhalá contando cuatro y sostené cuatro."
     try { [...practicas(), ...practicasBase()].forEach(p => p && pon(claveLimpia("practica", hashTexto(p.titulo)), "Práctica", p.titulo)); } catch (e) {}
     try { kriyas().forEach(k => pon(claveLimpia("kriya", k.id), "Ilustración", k.titulo || k.nombre)); } catch (e) {}
     try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
-    try { if (!jyLista) jyCargar(); } catch (e) {}
-    try { if (!respLista) respCargar(); (respLista || []).forEach(x => pon(claveLimpia("respiracion", jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
-    try { if (!reikiLista) reikiCargar(); (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
-    try { (jyLista || []).forEach(x => pon(claveLimpia("jyotish", jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
+    try { (respLista || []).forEach(x => pon(claveLimpia("practica", "resp-" + jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
+    try { (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
+    try { (jyLista || []).forEach(x => pon(claveLimpia("practica", "jy-" + jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     return N;
   }
-  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración" };
+  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración", reiki: "Gendai Reiki" };
 
   function armarReporteLikes(likes, quien) {
     const N = nombresDeClaves();
@@ -13619,6 +13644,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaReporteLikes = async function () {
     abrirModal("Reporte de me gusta", `<div id="anandaLikesCuerpo" class="space-y-3"><p class="text-[11px] text-zinc-400">Cargando…</p></div>`,
       `<button onclick="anandaCerrarModalT()" class="flex-1 px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
+    await Promise.all([jyCargar(), respCargar(), reikiCargar()]);   /* para saber el título de cada lámina */
     let r = null;
     try {
       if (typeof adminToken !== "undefined" && adminToken) r = await gas("obtenerReporteLikes", adminToken);
@@ -15422,8 +15448,6 @@ Inhalá contando cuatro y sostené cuatro."
      Sale una por día desde el 23/12/2026, intercaladas: un día práctica y al otro frase, cada grupo en su orden. */
 
   let reikiLista = null, reikiPidiendo = null;
-
-  /* el me gusta va como "practica:reiki-g01": el Apps Script solo acepta frase, practica, kriya, clase y art */
 
   function reikiCargar() {
     if (reikiLista) return Promise.resolve(reikiLista);
