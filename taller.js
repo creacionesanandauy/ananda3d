@@ -15,6 +15,50 @@
   const sinAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const LUZ_POR_HORA = 20;
 
+  /* ======================= tienda: un solo enganche =======================
+     renderPublicStore (en index.html) dibuja las tarjetas de la tienda.
+     Todo lo que taller.js le agrega después (stock, ficha, colores, frase,
+     práctica, posteo, orden, me gusta, foto grande, carrusel) se anota acá con
+     alPintarTienda(nombre, paso), en vez de envolver la función otra vez.
+     Los pasos corren en el orden en que se anotan (el orden de este archivo),
+     cada uno con su propio try: si uno falla, los demás siguen. */
+  const PASOS_TIENDA = [];
+  function alPintarTienda(nombre, paso) { PASOS_TIENDA.push({ nombre: nombre, paso: paso }); }
+  const tiendaBase = window.renderPublicStore;
+  if (typeof tiendaBase === "function") {
+    window.renderPublicStore = function () {
+      const r = tiendaBase.apply(this, arguments);
+      PASOS_TIENDA.forEach(p => {
+        try { p.paso(); } catch (e) { console.warn(p.nombre + ":", e); }
+      });
+      return r;
+    };
+  }
+
+  /* ======================= capas: un solo enganche por función =======================
+     Para funciones de index.html que varias partes de taller.js necesitan
+     ampliar (cambiar de pestaña, catálogo del taller). En vez de envolver la
+     función una y otra vez, cada parte anota lo suyo:
+       .antes(fn)   corre antes de la original
+       .despues(fn) corre después de la original
+     Orden: igual que cuando se envolvía. Los "antes" corren del último anotado
+     al primero; los "después", del primero al último. No se agrega ningún try:
+     cada paso trae el suyo, así un error se corta en el mismo lugar que antes. */
+  function capas(nombre) {
+    const antes = [], despues = [];
+    const base = window[nombre];
+    if (typeof base === "function") {
+      window[nombre] = function () {
+        for (let i = antes.length - 1; i >= 0; i--) antes[i].apply(this, arguments);
+        base.apply(this, arguments);
+        for (let i = 0; i < despues.length; i++) despues[i].apply(this, arguments);
+      };
+    }
+    return { antes: fn => { antes.push(fn); }, despues: fn => { despues.push(fn); } };
+  }
+  const PESTANA = capas("setAdminTab");
+  const CATALOGO_TALLER = capas("renderAdminCatalog");
+
   /* ======================= costos ======================= */
 
   const porGramo = f => n(f.price) / (n(f.initialGrams) || 1000);
@@ -699,24 +743,20 @@
   }
 
   // 8) catálogo: botón de revisar precios + costo y margen en cada ficha
-  const catalogoOriginal = window.renderAdminCatalog;
-  if (typeof catalogoOriginal === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoOriginal.apply(this, arguments);
-      try {
-        if (!el("anandaBtnPrecios")) {
-          const grid = el("adminCatalogGrid");
-          if (grid) grid.insertAdjacentHTML("beforebegin", `
-            <div class="flex flex-wrap gap-2 mb-2">
-              <button type="button" id="anandaBtnPrecios" onclick="anandaRevisarPrecios()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Revisar precios</button>
-            </div>`);
-        }
-        botonQRTienda();
-        botonCatalogoCompleto();
-        botonesCompartir();
-      } catch (e) {}
-    };
-  }
+  CATALOGO_TALLER.despues(function () {
+    try {
+      if (!el("anandaBtnPrecios")) {
+        const grid = el("adminCatalogGrid");
+        if (grid) grid.insertAdjacentHTML("beforebegin", `
+          <div class="flex flex-wrap gap-2 mb-2">
+            <button type="button" id="anandaBtnPrecios" onclick="anandaRevisarPrecios()" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Revisar precios</button>
+          </div>`);
+      }
+      botonQRTienda();
+      botonCatalogoCompleto();
+      botonesCompartir();
+    } catch (e) {}
+  });
 
   /* ======================= ventas, descuentos y stock público ======================= */
 
@@ -885,20 +925,18 @@
     try { safeIcons(); } catch (e) {}
   }
 
-  const tabOriginal = window.setAdminTab;
-  if (typeof tabOriginal === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "ventas") crearPestanaVentas();
-      if (id === "inicio") crearPestanaInicio();
-      tabOriginal.apply(this, arguments);
-      window.__anandaTab = id;
-      try { marcarNav(); } catch (e) {}
-      if (id === "ventas") pintarVentas();
-      if (id === "workshop") { try { cajaRespaldo(); } catch (e) {} }
-      if (id === "inicio") { try { pintarInicio(); } catch (e) {} }
-      if (id === "orders") { try { cajaPresus(); } catch (e) {} }
-    };
-  }
+  PESTANA.antes(function (id) {
+    if (id === "ventas") crearPestanaVentas();
+    if (id === "inicio") crearPestanaInicio();
+  });
+  PESTANA.despues(function (id) {
+    window.__anandaTab = id;
+    try { marcarNav(); } catch (e) {}
+    if (id === "ventas") pintarVentas();
+    if (id === "workshop") { try { cajaRespaldo(); } catch (e) {} }
+    if (id === "inicio") { try { pintarInicio(); } catch (e) {} }
+    if (id === "orders") { try { cajaPresus(); } catch (e) {} }
+  });
 
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
   const nombreMes = m => { const p = String(m).split("-"); return `${MESES[(+p[1] || 1) - 1]} ${p[0]}`; };
@@ -1050,39 +1088,33 @@
     return `<span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-950/50 text-emerald-300 border border-emerald-700/40">${s} disponibles</span>`;
   }
 
-  const tiendaOriginal = window.renderPublicStore;
-  if (typeof tiendaOriginal === "function") {
-    window.renderPublicStore = function () {
-      tiendaOriginal.apply(this, arguments);
-      try {
-        if (typeof publicSection !== "undefined" && publicSection !== "stock") return;
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaStock) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art || art.priceMode === "quote") return;
-          card.dataset.anandaStock = "1";
-          const fila = card.querySelector(".flex.items-center.justify-between");
-          if (fila) fila.insertAdjacentHTML("beforebegin",
-            `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
-          if (stockCliente(art) <= 0) {
-            const boton = card.querySelector('[onclick^="addToCart"]');
-            if (boton && boton.parentElement) {
-              boton.parentElement.outerHTML = `
-                <button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)"
-                  class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
-                  <i data-lucide="message-circle" class="w-4 h-4"></i> Encargar por WhatsApp
-                </button>`;
-            }
-          }
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("taller tienda:", e); }
-    };
-  }
+  alPintarTienda("taller tienda", function () {
+    if (typeof publicSection !== "undefined" && publicSection !== "stock") return;
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaStock) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art || art.priceMode === "quote") return;
+      card.dataset.anandaStock = "1";
+      const fila = card.querySelector(".flex.items-center.justify-between");
+      if (fila) fila.insertAdjacentHTML("beforebegin",
+        `<div class="flex justify-end">${etiquetaStock(art)}</div>`);
+      if (stockCliente(art) <= 0) {
+        const boton = card.querySelector('[onclick^="addToCart"]');
+        if (boton && boton.parentElement) {
+          boton.parentElement.outerHTML = `
+            <button data-a="${esc(art.id)}" onclick="openQuoteModal(this.dataset.a)"
+              class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> Encargar por WhatsApp
+            </button>`;
+        }
+      }
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
   const carritoOriginal = window.addToCart;
   if (typeof carritoOriginal === "function") {
@@ -5568,43 +5600,31 @@
 
   /* ---------- enganches ---------- */
 
-  const tiendaLote = window.renderPublicStore;
-  if (typeof tiendaLote === "function") {
-    window.renderPublicStore = function () {
-      tiendaLote.apply(this, arguments);
-      try {
-        cabeceraTienda();
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaFicha) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art) return;
-          card.dataset.anandaFicha = "1";
-          const h = fichaCliente(art);
-          if (!h) return;
-          const med = card.querySelector('[data-lucide="ruler"]');
-          const destino = med ? med.closest("p") : null;
-          if (destino) destino.insertAdjacentHTML("afterend", h);
-          else {
-            const t = card.querySelector("h3");
-            if (t) t.insertAdjacentHTML("afterend", h);
-          }
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("ficha cliente:", e); }
-    };
-  }
+  alPintarTienda("ficha cliente", function () {
+    cabeceraTienda();
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaFicha) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaFicha = "1";
+      const h = fichaCliente(art);
+      if (!h) return;
+      const med = card.querySelector('[data-lucide="ruler"]');
+      const destino = med ? med.closest("p") : null;
+      if (destino) destino.insertAdjacentHTML("afterend", h);
+      else {
+        const t = card.querySelector("h3");
+        if (t) t.insertAdjacentHTML("afterend", h);
+      }
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
-  const catalogoLote = window.renderAdminCatalog;
-  if (typeof catalogoLote === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoLote.apply(this, arguments);
-      try { fotosCatalogo(); } catch (e) {}
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { fotosCatalogo(); } catch (e) {} });
 
   const edicionLote = window.openEditArticleModal;
   if (typeof edicionLote === "function") {
@@ -5898,40 +5918,28 @@
 
   /* ---------- enganches ---------- */
 
-  const catalogoCol = window.renderAdminCatalog;
-  if (typeof catalogoCol === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoCol.apply(this, arguments);
-      try { botonColores(); } catch (e) { console.warn("colores:", e); }
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { botonColores(); } catch (e) { console.warn("colores:", e); } });
 
-  const tiendaCol = window.renderPublicStore;
-  if (typeof tiendaCol === "function") {
-    window.renderPublicStore = function () {
-      tiendaCol.apply(this, arguments);
-      try {
-        const grid = el("publicGrid");
-        if (!grid) return;
-        grid.querySelectorAll(":scope > div").forEach(card => {
-          if (card.dataset.anandaColores) return;
-          const ref = card.querySelector("[data-a]");
-          if (!ref) return;
-          const art = state.articles.find(a => a.id === ref.dataset.a);
-          if (!art) return;
-          card.dataset.anandaColores = "1";
-          const boton = card.querySelector('[onclick^="selectArticleColor"]');
-          let cont = boton ? (boton.closest("div.space-y-1\\.5") || (boton.parentElement && boton.parentElement.parentElement)) : null;
-          if (!cont) cont = [...card.querySelectorAll("p")].find(p => /Sin filamentos disponibles/.test(p.textContent)) || null;
-          if (cont) cont.outerHTML = bloqueColoresCliente(art);
-          const chip = card.querySelector(".flex.justify-end");
-          const extra = stockPorColor(art);
-          if (chip && extra) chip.insertAdjacentHTML("afterend", extra);
-        });
-        try { safeIcons(); } catch (e) {}
-      } catch (e) { console.warn("colores tienda:", e); }
-    };
-  }
+  alPintarTienda("colores tienda", function () {
+    const grid = el("publicGrid");
+    if (!grid) return;
+    grid.querySelectorAll(":scope > div").forEach(card => {
+      if (card.dataset.anandaColores) return;
+      const ref = card.querySelector("[data-a]");
+      if (!ref) return;
+      const art = state.articles.find(a => a.id === ref.dataset.a);
+      if (!art) return;
+      card.dataset.anandaColores = "1";
+      const boton = card.querySelector('[onclick^="selectArticleColor"]');
+      let cont = boton ? (boton.closest("div.space-y-1\\.5") || (boton.parentElement && boton.parentElement.parentElement)) : null;
+      if (!cont) cont = [...card.querySelectorAll("p")].find(p => /Sin filamentos disponibles/.test(p.textContent)) || null;
+      if (cont) cont.outerHTML = bloqueColoresCliente(art);
+      const chip = card.querySelector(".flex.justify-end");
+      const extra = stockPorColor(art);
+      if (chip && extra) chip.insertAdjacentHTML("afterend", extra);
+    });
+    try { safeIcons(); } catch (e) {}
+  });
 
   // venta rápida: elegir el color que sale
   const vrCol = window.quickSellArticle;
@@ -6199,13 +6207,7 @@
     };
   }
 
-  const tiendaFrase = window.renderPublicStore;
-  if (typeof tiendaFrase === "function") {
-    window.renderPublicStore = function () {
-      tiendaFrase.apply(this, arguments);
-      try { cajaFrase(); } catch (e) { console.warn("frase:", e); }
-    };
-  }
+  alPintarTienda("frase", () => cajaFrase());
 
   /* ======================= la descripción, a la vista en el taller ======================= */
 
@@ -6273,13 +6275,7 @@
     aviso(d ? "Descripción guardada." : "Descripción borrada.", "📝");
   };
 
-  const catalogoDesc = window.renderAdminCatalog;
-  if (typeof catalogoDesc === "function") {
-    window.renderAdminCatalog = function () {
-      catalogoDesc.apply(this, arguments);
-      try { descripcionCatalogo(); } catch (e) { console.warn("descripcion:", e); }
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { descripcionCatalogo(); } catch (e) { console.warn("descripcion:", e); } });
 
 
   /* ======================= práctica diaria y frases de yoga ======================= */
@@ -6503,6 +6499,9 @@
     {"titulo": "🌿 PRÁCTICA DE HOY VOLVER A LOS MOMENTOS BONITOS", "min": 5, "tipo": "Respiración", "cuerpo": "¿Sabías que recordar experiencias agradables también puede ser una forma de ejercitar nuestro cerebro?\n\nEvocar momentos felices activa redes neuronales vinculadas a la memoria y las emociones, y puede favorecer nuestro bienestar.\n\n✨ Hoy vamos a regalarle un momento de bienestar a nuestra materia gris.\n\n1. Buscá un lugar tranquilo. Cerrá los ojos y realizá tres respiraciones suaves y profundas.\n2. Colocá una mano sobre el pecho. Sentí el contacto de tu mano y llevá allí tu atención.\n3. Traé a tu memoria tres momentos bonitos de tu vida: una carcajada, un abrazo, un viaje, una tarde de sol, una persona querida.\n4. Elegí uno y volvé a él. Recordá los detalles, los sonidos, las sensaciones y, sobre todo, cómo te sentías.\n5. Mientras conectás con esa emoción agradable, ejercé una suave presión de tu mano sobre el pecho. Respirá tranquilamente y permitite habitar ese bienestar.\n\n🌱 Este gesto será tu anclaje: cada vez que necesites recuperar un poquito de calma, alegría o gratitud, podrás volver a colocar tu mano en el pecho y evocar esa sensación.\n\n❤️ Cuidar nuestra memoria también es cuidar nuestra historia. Regalarnos momentos agradables es una manera de cultivar bienestar y vitalidad a lo largo de la vida.\n\nHay recuerdos que merecen ser visitados más seguido."}
   ];
 
+  /* cómo se muestra el tipo: el reiki de Ananda es Gendai Reiki. Guardado sigue siendo "Reiki" */
+  function tipoVer(t) { return t === "Reiki" ? "Gendai Reiki" : (t || ""); }
+
   function practicasBase() {
     const L = PRACTICAS_WA.map((p, i) => ({
       id: "wa" + (i + 1), titulo: p.titulo, min: p.min, tipo: p.tipo, pasos: [], cuerpo: p.cuerpo
@@ -6565,8 +6564,8 @@
     if (!p) return "";
     const L = [];
     L.push("🧘 Práctica del día — " + p.titulo);
-    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
-    else if (p.tipo) L.push(p.tipo);
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""));
+    else if (p.tipo) L.push(tipoVer(p.tipo));
     L.push("");
     p.pasos.forEach((s, i) => L.push((i + 1) + ". " + s));
     L.push("");
@@ -6603,7 +6602,7 @@
           ${p.min ? `<span class="ml-auto text-[11px] font-bold text-emerald-950 bg-emerald-400 rounded-full px-2 py-0.5">${esc(minutosTexto(p.min))}</span>` : ""}
         </div>
         <p class="text-sm sm:text-base text-zinc-100 font-bold leading-snug">Práctica del día · ${esc(p.titulo)}</p>
-        ${p.tipo ? `<p class="text-[11px] text-emerald-300/80 mt-0.5">${esc(p.tipo)}</p>` : ""}
+        ${p.tipo ? `<p class="text-[11px] text-emerald-300/80 mt-0.5">${esc(tipoVer(p.tipo))}</p>` : ""}
         <ol class="list-decimal ml-5 mt-2 space-y-1 text-xs sm:text-sm text-zinc-300">${pasos}</ol>
         <div class="flex items-center gap-2 mt-3">
           <button onclick="anandaCompartirPractica()" class="px-3 py-1.5 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir la práctica</button>
@@ -6631,7 +6630,7 @@
           <div class="min-w-0 flex-1">
             <p class="font-bold text-zinc-100 leading-snug">${esc(p.titulo || "(sin título)")}</p>
             <p class="text-[11px] text-zinc-500 mt-0.5">
-              ${p.min ? esc(minutosTexto(p.min)) : "sin duración"}${p.tipo ? " · " + esc(p.tipo) : ""} · ${pasos.length} paso(s)${i === hoy ? " · es la de hoy" : ""}
+              ${p.min ? esc(minutosTexto(p.min)) : "sin duración"}${p.tipo ? " · " + esc(tipoVer(p.tipo)) : ""} · ${pasos.length} paso(s)${i === hoy ? " · es la de hoy" : ""}
             </p>
           </div>
           <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
@@ -6674,7 +6673,7 @@
     const p = L.find(x => x.id === id) || { id: "", titulo: "", min: 3, tipo: "Respiración", pasos: [] };
     window.__pracId = p.id || "";
     const tipos = ["Respiración", "Yoga", "Mindfulness", "Reiki", "Gratitud", "Otra"];
-    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(t)}</option>`).join("");
+    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(tipoVer(t))}</option>`).join("");
     abrirModal(p.id ? "Editar la práctica" : "Nueva práctica", `
       <div>
         <label class="block text-[11px] text-zinc-400 mb-1">Título</label>
@@ -6761,21 +6760,11 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabPrac = window.setAdminTab;
-  if (typeof tabPrac === "function") {
-    window.setAdminTab = function (id) {
-      tabPrac.apply(this, arguments);
-      if (id === "inicio") { try { botonPracticas(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { botonPracticas(); } catch (e) {} } });
 
-  const tiendaPrac = window.renderPublicStore;
-  if (typeof tiendaPrac === "function") {
-    window.renderPublicStore = function () {
-      tiendaPrac.apply(this, arguments);
-      try { cajaPractica(); } catch (e) { console.warn("practica:", e); }
-    };
-  }
+  /* cajaPractica se llama por su nombre al momento de pintar: así usa la
+     versión más nueva (más abajo le agregan el orden y los me gusta). */
+  alPintarTienda("practica", () => cajaPractica());
 
 
   /* ======================= el tiempo siempre en horas y minutos ======================= */
@@ -6867,7 +6856,7 @@ Inhalá contando cuatro y sostené cuatro."
           <div class="min-w-0 flex-1">
             <p class="font-bold text-zinc-100 text-sm leading-snug">${esc(p.titulo || "(sin título)")}</p>
             <p class="text-[11px] text-zinc-500 mt-0.5">
-              ${p.tipo ? `<span class="text-emerald-300/90">${esc(p.tipo)}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · ${pasos.length} paso(s)${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
+              ${p.tipo ? `<span class="text-emerald-300/90">${esc(tipoVer(p.tipo))}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · ${pasos.length} paso(s)${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
             </p>
           </div>
           <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
@@ -6888,7 +6877,7 @@ Inhalá contando cuatro y sostené cuatro."
     const porTipo = {};
     L.forEach(p => { const t = p.tipo || "Otra"; porTipo[t] = (porTipo[t] || 0) + 1; });
     const chips = ["Todas"].concat(TIPOS_PRAC.filter(t => porTipo[t]))
-      .map(t => `<button onclick="anandaPracFiltro('${esc(t)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${t === filtro ? "bg-emerald-600 text-white" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}">${esc(t)}${t === "Todas" ? ` ${L.length}` : ` ${porTipo[t]}`}</button>`)
+      .map(t => `<button onclick="anandaPracFiltro('${esc(t)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold ${t === filtro ? "bg-emerald-600 text-white" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"}">${esc(tipoVer(t))}${t === "Todas" ? ` ${L.length}` : ` ${porTipo[t]}`}</button>`)
       .join("");
     const mostrar = filtro === "Todas" ? L : L.filter(p => (p.tipo || "Otra") === filtro);
     const fichas = mostrar.length
@@ -6899,7 +6888,7 @@ Inhalá contando cuatro y sostené cuatro."
       <div class="card-dark rounded-2xl p-3.5 space-y-3">
         <div class="flex items-start gap-2">
           <div class="min-w-0 flex-1">
-            <h2 class="text-sm font-bold text-white">Prácticas de yoga y reiki</h2>
+            <h2 class="text-sm font-bold text-white">Prácticas de yoga y Gendai Reiki</h2>
             <p class="text-[11px] text-zinc-400 mt-0.5">Tu base de prácticas. La tienda muestra una por día, igual para todos tus clientes, y recorre toda la lista antes de repetir.</p>
           </div>
           <button onclick="anandaPracticaEditar('')" class="shrink-0 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Cargar práctica</button>
@@ -6953,7 +6942,7 @@ Inhalá contando cuatro y sostené cuatro."
         <div class="rounded-xl border ${k === 0 ? "border-emerald-700/60 bg-emerald-950/20" : "border-zinc-800 bg-zinc-900/40"} p-2.5">
           <p class="text-[11px] text-zinc-500">${k === 0 ? "Hoy" : (k === 1 ? "Mañana" : iso.split("-").reverse().join("/"))}</p>
           <p class="font-bold text-zinc-100 leading-snug">${esc(p.titulo)}</p>
-          <p class="text-[11px] text-zinc-500">${p.tipo ? esc(p.tipo) + " · " : ""}${esc(minutosTexto(p.min))}</p>
+          <p class="text-[11px] text-zinc-500">${p.tipo ? esc(tipoVer(p.tipo)) + " · " : ""}${esc(minutosTexto(p.min))}</p>
           ${fr ? `<p class="text-[11px] text-purple-300/80 mt-1 leading-snug">“${esc(fr.texto)}”</p>` : ""}
         </div>`);
     }
@@ -6968,14 +6957,8 @@ Inhalá contando cuatro y sostené cuatro."
     try { window.anandaIrA("yoga"); } catch (e) { try { setAdminTab("yoga"); } catch (e2) {} }
   };
 
-  const tabYoga = window.setAdminTab;
-  if (typeof tabYoga === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "yoga") crearPestanaYoga();
-      tabYoga.apply(this, arguments);
-      if (id === "yoga") { try { pintarYoga(); } catch (e) { console.warn("yoga:", e); } }
-    };
-  }
+  PESTANA.antes(id => { if (id === "yoga") crearPestanaYoga(); });
+  PESTANA.despues(id => { if (id === "yoga") { try { pintarYoga(); } catch (e) { console.warn("yoga:", e); } } });
 
 
   /* ======================= citas verificables y sorteo al azar ======================= */
@@ -7489,13 +7472,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { safeIcons(); } catch (e) {}
   }
 
-  const tabReset = window.setAdminTab;
-  if (typeof tabReset === "function") {
-    window.setAdminTab = function (id) {
-      tabReset.apply(this, arguments);
-      if (id === "calc") { try { botonResetCalc(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "calc") { try { botonResetCalc(); } catch (e) {} } });
 
 
   /* ======================= seguridad: candado en el backend y doble factor ======================= */
@@ -7937,14 +7914,8 @@ Inhalá contando cuatro y sostené cuatro."
     ta.classList.toggle("hidden");
   };
 
-  const tabSeg = window.setAdminTab;
-  if (typeof tabSeg === "function") {
-    window.setAdminTab = function (id) {
-      if (id === "seg") crearPestanaSeguridad();
-      tabSeg.apply(this, arguments);
-      if (id === "seg") { try { pintarSeguridad(); } catch (e) { console.warn("seg:", e); } }
-    };
-  }
+  PESTANA.antes(id => { if (id === "seg") crearPestanaSeguridad(); });
+  PESTANA.despues(id => { if (id === "seg") { try { pintarSeguridad(); } catch (e) { console.warn("seg:", e); } } });
 
   window.anandaSeguridad = function () {
     crearPestanaSeguridad();
@@ -8193,13 +8164,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabLetra = window.setAdminTab;
-  if (typeof tabLetra === "function") {
-    window.setAdminTab = function (id) {
-      tabLetra.apply(this, arguments);
-      if (id === "inicio") { try { tarjetaLetra(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { tarjetaLetra(); } catch (e) {} } });
 
 
   /* ======================= el pedido de WhatsApp, cargado solo ======================= */
@@ -8657,13 +8622,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabExtra = window.setAdminTab;
-  if (typeof tabExtra === "function") {
-    window.setAdminTab = function (id) {
-      tabExtra.apply(this, arguments);
-      if (id === "inicio") { try { botonesExtra(); } catch (e) {} }
-    };
-  }
+  PESTANA.despues(id => { if (id === "inicio") { try { botonesExtra(); } catch (e) {} } });
 
 
   /* ======================= la imagen para postear en Instagram ======================= */
@@ -8738,7 +8697,7 @@ Inhalá contando cuatro y sostené cuatro."
       x.font = "700 56px " + fuente;
       envolver(x, p.titulo, L - 160).forEach(l =>
         bloque.push({ t: l, f: "700 56px " + fuente, col: "#fafafa", alto: 68, al: "center" }));
-      const meta = [p.tipo, minutosTexto(p.min)].filter(Boolean).join("  ·  ");
+      const meta = [tipoVer(p.tipo), minutosTexto(p.min)].filter(Boolean).join("  ·  ");
       if (meta) bloque.push({ t: meta, f: "400 30px " + fuente, col: "#9FE1CB", alto: 72, al: "center" });
       x.font = "400 34px " + fuente;
       p.pasos.slice(0, 4).forEach((s2, i) => {
@@ -8791,10 +8750,10 @@ Inhalá contando cuatro y sostené cuatro."
       const p = practicaDelDia();
       if (!p) return "";
       const T = ["🧘 Práctica del día · " + p.titulo];
-      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""));
       T.push("");
       p.pasos.forEach((s, i) => T.push((i + 1) + ". " + s));
-      T.push("", "Un presente de " + MARCA + " 🪷", "", "#yoga #mindfulness #reiki #respiración #montevideo #uruguay #impresion3d");
+      T.push("", "Un presente de " + MARCA + " 🪷", "", "#yoga #mindfulness #gendaireiki #reiki #respiración #montevideo #uruguay #impresion3d");
       return T.join("\n");
     }
     const f = fraseDelDia();
@@ -8917,7 +8876,7 @@ Inhalá contando cuatro y sostené cuatro."
         <a id="anandaPracFirma" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
           class="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-emerald-800/40 text-purple-300 hover:text-purple-200">
           <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
-          <span class="text-[11px] leading-snug">Las prácticas son de <strong>@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+          <span class="text-[11px] leading-snug">Las prácticas son de <strong>@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, Gendai Reiki y meditación en Montevideo</span></span>
         </a>`);
     } catch (e) { console.warn("firma yoga:", e); }
   };
@@ -8928,8 +8887,8 @@ Inhalá contando cuatro y sostené cuatro."
     if (!p) return "";
     const L = [];
     L.push("🧘 Práctica del día — " + p.titulo);
-    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
-    else if (p.tipo) L.push(p.tipo);
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""));
+    else if (p.tipo) L.push(tipoVer(p.tipo));
     L.push("");
     p.pasos.forEach((s, i) => L.push((i + 1) + ". " + s));
     L.push("");
@@ -8961,7 +8920,7 @@ Inhalá contando cuatro y sostené cuatro."
       ? { logo: "logo.png?v=2", user: IG_USER, nombre: MARCA,
           tags: "#impresion3d #montevideo #uruguay #hechoamano #regalos" }
       : { logo: "logo-yoga.png?v=1", user: IG_YOGA, nombre: "Yoga Ananda",
-          tags: "#yoga #reiki #mindfulness #meditacion #montevideo #uruguay" };
+          tags: "#yoga #gendaireiki #reiki #mindfulness #meditacion #montevideo #uruguay" };
   }
 
   cargarLogo = function (cual) {
@@ -8979,7 +8938,7 @@ Inhalá contando cuatro y sostené cuatro."
       const p = practicaDelDia();
       if (!p) return "";
       const T = ["🧘 Práctica del día · " + p.titulo];
-      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+      if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""));
       T.push("");
       p.pasos.forEach((s, i) => T.push((i + 1) + ". " + s));
       T.push("", M.nombre + " 🪷", "instagram.com/" + M.user, "", M.tags);
@@ -9100,7 +9059,7 @@ Inhalá contando cuatro y sostené cuatro."
   textoPractica = function (p) {
     if (!tieneCuerpo(p)) return txtCuerpo.apply(this, arguments);
     const L = ["🧘 " + p.titulo];
-    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""));
+    if (p.min) L.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""));
     L.push("");
     L.push(cuerpoConGracias(p));
     L.push("");
@@ -9116,7 +9075,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!tieneCuerpo(p)) return postCuerpo.apply(this, arguments);
     const M = marcaPosteo();
     const T = [p.titulo, ""];
-    if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + p.tipo : ""), "");
+    if (p.min) T.push(minutosTexto(p.min) + (p.tipo ? " · " + tipoVer(p.tipo) : ""), "");
     T.push(cuerpoConGracias(p), "", M.nombre + " 🪷", "instagram.com/" + M.user, "", M.tags);
     return T.join("\n");
   };
@@ -9179,7 +9138,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (p.min || p.tipo) {
       x.fillStyle = "#9FE1CB";
       x.font = "400 28px " + F;
-      x.fillText([p.tipo, minutosTexto(p.min)].filter(Boolean).join("  ·  "), L / 2, y + 6);
+      x.fillText([tipoVer(p.tipo), minutosTexto(p.min)].filter(Boolean).join("  ·  "), L / 2, y + 6);
       y += 46;
     }
     y += 24;
@@ -9211,7 +9170,7 @@ Inhalá contando cuatro y sostené cuatro."
           <div class="min-w-0 flex-1">
             <p class="font-bold text-zinc-100 text-sm leading-snug">${esc(p.titulo || "(sin título)")}</p>
             <p class="text-[11px] text-zinc-500 mt-0.5">
-              ${p.tipo ? `<span class="text-emerald-300/90">${esc(p.tipo)}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · texto propio${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
+              ${p.tipo ? `<span class="text-emerald-300/90">${esc(tipoVer(p.tipo))}</span> · ` : ""}${p.min ? esc(minutosTexto(p.min)) : "sin duración"} · texto propio${esHoy ? ` · <span class="text-emerald-400 font-bold">es la de hoy</span>` : ""}
             </p>
           </div>
           <button onclick="anandaPracticaEditar('${esc(p.id)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold">Editar</button>
@@ -9228,7 +9187,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!tieneCuerpo(p)) return editarCuerpo.apply(this, arguments);
     window.__pracId = p.id;
     const tipos = ["Respiración", "Yoga", "Mindfulness", "Reiki", "Gratitud", "Visualización", "Meditación", "Otra"];
-    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(t)}</option>`).join("");
+    const opts = tipos.map(t => `<option value="${esc(t)}" ${t === (p.tipo || "") ? "selected" : ""}>${esc(tipoVer(t))}</option>`).join("");
     abrirModal("Editar la práctica", `
       <div>
         <label class="block text-[11px] text-zinc-400 mb-1">Título</label>
@@ -9812,14 +9771,7 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   /* el botón en cada producto de la tienda, solo para vos */
-  const gridPosteo = typeof renderPublicStore === "function" ? renderPublicStore : null;
-  if (gridPosteo) {
-    renderPublicStore = function () {
-      const r = gridPosteo.apply(this, arguments);
-      try { botonesPosteoArt(); } catch (e) { console.warn("posteo producto:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("posteo producto", () => botonesPosteoArt());
 
   function botonesPosteoArt() {
     if (!soyYo()) return;
@@ -10083,14 +10035,7 @@ Inhalá contando cuatro y sostené cuatro."
     else panel.insertAdjacentHTML("beforeend", cajaZonasHTML());
   }
 
-  const tabEnvios = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabEnvios) {
-    setAdminTab = function (id) {
-      const r = tabEnvios.apply(this, arguments);
-      try { if (id === "workshop") pintarEnviosPanel(); } catch (e) { console.warn("envios panel:", e); }
-      return r;
-    };
-  }
+  PESTANA.despues(id => { try { if (id === "workshop") pintarEnviosPanel(); } catch (e) { console.warn("envios panel:", e); } });
 
   /* ---------------- el pedido de WhatsApp trae la entrega y el pago ---------------- */
 
@@ -10246,7 +10191,7 @@ Inhalá contando cuatro y sostené cuatro."
           <a id="anandaClaseFirma" href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
             class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
             <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
-            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas ilustrativas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas ilustrativas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, Gendai Reiki y meditación en Montevideo</span></span>
           </a>
         </div>
       </div>`;
@@ -10900,17 +10845,12 @@ Inhalá contando cuatro y sostené cuatro."
     else panel.insertAdjacentHTML("afterbegin", cajaSugeridosHTML());
   }
 
-  const tabBob = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabBob) {
-    setAdminTab = function (id) {
-      const r = tabBob.apply(this, arguments);
-      try {
-        if (id === "orders") pintarSugeridos();
-        if (id === "stock") adornarBobinas();
-      } catch (e) { console.warn("bobinas:", e); }
-      return r;
-    };
-  }
+  PESTANA.despues(function (id) {
+    try {
+      if (id === "orders") pintarSugeridos();
+      if (id === "stock") adornarBobinas();
+    } catch (e) { console.warn("bobinas:", e); }
+  });
 
   /* corre una sola vez, cuando entrás al taller y hay estado de verdad */
   let yendoWA = false;
@@ -11042,7 +10982,7 @@ Inhalá contando cuatro y sostené cuatro."
           <a href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
             class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
             <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
-            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+            <span class="text-[11px] leading-snug text-zinc-300">Las prácticas son de <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, Gendai Reiki y meditación en Montevideo</span></span>
           </a>
         </div>
       </div>`;
@@ -11619,7 +11559,7 @@ Inhalá contando cuatro y sostené cuatro."
     return `<a ${id ? 'id="' + id + '" ' : ""}href="${IG_YOGA_URL}" target="_blank" rel="noopener noreferrer"
       class="mt-2.5 flex items-center gap-2 rounded-xl bg-zinc-900/60 border border-zinc-800 px-3 py-2 hover:border-purple-700/60 transition">
       <img src="logo-yoga.png?v=1" alt="" class="w-7 h-7 rounded-full object-cover shrink-0">
-      <span class="text-[11px] leading-snug text-zinc-300">${que} <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, reiki y meditación en Montevideo</span></span>
+      <span class="text-[11px] leading-snug text-zinc-300">${que} <strong class="text-purple-300">@${IG_YOGA}</strong><br><span class="text-zinc-500">yoga, Gendai Reiki y meditación en Montevideo</span></span>
     </a>`;
   }
 
@@ -12356,14 +12296,7 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tabPedidos = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabPedidos) {
-    setAdminTab = function (id) {
-      const r = tabPedidos.apply(this, arguments);
-      if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} }
-      return r;
-    };
-  }
+  PESTANA.despues(id => { if (id === "orders") { try { ordenarPanelPedidos(); } catch (e) {} } });
 
 
   /* ======================= modo 100% de descuento =======================
@@ -12584,14 +12517,7 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tiendaCompacta = window.renderPublicStore;
-  if (typeof tiendaCompacta === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCompacta.apply(this, arguments);
-      try { ordenCliente(); } catch (e) {}
-      return r;
-    };
-  }
+  alPintarTienda("cliente compacto", () => { try { ordenCliente(); } catch (e) {} });
 
   const modoCompacto = window.updateModeVisibility;
   if (typeof modoCompacto === "function") {
@@ -12761,14 +12687,7 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tiendaLikes = window.renderPublicStore;
-  if (typeof tiendaLikes === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaLikes.apply(this, arguments);
-      try { ponerLikes(); traerLikes(); } catch (e) {}
-      return r;
-    };
-  }
+  alPintarTienda("me gusta", () => { try { ponerLikes(); traerLikes(); } catch (e) {} });
 
 
   /* ======================= balance: sin cobrar, descuentos y regalos =======================
@@ -13470,17 +13389,12 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   };
 
-  const tabCalidad = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabCalidad) {
-    setAdminTab = function (id) {
-      const r = tabCalidad.apply(this, arguments);
-      try {
-        if (id === "inicio") calidadEnInicio();
-        if (id === "stock") calidadEnStock();
-      } catch (e) {}
-      return r;
-    };
-  }
+  PESTANA.despues(function (id) {
+    try {
+      if (id === "inicio") calidadEnInicio();
+      if (id === "stock") calidadEnStock();
+    } catch (e) {}
+  });
 
   /* ======================= práctica del día: letra grande y scroll =======================
      Los clientes decían que la letra de la práctica era chica: en la imagen
@@ -13572,7 +13486,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!p) return;
     const viejo = el("anandaLector");
     if (viejo) viejo.remove();
-    const dato = [p.tipo, p.min ? minutosTexto(p.min) : ""].filter(Boolean).join(" · ");
+    const dato = [tipoVer(p.tipo), p.min ? minutosTexto(p.min) : ""].filter(Boolean).join(" · ");
     const texto = tieneCuerpo(p) ? cuerpoHTML(cuerpoConGracias(p))
       : (p.pasos || []).map((x, i) => "<p>" + (i + 1) + ". " + esc(x) + "</p>").join("");
     document.body.insertAdjacentHTML("beforeend", `
@@ -13737,14 +13651,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { likesEnInicio(); } catch (e) {}
     return r;
   };
-  const tabLikes = typeof setAdminTab === "function" ? setAdminTab : null;
-  if (tabLikes) {
-    setAdminTab = function (id) {
-      const r = tabLikes.apply(this, arguments);
-      try { if (id === "inicio") likesEnInicio(); } catch (e) {}
-      return r;
-    };
-  }
+  PESTANA.despues(id => { try { if (id === "inicio") likesEnInicio(); } catch (e) {} });
 
 
   /* ======================= foto completa en el catálogo =======================
@@ -13831,14 +13738,7 @@ Inhalá contando cuatro y sostené cuatro."
   document.addEventListener("keydown", e => { if (e.key === "Escape" && fotoAbierta) cerrarFotoCompleta(false); });
   window.addEventListener("popstate", () => { if (fotoAbierta) cerrarFotoCompleta(true); });
 
-  const tiendaFoto = window.renderPublicStore;
-  if (typeof tiendaFoto === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaFoto.apply(this, arguments);
-      try { marcarFotosTienda(); } catch (e) { console.warn("foto completa:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("foto completa", () => marcarFotosTienda());
 
 
   /* ======================= varias fotos por producto (carrusel) =======================
@@ -14260,23 +14160,9 @@ Inhalá contando cuatro y sostené cuatro."
     };
   }
 
-  const tiendaCarrusel = window.renderPublicStore;
-  if (typeof tiendaCarrusel === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCarrusel.apply(this, arguments);
-      try { estilosCarrusel(); carruselTienda(); } catch (e) { console.warn("carrusel tienda:", e); }
-      return r;
-    };
-  }
+  alPintarTienda("carrusel tienda", () => { estilosCarrusel(); carruselTienda(); });
 
-  const tallerCarrusel = window.renderAdminCatalog;
-  if (typeof tallerCarrusel === "function") {
-    window.renderAdminCatalog = function () {
-      const r = tallerCarrusel.apply(this, arguments);
-      try { estilosCarrusel(); carruselTaller(); } catch (e) { console.warn("carrusel taller:", e); }
-      return r;
-    };
-  }
+  CATALOGO_TALLER.despues(() => { try { estilosCarrusel(); carruselTaller(); } catch (e) { console.warn("carrusel taller:", e); } });
 
   try { permitirVariasAlCrear(); } catch (e) {}
 
@@ -14875,7 +14761,7 @@ Inhalá contando cuatro y sostené cuatro."
     const L = [k.titulo || k.nombre || "Kriya"];
     if (t) L.push("", t.length > 1700 ? t.slice(0, 1700).replace(/\s+\S*$/, "") + "…" : t);
     L.push("", "Las ilustraciones dan una idea corporal del movimiento: cada uno lo adapta a su cuerpo. Si tenés alguna contraindicación, mirá la opción adaptada.",
-      "", "Kriya de @" + IG_YOGA + " · yoga, reiki y meditación en Montevideo", "", "#yoga #kriya #yogamontevideo #yogauruguay #bienestar");
+      "", "Kriya de @" + IG_YOGA + " · yoga, Gendai Reiki y meditación en Montevideo", "", "#yoga #kriya #yogamontevideo #yogauruguay #bienestar");
     return L.join("\n");
   }
 
@@ -15189,13 +15075,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { ciUbicar(); } catch (e) {}
   }
 
-  const tiendaJy = window.renderPublicStore;
-  if (typeof tiendaJy === "function") {
-    window.renderPublicStore = function () {
-      tiendaJy.apply(this, arguments);
-      try { cajaJyotish(); } catch (e) { console.warn("jyotish:", e); }
-    };
-  }
+  alPintarTienda("jyotish", () => cajaJyotish());
 
 
   /* ======================= técnica respiratoria del día ======================= */
@@ -15388,13 +15268,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (ancla.nextElementSibling !== r) ancla.after(r);
   }
 
-  const tiendaResp = window.renderPublicStore;
-  if (typeof tiendaResp === "function") {
-    window.renderPublicStore = function () {
-      tiendaResp.apply(this, arguments);
-      try { cajaRespiracion(); } catch (e) { console.warn("respiración:", e); }
-    };
-  }
+  alPintarTienda("respiración", () => cajaRespiracion());
 
 
   /* ======================= Jyotish: el cielo de hoy (tránsitos reales) ======================= */
@@ -15538,15 +15412,8 @@ Inhalá contando cuatro y sostené cuatro."
     if (ancla && ancla.parentElement && ancla.nextElementSibling !== c) ancla.after(c);
   }
 
-  const tiendaCielo = window.renderPublicStore;
-  if (typeof tiendaCielo === "function") {
-    window.renderPublicStore = function () {
-      const r = tiendaCielo.apply(this, arguments);
-      try { cajaCielo(); } catch (e) { console.warn("cielo:", e); }
-      return r;
-    };
-  }
-  /* ======================= tienda: pestañas «Catálogos» y «Yoga, Reiki y Jyotish» =======================
+  alPintarTienda("cielo", () => cajaCielo());
+  /* ======================= tienda: pestañas «Catálogos» y «Yoga, Gendai Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
      contenido con buscador) y abajo lo demás de hoy, plegado en una línea.
@@ -15657,7 +15524,7 @@ Inhalá contando cuatro y sostené cuatro."
       .filter(x => x.p && (enTaller() || String(x.p.titulo || "").trim()) && (x.p.tipo === "Reiki") === reiki)
       .map(({ p, i }) => ({ titulo: p.titulo || "(sin título)",
         acciones: enTaller() ? [["Compartir", () => anandaCompartirPractica(i)], ["Editar", () => anandaPracticaEditar(p.id)],
-          ["Borrar", siConfirma("practica-" + p.id, `la práctica "${p.titulo}"`, () => anandaPracticaBorrar(p.id))]] : [], grupo: p.tipo || "Otra", dato: [p.tipo, minutosTexto(p.min)].filter(Boolean).join(" · "),
+          ["Borrar", siConfirma("practica-" + p.id, `la práctica "${p.titulo}"`, () => anandaPracticaBorrar(p.id))]] : [], grupo: tipoVer(p.tipo) || "Otra", dato: [tipoVer(p.tipo), minutosTexto(p.min)].filter(Boolean).join(" · "),
         texto: (p.cuerpo || "") + " " + (p.pasos || []).join(" "), icono: reiki ? "🤲" : "🧘", abrir: () => anandaLeerPractica(i) }));
   }
 
@@ -15672,7 +15539,7 @@ Inhalá contando cuatro y sostené cuatro."
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
-    reiki: { nombre: "🤲 Reiki", items: () => itemsPracticas(true) },
+    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => itemsPracticas(true) },
     jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {
       const pre = (String(x[0]).match(/^(preg|pc|ps|sc|pn|[gscna])\d*_|^([gscna])\d/) || []).slice(1).find(Boolean);
       return { titulo: x[1], grupo: GRUPOS_JY[pre] || "Otras", dato: GRUPOS_JY[pre] || "Otras", img: "jyotish/" + x[0],
@@ -15718,7 +15585,7 @@ Inhalá contando cuatro y sostené cuatro."
     const grupos = [...new Set(bibItems.map(x => x.grupo))];
     const ya = el("anandaBiblioteca");
     if (ya) ya.remove();
-    const nombre = todo ? "Yoga, Reiki y Jyotish" : TEMAS[tema].nombre;
+    const nombre = todo ? "Yoga, Gendai Reiki y Jyotish" : TEMAS[tema].nombre;
     document.body.insertAdjacentHTML("beforeend", `
       <div id="anandaBiblioteca" class="fixed inset-0" role="dialog" aria-modal="true" aria-label="${esc(nombre)}">
         <div class="mx-auto w-full p-4" style="max-width:560px">
@@ -15785,7 +15652,7 @@ Inhalá contando cuatro y sostené cuatro."
   function temasHTML() {
     return `<button type="button" class="ananda-tema todo" onclick="anandaBiblioteca('todo')"><b>🔎 Buscar en todo</b></button>`
       + temasQueHay().map(k => ({ k, n: TEMAS[k].items().length })).filter(t => t.n)
-        .map(t => `<button type="button" class="ananda-tema" onclick="anandaBiblioteca('${t.k}')"><b>${TEMAS[t.k].nombre}</b><span>${t.n} para ver</span></button>`).join("");
+        .map(t => `<button type="button" class="ananda-tema" onclick="anandaBiblioteca('${t.k}')"><b>${TEMAS[t.k].nombre}</b><span>${TEMAS[t.k].que ? TEMAS[t.k].que + " · " : ""}${t.n} para ver</span></button>`).join("");
   }
 
   function pintarPestanas() {
@@ -15796,7 +15663,7 @@ Inhalá contando cuatro y sostené cuatro."
       const boton = (v, t, d) => `<button type="button" role="tab" class="ananda-pestana" data-v="${v}" onclick="anandaPestana('${v}')"><b>${t}</b><span>${d}</span></button>`;
       sec.insertAdjacentHTML("afterbegin", `
         <div id="anandaPestanas" role="tablist" aria-label="Secciones de la tienda">
-          ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga, Reiki y Jyotish", "Prácticas para el día a día")}
+          ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga, Gendai Reiki y Jyotish", "Prácticas para el día a día")}
         </div>
         <button type="button" id="anandaInvitacion" onclick="anandaPestana('yoga')">
           <b>🎁 Clases gratis de yoga, meditación y prácticas diarias</b>
@@ -15843,7 +15710,7 @@ Inhalá contando cuatro y sostené cuatro."
       return r;
     };
   }
-  window.renderPublicStore = conPestanas(window.renderPublicStore);
+  alPintarTienda("pestañas", conPestanas(() => {}));
   cajaPractica = conPestanas(cajaPractica);
   cajaFrase = conPestanas(cajaFrase);
   pintarKriyaTienda = conPestanas(pintarKriyaTienda);
