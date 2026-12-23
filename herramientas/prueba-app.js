@@ -20,7 +20,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     state = normalizeState({ settings: {}, articles: [{ id: 'A1', name: 'Yerbera', stock: 1, retailPrice: 500, inStockCatalog: true }], orders: [{ id: 'O1', articleName: 'Yerbera', client: 'Ana', total: 500, status: 'En Producción' }], supplies: [], expenses: [],
       filaments: [{ id: 'F1', brand: 'Bambu Lab', type: 'PLA', variant: 'Basic', color: 'Negro', remainingGrams: 800, price: 900 }] });
     currentUser = { name: 'Prueba', email: 'x' }; isAdminView = true; updateModeVisibility(); refreshAllUI(); });
-  for (const t of ['inicio', 'calc', 'stock', 'orders', 'ventas', 'yoga', 'seguridad']) {
+  for (const t of ['inicio', 'calc', 'stock', 'orders', 'ventas', 'yoga', 'seguridad', 'fallos']) {
     await pg.evaluate(t => { try { setAdminTab(t); } catch (e) {} }, t); await pg.waitForTimeout(300);
     (await recolectar()).forEach(c => todas.add(c));
   }
@@ -28,6 +28,22 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     await pg.evaluate(f => { try { eval(f); } catch (e) {} }, f); await pg.waitForTimeout(200);
     (await recolectar()).forEach(c => todas.add(c));
   }
+  /* tips y fallos: el buscador encuentra, la lámina abre y "Anotar" deja el motivo puesto */
+  const fallosOk = await pg.evaluate(() => {
+    anandaCerrarModalT(); setAdminTab('fallos');
+    const cuantos = () => document.querySelectorAll('.ananda-fa-mini').length;
+    const todos = cuantos();
+    anandaFalloBuscar('telaraña');
+    const uno = cuantos() === 1;
+    anandaVerFallo('hilos');
+    const lamina = /Cómo arreglarlo/.test(document.getElementById('anandaModalT').textContent);
+    anandaFalloAnotar('hilos');
+    const motivo = document.getElementById('faMotivo').value === 'Hilos (stringing)';
+    anandaCerrarModalT(); anandaFalloBuscar('');
+    return todos >= 20 && uno && lamina && motivo;
+  });
+  console.log('TIPS Y FALLOS:', fallosOk ? 'bien' : 'MAL');
+  (await recolectar()).forEach(c => todas.add(c));
   await pg.evaluate(() => { anandaCerrarModalT(); setAdminTab('inicio'); });
   await pg.waitForTimeout(300);
   const iconos = await pg.evaluate(async () => {
@@ -111,7 +127,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
