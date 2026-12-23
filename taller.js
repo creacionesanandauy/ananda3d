@@ -15418,7 +15418,8 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= Gendai Reiki: láminas básicas, una por día ======================= */
   /* reiki/*.webp, lista en reiki/laminas.json: [archivo, título, nombre japonés, para qué, [temas], pasos, minutos].
-     Hechas según los manuales de Gendai Reiki Ho. Sale una por día, en orden desde el 23/12/2026. */
+     Hechas según los manuales de Gendai Reiki Ho. Las f*.webp son frases: no llevan pasos ni nombran la escuela.
+     Sale una por día desde el 23/12/2026, intercaladas: un día práctica y al otro frase, cada grupo en su orden. */
 
   let reikiLista = null, reikiPidiendo = null;
 
@@ -15427,7 +15428,7 @@ Inhalá contando cuatro y sostené cuatro."
   function reikiCargar() {
     if (reikiLista) return Promise.resolve(reikiLista);
     if (!reikiPidiendo) {
-      reikiPidiendo = fetch("reiki/laminas.json?v=1")
+      reikiPidiendo = fetch("reiki/laminas.json?v=2")
         .then(r => (r.ok ? r.json() : []))
         .then(L => { reikiLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return reikiLista; })
         .catch(() => { reikiPidiendo = null; return []; });
@@ -15435,17 +15436,24 @@ Inhalá contando cuatro y sostené cuatro."
     return reikiPidiendo;
   }
 
+  const esFraseReiki = x => /^f\d/.test(x[0]);
+
   function reikiUna(i) {
     const x = (reikiLista || [])[i];
-    return x ? { archivo: "reiki/" + x[0], titulo: String(x[1] || ""), jp: String(x[2] || ""), para: String(x[3] || ""), i, total: reikiLista.length } : null;
+    return x ? { archivo: "reiki/" + x[0], titulo: String(x[1] || ""), jp: String(x[2] || ""), para: String(x[3] || ""), frase: esFraseReiki(x), i, total: reikiLista.length } : null;
   }
 
   function reikiDelDia() {
-    const total = (reikiLista || []).length;
-    if (!total) return null;
+    const L = reikiLista || [];
+    if (!L.length) return null;
     const p = localDateStr().slice(0, 10).split("-").map(Number);
     const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 23)) / 86400000);
-    return isFinite(dias) ? reikiUna(((dias % total) + total) % total) : null;
+    if (!isFinite(dias)) return null;
+    const tocaFrase = Math.abs(dias % 2) === 1;
+    let grupo = L.filter(x => esFraseReiki(x) === tocaFrase);
+    if (!grupo.length) grupo = L;
+    const vuelta = Math.floor(dias / 2), total = grupo.length;
+    return reikiUna(L.indexOf(grupo[((vuelta % total) + total) % total]));
   }
 
   /* sin número: la de hoy; con número: esa lámina de la lista */
@@ -15469,8 +15477,8 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaReikiCompartir = async function (i) {
     const l = typeof i === "number" ? reikiUna(i) : reikiDelDia();
     if (!l) return;
-    const nombre = "gendai-reiki-" + jyClave(l.archivo) + ".png";
-    const texto = l.para + " — " + l.titulo + "\nGendai Reiki · Reiki japonés\ninstagram.com/yoga_ananda.uy";
+    const nombre = (l.frase ? "reiki-frase-" : "gendai-reiki-") + jyClave(l.archivo) + ".png";
+    const texto = l.frase ? l.titulo + "\ninstagram.com/yoga_ananda.uy" : l.para + " — " + l.titulo + "\nGendai Reiki · Reiki japonés\ninstagram.com/yoga_ananda.uy";
     try {
       const p = jyPrepararPng(l.archivo);
       const blob = p.listo || await p;
@@ -15512,7 +15520,7 @@ Inhalá contando cuatro y sostené cuatro."
         </button>
         <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
           <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.para)}</p>
-          <p class="text-[11px] text-zinc-300 mt-0.5">${esc(l.titulo)} · ${esc(l.jp)}</p>
+          ${l.frase ? "" : `<p class="text-[11px] text-zinc-300 mt-0.5">${esc(l.titulo)} · ${esc(l.jp)}</p>`}
         </div>
         <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
           <button onclick="anandaReikiCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
@@ -15658,8 +15666,8 @@ Inhalá contando cuatro y sostené cuatro."
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
-    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: "Láminas",
-      dato: ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
+    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: esFraseReiki(x) ? "Frases" : "Láminas",
+      dato: esFraseReiki(x) ? "Frase de Reiki" : ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
       acciones: enTaller() ? [["Compartir", () => anandaReikiCompartir(i)]] : [], abrir: () => anandaReikiVer(i) }))
       .concat(itemsPracticas(true).map(x => Object.assign(x, { grupo: "Para leer", dato: x.dato + " · para leer" }))) },
     jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {

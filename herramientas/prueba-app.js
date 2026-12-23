@@ -63,7 +63,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);
     const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
     await anandaBiblioteca('reiki');   // láminas de Gendai Reiki y prácticas para leer
-    const reiki = document.querySelectorAll('#bibLista .bib-fila img').length >= 13 && /Gendai Reiki/.test(document.getElementById('bibLista').textContent)
+    const reiki = document.querySelectorAll('#bibLista .bib-fila img').length >= 49 && /Gendai Reiki/.test(document.getElementById('bibLista').textContent)
       && !!document.getElementById('anandaReiki');
     return { cat, yoga, busca, reiki };
   });
