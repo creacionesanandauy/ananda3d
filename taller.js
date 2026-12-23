@@ -6380,11 +6380,11 @@
     {"titulo": "Comer una fruta con atención", "min": 5, "tipo": "Mindfulness", "cuerpo": "🍎 Comer despacio también es una forma de agradecer.\n\n1. Elegí una fruta y mirala como si fuera la primera vez.\n2. Olela antes del primer mordisco.\n3. Masticá despacio y apoyá los cubiertos o la mano entre bocados.\n4. Notá el gusto cuando ya no queda nada.\n\n*✨ El gusto aparece cuando dejás de apurarte.*", "sinGracias": true},
     {"titulo": "Mirar los pensamientos pasar", "min": 5, "tipo": "Mindfulness", "cuerpo": "💭 No todos los pensamientos piden que los sigas.\n\n1. Sentate y cerrá los ojos.\n2. Cada pensamiento que llegue, nombralo: plan, recuerdo, juicio.\n3. No lo discutas: dejalo seguir de largo.\n4. Volvé a la respiración cada vez que te vayas.\n\n*✨ Mirarlos pasar ya es no estar adentro de ellos.*", "sinGracias": true},
     {"titulo": "Pausa de hombros en el trabajo", "min": 2, "tipo": "Mindfulness", "cuerpo": "💼 Dos minutos en medio del trabajo valen por la tarde entera.\n\n1. Subí los hombros hasta las orejas y apretá tres segundos.\n2. Soltá de golpe con una exhalación por la boca.\n3. Repetí tres veces y girá las muñecas.\n4. Volvé a lo que estabas con una respiración larga.\n\n*✨ Los hombros bajan y la cabeza se acomoda sola.*", "sinGracias": true},
-    {"titulo": "Manos en el corazón", "min": 3, "tipo": "Reiki", "cuerpo": "🤍 Las manos tibias en el pecho dicen lo que las palabras no.\n\n1. Frotá las palmas hasta sentirlas tibias.\n2. Apoyá las dos manos en el centro del pecho.\n3. Respirá ahí, sin pedirle nada al cuerpo.\n4. Quedate hasta que las manos se sientan quietas.\n\n*✨ No hay que pedirle nada al cuerpo: alcanza con acompañarlo.*", "sinGracias": true},
-    {"titulo": "Manos tibias donde duele", "min": 4, "tipo": "Reiki", "cuerpo": "🔥 Frotá las palmas y apoyalas donde el cuerpo esté pidiendo.\n\n1. Frotá las palmas unos segundos.\n2. Apoyalas con cuidado donde el cuerpo esté pidiendo.\n3. No empujes: sólo acompañá con el calor.\n4. Agradecé a esa parte antes de retirar las manos.\n\n*✨ No empujes: sólo acompañá con el calor.*", "sinGracias": true},
-    {"titulo": "Sólo por hoy", "min": 3, "tipo": "Reiki", "cuerpo": "🪷 Cinco recordatorios para hoy. Mañana se vuelve a empezar.\n\n1. Sentate con las manos juntas frente al pecho.\n2. Decite despacio: sólo por hoy, sin enojo y sin preocupación.\n3. Sumá: sólo por hoy, con gratitud y trabajo honesto.\n4. Cerrá con: sólo por hoy, amable con todo lo que vive.\n\n*✨ Sólo por hoy alcanza. Mañana es otro día.*", "sinGracias": true},
-    {"titulo": "Autoaplicación de cuatro puntos", "min": 8, "tipo": "Reiki", "cuerpo": "🙌 Ojos, nuca, pecho y panza: cuatro apoyos y ocho minutos.\n\n1. Manos tibias sobre los ojos, dos minutos.\n2. Pasá a la nuca, dos minutos más.\n3. Después al centro del pecho y por último a la panza.\n4. Terminá con las manos sobre las piernas y respirá.\n\n*✨ Darse a uno mismo también es práctica.*", "sinGracias": true},
-    {"titulo": "Limpiar la energía del día", "min": 4, "tipo": "Reiki", "cuerpo": "🌊 Lo que no es tuyo no tiene por qué quedarse pegado.\n\n1. Parado, pasá las manos a unos centímetros del cuerpo, de arriba a abajo.\n2. Imaginá que barrés lo que no es tuyo.\n3. Sacudí las manos al final de cada pasada.\n4. Lavate las manos con agua fría y cerrá los ojos un momento.\n\n*✨ Sacudir las manos al final también es soltar.*", "sinGracias": true},
+    {"titulo": "Manos en el corazón", "min": 3, "tipo": "Reiki", "cuerpo": "🤍 Las manos tibias en el pecho dicen lo que las palabras no.\n\n1. Frotá las palmas hasta sentirlas tibias y juntalas en Gassho, frente al pecho.\n2. Apoyá las dos manos en el centro del pecho, suaves como una pluma, sin presionar.\n3. Respirá natural, sin buscar nada ni pedirle nada al cuerpo.\n4. Quedate hasta que afloje. Agradecé en Gassho y sacudí las manos.\n\n*✨ Reiki sabe adónde ir: alcanza con acompañarlo.*", "sinGracias": true},
+    {"titulo": "Manos tibias donde duele", "min": 4, "tipo": "Reiki", "cuerpo": "🔥 Frotá las palmas y apoyalas donde el cuerpo lo esté pidiendo.\n\n1. Sacudí las manos para soltar las muñecas y frotá las palmas hasta sentirlas tibias.\n2. Apoyalas suave donde el cuerpo lo pida. Si hay una herida o quemadura, dejalas en el aire, sin tocar.\n3. No aprietes ni te esfuerces: respirá y quedate unos minutos.\n4. Agradecé en Gassho y lavate las manos.\n\n*✨ Acompaña, no reemplaza al médico: si el dolor sigue, consultá.*", "sinGracias": true},
+    {"titulo": "Sólo por hoy", "min": 3, "tipo": "Reiki", "cuerpo": "🪷 Los cinco principios de Reiki, Gokai. Se dicen a la mañana y a la noche.\n\n1. Sentate con las manos juntas en Gassho, frente al pecho.\n2. Decí despacio: sólo por hoy, no me enojo y no me preocupo.\n3. Sumá: sólo por hoy, agradezco y trabajo con dedicación.\n4. Cerrá con: sólo por hoy, soy amable con los demás.\n\n*✨ Sólo por hoy alcanza. Mañana es otro día.*", "sinGracias": true},
+    {"titulo": "Autoaplicación de cuatro puntos", "min": 8, "tipo": "Reiki", "cuerpo": "🙌 Cara, detrás de la cabeza, pecho y panza: cuatro apoyos de dos minutos.\n\n1. Empezá en Gassho y poné las manos ahuecadas sobre la cara, dos minutos.\n2. Llevalas detrás de la cabeza, dos minutos más.\n3. Después al centro del pecho y por último a la panza, arriba del ombligo.\n4. Cerrá en Gassho, agradecé y sacudí las manos.\n\n*✨ Es la versión corta: el autotratamiento completo tiene 12 posiciones.*", "sinGracias": true},
+    {"titulo": "Limpiar la energía del día", "min": 4, "tipo": "Reiki", "cuerpo": "🌊 Kenyoku Ho, el baño seco: las manos recorren el cuerpo de arriba hacia abajo.\n\n1. Levantá las dos manos, sentí la luz de Reiki y bajalas despacio.\n2. Mano derecha en el hombro izquierdo: deslizala en diagonal hasta la cadera derecha. Igual del otro lado, y otra vez con la derecha.\n3. Mano derecha por el brazo izquierdo, hasta la punta de los dedos. Igual del otro lado, y otra vez con la derecha.\n4. Cerrá en Gassho y respirá un momento.\n\n*✨ Lo que no es tuyo no tiene por qué quedarse pegado.*", "sinGracias": true},
     {"titulo": "Tres gracias", "min": 2, "tipo": "Gratitud", "cuerpo": "🙏 Tres cosas de hoy que estuvieron bien. Que una sea chiquita.\n\n1. Pensá tres cosas de hoy que estuvieron bien.\n2. Que una sea chiquita: un mate, una luz, un mensaje.\n3. Decilas en voz alta o escribilas.\n4. Notá cómo cambia el cuerpo al nombrarlas.\n\n*✨ Lo que se nombra se nota. Lo que se nota, alcanza.*", "sinGracias": true},
     {"titulo": "Carta corta de agradecimiento", "min": 5, "tipo": "Gratitud", "cuerpo": "✉️ Alguien te ayudó y no lo sabe. Son tres líneas.\n\n1. Elegí alguien que te haya ayudado y no lo sepa.\n2. Escribile tres líneas, sin corregir mucho.\n3. Mandáselas o guardalas, las dos cosas sirven.\n4. Respirá hondo cuando termines.\n\n*✨ Mandarlas o guardarlas: las dos cosas sirven.*", "sinGracias": true},
     {"titulo": "Repasar el día sin juzgar", "min": 4, "tipo": "Gratitud", "cuerpo": "🎞️ Mirá tu día como quien mira una película ajena.\n\n1. Recorré el día desde que te levantaste.\n2. Mirá cada momento como quien mira una película ajena.\n3. No te pongas nota: sólo anotá qué te hizo bien.\n4. Dejá el resto donde está.\n\n*✨ No te pongas nota. Anotá sólo lo que te hizo bien.*", "sinGracias": true},
@@ -12495,7 +12495,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaReiki", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -12562,6 +12562,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
       if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
       if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("respiracion", jyClave(l.archivo)) : ""; }
+      if (tipo === "reiki") { const l = reikiDelDia(); return l ? claveLimpia("practica", "reiki-" + jyClave(l.archivo)) : ""; }
       if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("jyotish", jyClave(l.archivo)) : ""; }
     } catch (e) {}
     return "";
@@ -12589,7 +12590,7 @@ Inhalá contando cuatro y sostené cuatro."
   })();
 
   function ponerLikes() {
-    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion" };
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion", reiki: "anandaReiki" };
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13545,6 +13546,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
     try { if (!jyLista) jyCargar(); } catch (e) {}
     try { if (!respLista) respCargar(); (respLista || []).forEach(x => pon(claveLimpia("respiracion", jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
+    try { if (!reikiLista) reikiCargar(); (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
     try { (jyLista || []).forEach(x => pon(claveLimpia("jyotish", jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     return N;
   }
@@ -15413,6 +15415,119 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   alPintarTienda("cielo", () => cajaCielo());
+
+  /* ======================= Gendai Reiki: láminas básicas, una por día ======================= */
+  /* reiki/*.webp, lista en reiki/laminas.json: [archivo, título, nombre japonés, para qué, [temas], pasos, minutos].
+     Hechas según los manuales de Gendai Reiki Ho. Sale una por día, en orden desde el 23/12/2026. */
+
+  let reikiLista = null, reikiPidiendo = null;
+
+  /* el me gusta va como "practica:reiki-g01": el Apps Script solo acepta frase, practica, kriya, clase y art */
+
+  function reikiCargar() {
+    if (reikiLista) return Promise.resolve(reikiLista);
+    if (!reikiPidiendo) {
+      reikiPidiendo = fetch("reiki/laminas.json?v=1")
+        .then(r => (r.ok ? r.json() : []))
+        .then(L => { reikiLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return reikiLista; })
+        .catch(() => { reikiPidiendo = null; return []; });
+    }
+    return reikiPidiendo;
+  }
+
+  function reikiUna(i) {
+    const x = (reikiLista || [])[i];
+    return x ? { archivo: "reiki/" + x[0], titulo: String(x[1] || ""), jp: String(x[2] || ""), para: String(x[3] || ""), i, total: reikiLista.length } : null;
+  }
+
+  function reikiDelDia() {
+    const total = (reikiLista || []).length;
+    if (!total) return null;
+    const p = localDateStr().slice(0, 10).split("-").map(Number);
+    const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 23)) / 86400000);
+    return isFinite(dias) ? reikiUna(((dias % total) + total) % total) : null;
+  }
+
+  /* sin número: la de hoy; con número: esa lámina de la lista */
+  window.anandaReikiVer = function (i) {
+    const l = typeof i === "number" ? reikiUna(i) : reikiDelDia();
+    if (!l) return;
+    const ya = el("anandaReikiGrande");
+    if (ya) ya.remove();
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaReikiGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out" style="flex-direction:column; gap:.75rem">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full rounded-xl shadow-2xl" style="max-height:calc(100% - 4rem)">
+        <button onclick="event.stopPropagation(); anandaReikiCompartir(${l.i})" class="px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 text-sm font-bold" style="background:#064e3b; min-height:44px; min-width:12rem">Compartir</button>
+        <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+    jyPrepararPng(l.archivo).catch(() => {});
+  };
+
+  window.anandaReikiCompartir = async function (i) {
+    const l = typeof i === "number" ? reikiUna(i) : reikiDelDia();
+    if (!l) return;
+    const nombre = "gendai-reiki-" + jyClave(l.archivo) + ".png";
+    const texto = l.para + " — " + l.titulo + "\nGendai Reiki · Reiki japonés\ninstagram.com/yoga_ananda.uy";
+    try {
+      const p = jyPrepararPng(l.archivo);
+      const blob = p.listo || await p;
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) {
+          if (e && e.name === "AbortError") return;
+          if (e && e.name === "NotAllowedError") return aviso("Tocá Compartir de nuevo", "👆");
+          throw e;
+        }
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) {
+      console.warn("compartir reiki:", e);
+      aviso("No se pudo compartir la lámina", "⚠️");
+    }
+  };
+
+  function cajaReiki() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!reikiLista) { reikiCargar().then(L => { if (L.length) cajaReiki(); }); return; }
+    const l = reikiDelDia(), ya = el("anandaReiki");
+    if (!l) { if (ya) ya.remove(); return; }
+    if (ya && ya.dataset.i === String(l.i)) return;
+    const html = `
+      <div id="anandaReiki" data-i="${l.i}" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <p class="text-indigo-200/90 font-bold" style="font-size:.95rem; line-height:1.3; min-height:46px; padding-right:5rem; margin-bottom:.6rem">🤲 Gendai Reiki<br><span class="text-zinc-300" style="font-size:.8rem; font-weight:400">Reiki japonés</span></p>
+        <button onclick="anandaReikiVer()" class="block mx-auto w-full max-w-[420px] rounded-2xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
+          <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
+        </button>
+        <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
+          <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.para)}</p>
+          <p class="text-[11px] text-zinc-300 mt-0.5">${esc(l.titulo)} · ${esc(l.jp)}</p>
+        </div>
+        <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
+          <button onclick="anandaReikiCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          <button onclick="anandaReikiVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
+        </div>
+        <button onclick="anandaBiblioteca('reiki')" class="block mx-auto w-full max-w-[420px] rounded-xl border border-indigo-800/50 text-zinc-100 font-bold" style="background:#6a1fa8; min-height:48px !important; margin-top:.6rem; font-size:.9rem !important">Ver todo Gendai Reiki</button>
+      </div>`;
+    if (ya) ya.outerHTML = html; else sec.insertAdjacentHTML("beforeend", html);
+    try { ordenCliente(); } catch (e) {}
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+  }
+
+  alPintarTienda("reiki", () => cajaReiki());
+
+
   /* ======================= tienda: pestañas «Catálogos» y «Yoga, Gendai Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
@@ -15423,6 +15538,7 @@ Inhalá contando cuatro y sostené cuatro."
      Link directo a la pestaña: ?ver=yoga */
 
   const HOY_YOGA = [
+    { clave: "reiki", caja: "anandaReiki", nombre: "🤲 Gendai Reiki de hoy", dato: () => (reikiDelDia() || {}).titulo },
     { clave: "practica", caja: "anandaPractica", nombre: "🧘 Práctica del día", dato: () => (practicaDelDia() || {}).titulo },
     { clave: "kriya", caja: "anandaKriya", nombre: "🪷 Kriya del día", dato: () => (kriyaAMostrar() || {}).titulo },
     { clave: "clase", caja: "anandaClases", nombre: "🖼️ Práctica ilustrativa", dato: () => (claseAMostrar() || {}).titulo },
@@ -15539,7 +15655,10 @@ Inhalá contando cuatro y sostené cuatro."
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
-    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => itemsPracticas(true) },
+    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: "Láminas",
+      dato: ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
+      acciones: enTaller() ? [["Compartir", () => anandaReikiCompartir(i)]] : [], abrir: () => anandaReikiVer(i) }))
+      .concat(itemsPracticas(true).map(x => Object.assign(x, { grupo: "Para leer", dato: x.dato + " · para leer" }))) },
     jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {
       const pre = (String(x[0]).match(/^(preg|pc|ps|sc|pn|[gscna])\d*_|^([gscna])\d/) || []).slice(1).find(Boolean);
       return { titulo: x[1], grupo: GRUPOS_JY[pre] || "Otras", dato: GRUPOS_JY[pre] || "Otras", img: "jyotish/" + x[0],
@@ -15576,7 +15695,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   window.anandaBiblioteca = async function (tema) {
     if (tema === "respiraciones" && !enTaller()) return anandaRespiracionTodas();
-    await Promise.all([jyCargar(), respCargar()]);
+    await Promise.all([jyCargar(), respCargar(), reikiCargar()]);
     const todo = tema === "todo";
     bibTema = tema;
     bibCargar();
@@ -15643,7 +15762,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* deja lista la imagen para compartir solo si la lámina está a la vista */
   function prepararVisibles() {
-    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia]].forEach(([clave, cual]) => {
+    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia], ["reiki", reikiDelDia]].forEach(([clave, cual]) => {
       const l = yogaALaVista(clave) && cual();
       if (l) jyPrepararPng(l.archivo).catch(() => {});
     });
@@ -15718,6 +15837,7 @@ Inhalá contando cuatro y sostené cuatro."
   cajaJyotish = conPestanas(cajaJyotish);
   cajaRespiracion = conPestanas(cajaRespiracion);
   cajaCielo = conPestanas(cajaCielo);
+  cajaReiki = conPestanas(cajaReiki);
 
 
   /* ======================= taller: Yoga con la misma presentación que ve el cliente =======================
