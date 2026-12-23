@@ -62,7 +62,10 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     await anandaBiblioteca('jyotish');
     document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);
     const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
-    return { cat, yoga, busca };
+    await anandaBiblioteca('reiki');   // láminas de Gendai Reiki y prácticas para leer
+    const reiki = document.querySelectorAll('#bibLista .bib-fila img').length >= 13 && /Gendai Reiki/.test(document.getElementById('bibLista').textContent)
+      && !!document.getElementById('anandaReiki');
+    return { cat, yoga, busca, reiki };
   });
   /* Yoga en el taller: están las herramientas y el buscador trae Editar y Borrar */
   const yogaTaller = await pg.evaluate(async () => {
@@ -127,7 +130,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
