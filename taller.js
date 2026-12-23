@@ -15530,8 +15530,8 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= tienda: pestañas «Catálogos» y «Yoga, Gendai Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
-     pestaña: arriba la técnica del día, después los temas (cada botón abre todo el
-     contenido con buscador) y abajo lo demás de hoy, plegado en una línea.
+     pestaña: la técnica del día y debajo todo lo demás de hoy, ya desplegado y en el orden
+     de HOY_YOGA (pedido del 23/12/2026). El buscador por temas queda solo en el taller.
      Las cajas las siguen dibujando sus módulos; acá solo se decide cuál se ve y en qué
      orden, por CSS, así no importa cuándo se repinten.
      En Catálogos, un aviso a todo el ancho invita a la pestaña de yoga.
@@ -15548,10 +15548,9 @@ Inhalá contando cuatro y sostené cuatro."
   ];
 
   let pestana = "catalogo";
-  const hoyAbiertas = new Set();
   try {
     if (new URLSearchParams(location.search).get("ver") === "yoga") pestana = "yoga";
-    ["kriya", "clase"].forEach(t => { if (PEDIDO[t]) { pestana = "yoga"; hoyAbiertas.add(t); } });
+    ["kriya", "clase"].forEach(t => { if (PEDIDO[t]) pestana = "yoga"; });
   } catch (e) {}
 
   /* las láminas se muestran enteras: ya se abren tocando su línea */
@@ -15567,8 +15566,8 @@ Inhalá contando cuatro y sostené cuatro."
     s.textContent = `
       ${T}[data-pestana]:not(.hidden) { display: flex; flex-direction: column; gap: 1rem; }
       ${T}[data-pestana] > * { margin-top: 0 !important; margin-bottom: 0 !important; min-width: 0; }
-      ${T}[data-pestana="catalogo"] > :is(${cajas}, .ananda-solo-yoga) { display: none !important; }
-      ${T}[data-pestana="yoga"] > :not(:is(${cajas}, .ananda-solo-yoga, #anandaPestanas)) { display: none !important; }
+      ${T}[data-pestana="catalogo"] > :is(${cajas}) { display: none !important; }
+      ${T}[data-pestana="yoga"] > :not(:is(${cajas}, #anandaPestanas)) { display: none !important; }
       #anandaPestanas { order: -9; display: flex; gap: .5rem; }
       html body ${T} button.ananda-pestana { flex: 1 1 0; min-width: 0; min-height: 60px !important; padding: .5rem .6rem; border-radius: 1rem;
         border: 1px solid #3f3f46; background: #18181b; color: #d4d4d8; line-height: 1.2; text-align: center; }
@@ -15584,8 +15583,6 @@ Inhalá contando cuatro y sostené cuatro."
         background: #6a1fa8; border: solid #a855f7; border-width: 1px 0 0 1px; transform: rotate(45deg); }
       #anandaInvitacion b { display: block; font-size: 1.1rem; }
       #anandaInvitacion span { display: block; font-size: .92rem; margin-top: .2rem; }
-      #anandaTemas { order: 2; }
-      #anandaTemas h3, #anandaHoyTitulo { font-size: 1.05rem; font-weight: 700; color: #fafafa; margin-bottom: .6rem; }
       .ananda-temas-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, calc(50% - .25rem)), 1fr)); gap: .5rem; }
       html body ${D} button.ananda-tema { min-height: 64px !important; padding: .6rem .8rem; border-radius: 1rem; text-align: left;
         background: #18181b; border: 1px solid rgba(126,34,206,.55); color: #fafafa; line-height: 1.25; }
@@ -15593,14 +15590,20 @@ Inhalá contando cuatro y sostené cuatro."
       @media (max-width: 480px) { body .ananda-temas-grilla > :last-child:nth-child(even) { grid-column: 1 / -1; } }
       .ananda-tema b { display: block; font-size: .95rem; }
       .ananda-tema span { display: block; font-size: .78rem; color: #d4d4d8; }
-      #anandaHoyTitulo { order: 3; }
       html body ${D} button.ananda-hoy { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 56px !important;
         padding: .6rem .9rem; border-radius: 1rem; text-align: left; background: #18181b; border: 1px solid #3f3f46; color: #fafafa; line-height: 1.25; }
       .ananda-hoy > span:first-child { flex: 1; min-width: 0; }
       .ananda-hoy b { display: block; font-size: .92rem; }
       .ananda-hoy small { display: block; font-size: .8rem; color: #d4d4d8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      ${HOY_YOGA.map((h, i) => `${T}[data-pestana="yoga"] > :is(#anandaHoy-${h.clave}, #${h.caja}) { order: ${4 + i}; }
-      ${T}[data-pestana]:not([data-abiertas~="${h.clave}"]) > #${h.caja} { display: none !important; }`).join("\n      ")}
+      ${HOY_YOGA.map((h, i) => `${T}[data-pestana="yoga"] > #${h.caja} { order: ${2 + i}; }`).join("\n      ")}
+      /* cada publicación con su título a la izquierda, sin que lo tape el corazón */
+      ${T}[data-pestana="yoga"] > :is(#anandaRespiracion, #anandaJyotish, #anandaKriya, #anandaClases) > .flex:first-of-type,
+      ${T}[data-pestana="yoga"] > :is(#anandaRespiracion, #anandaJyotish, #anandaKriya, #anandaClases) > .ananda-like-sitio + .flex { justify-content: flex-start; min-height: 46px; padding-right: 4.6rem; }
+      ${T}[data-pestana="yoga"] > :is(#anandaPractica, #anandaFrase)::before { display: flex; align-items: center; min-height: 46px; margin-bottom: .6rem;
+        padding-right: 4.6rem; font-size: .95rem; font-weight: 700; color: #e4e4e7; content: "🧘 Práctica del día"; }
+      ${T}[data-pestana="yoga"] > #anandaFrase::before { content: "💬 Frase del día"; }
+      /* con un link compartido, esa lámina va primera */
+      ${T}[data-pedido="kriya"] > #anandaKriya, ${T}[data-pedido="clase"] > #anandaClases { order: 0 !important; }
       #anandaBiblioteca { position: fixed; inset: 0; z-index: 45; background: #09090b; overflow-y: auto; }
       #anandaBiblioteca .bib-campo { width: 100%; min-height: 48px; font-size: 16px; padding: 0 .9rem; margin-bottom: .6rem; border-radius: .8rem;
         background: #18181b; border: 1px solid #3f3f46; color: #fafafa; }
@@ -15756,14 +15759,14 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ---------- las pestañas ---------- */
 
-  function yogaALaVista(clave) {
-    return tiendaVisible() && pestana === "yoga" && (clave === "respiracion" || hoyAbiertas.has(clave));
+  function yogaALaVista() {
+    return tiendaVisible() && pestana === "yoga";
   }
 
   /* deja lista la imagen para compartir solo si la lámina está a la vista */
   function prepararVisibles() {
-    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia], ["reiki", reikiDelDia]].forEach(([clave, cual]) => {
-      const l = yogaALaVista(clave) && cual();
+    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia], ["reiki", reikiDelDia]].forEach(([, cual]) => {
+      const l = yogaALaVista() && cual();
       if (l) jyPrepararPng(l.archivo).catch(() => {});
     });
   }
@@ -15787,35 +15790,15 @@ Inhalá contando cuatro y sostené cuatro."
         <button type="button" id="anandaInvitacion" onclick="anandaPestana('yoga')">
           <b>🎁 Clases gratis de yoga, meditación y prácticas diarias</b>
           <span>Entrá en la pestaña de arriba ↑</span>
-        </button>
-        <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla" class="ananda-temas-grilla"></div></div>
-        <h3 id="anandaHoyTitulo" class="ananda-solo-yoga">También para hoy</h3>
-        ${HOY_YOGA.map(h => `<button type="button" id="anandaHoy-${h.clave}" class="ananda-hoy ananda-solo-yoga" onclick="anandaHoyAbrir('${h.clave}')"></button>`).join("")}`);
+        </button>`);
     }
     sec.dataset.pestana = pestana;
-    sec.dataset.abiertas = [...hoyAbiertas].join(" ");
+    sec.dataset.pedido = PEDIDO.kriya ? "kriya" : PEDIDO.clase ? "clase" : "";
     document.querySelectorAll(".ananda-pestana").forEach(b => b.setAttribute("aria-selected", b.dataset.v === pestana ? "true" : "false"));
-
-    el("anandaTemasGrilla").innerHTML = temasHTML();
-
-    HOY_YOGA.forEach(h => {
-      const b = el("anandaHoy-" + h.clave), abierta = hoyAbiertas.has(h.clave);
-      b.style.display = el(h.caja) ? "" : "none";
-      b.setAttribute("aria-expanded", abierta ? "true" : "false");
-      let dato = "";
-      try { dato = h.dato() || ""; } catch (e) {}
-      b.innerHTML = `<span><b>${h.nombre}</b>${dato ? `<small>${esc(dato)}</small>` : ""}</span><span aria-hidden="true">${abierta ? "▲" : "▼"}</span>`;
-    });
   }
 
   window.anandaPestana = function (v) {
     pestana = v === "yoga" ? "yoga" : "catalogo";
-    pintarPestanas();
-    prepararVisibles();
-  };
-
-  window.anandaHoyAbrir = function (clave) {
-    if (!hoyAbiertas.delete(clave)) hoyAbiertas.add(clave);
     pintarPestanas();
     prepararVisibles();
   };
