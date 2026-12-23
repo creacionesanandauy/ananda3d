@@ -40,8 +40,8 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     isAdminView = false; updateModeVisibility();
     const seVe = id => { const e = document.getElementById(id); return !!e && e.getBoundingClientRect().height > 0; };
     anandaPestana('catalogo');
-    const cat = seVe('publicGrid') && !seVe('anandaRespiracion') && !seVe('anandaTemas');
-    anandaPestana('yoga');
+    const cat = seVe('publicGrid') && seVe('anandaInvitacion') && !seVe('anandaRespiracion') && !seVe('anandaTemas');
+    document.getElementById('anandaInvitacion').click();   // el aviso lleva a la pestaña de yoga
     const yoga = !seVe('publicGrid') && seVe('anandaRespiracion') && seVe('anandaTemas');
     await anandaBiblioteca('jyotish');
     document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);

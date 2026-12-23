@@ -15552,6 +15552,7 @@ Inhalá contando cuatro y sostené cuatro."
      contenido con buscador) y abajo lo demás de hoy, plegado en una línea.
      Las cajas las siguen dibujando sus módulos; acá solo se decide cuál se ve y en qué
      orden, por CSS, así no importa cuándo se repinten.
+     En Catálogos, un aviso a todo el ancho invita a la pestaña de yoga.
      Link directo a la pestaña: ?ver=yoga */
 
   const HOY_YOGA = [
@@ -15592,6 +15593,14 @@ Inhalá contando cuatro y sostené cuatro."
       .ananda-pestana b { display: block; font-size: 1rem; }
       .ananda-pestana span { display: block; font-size: .78rem; margin-top: .15rem; }
       ${T}[data-pestana="yoga"] > #anandaRespiracion { order: 1; }
+      ${T}[data-pestana="yoga"] > #anandaInvitacion { display: none !important; }
+      /* la flechita queda justo debajo del botón de yoga, que es la mitad derecha */
+      html body ${T} button#anandaInvitacion { position: relative; order: -8; width: 100%; margin-top: .1rem !important; padding: .9rem 1.1rem; border-radius: 1rem;
+        text-align: center; line-height: 1.35; color: #fff; background: #6a1fa8; border: 1px solid #a855f7; }
+      #anandaInvitacion::before { content: ""; position: absolute; left: 75%; top: -10px; width: 18px; height: 18px; margin-left: -9px;
+        background: #6a1fa8; border: solid #a855f7; border-width: 1px 0 0 1px; transform: rotate(45deg); }
+      #anandaInvitacion b { display: block; font-size: 1.1rem; }
+      #anandaInvitacion span { display: block; font-size: .92rem; margin-top: .2rem; }
       #anandaTemas { order: 2; }
       #anandaTemas h3, #anandaHoyTitulo { font-size: 1.05rem; font-weight: 700; color: #fafafa; margin-bottom: .6rem; }
       .ananda-temas-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, calc(50% - .25rem)), 1fr)); gap: .5rem; }
@@ -15789,6 +15798,10 @@ Inhalá contando cuatro y sostené cuatro."
         <div id="anandaPestanas" role="tablist" aria-label="Secciones de la tienda">
           ${boton("catalogo", "🛍️ Catálogos", "Productos en stock")}${boton("yoga", "🧘 Yoga, Reiki y Jyotish", "Prácticas para el día a día")}
         </div>
+        <button type="button" id="anandaInvitacion" onclick="anandaPestana('yoga')">
+          <b>🎁 Clases gratis de yoga, meditación y prácticas diarias</b>
+          <span>Entrá en la pestaña de arriba ↑</span>
+        </button>
         <div id="anandaTemas" class="ananda-solo-yoga"><h3>Buscá lo que necesitás</h3><div id="anandaTemasGrilla" class="ananda-temas-grilla"></div></div>
         <h3 id="anandaHoyTitulo" class="ananda-solo-yoga">También para hoy</h3>
         ${HOY_YOGA.map(h => `<button type="button" id="anandaHoy-${h.clave}" class="ananda-hoy ananda-solo-yoga" onclick="anandaHoyAbrir('${h.clave}')"></button>`).join("")}`);
