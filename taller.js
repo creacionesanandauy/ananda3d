@@ -15108,8 +15108,8 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= técnica respiratoria del día ======================= */
   /* 40 láminas de Svara Vidya (respiraciones/*.webp, lista en respiraciones/laminas.json:
-     [archivo, título, nivel, para qué estado, [estados]]). Sale una por día, en orden desde el 22/12/2026, la misma
-     para todos; al terminar las 40 vuelve a empezar. */
+     [archivo, título, nivel, para qué estado, [estados]]). Sale una por día, la misma para todos;
+     al terminar las 40 vuelve a empezar. */
 
   let respLista = null, respPidiendo = null;
 
@@ -15124,13 +15124,23 @@ Inhalá contando cuatro y sostené cuatro."
     return respPidiendo;
   }
 
+  /* El orden de los días, intercalado desde el 24/12/2026. La lista viene agrupada por
+     estado, y en su orden salían dos días seguidos con el mismo título y casi el mismo
+     dibujo: parecía que no cambiaba. Acá no quedan cerca dos del mismo estado ni pegadas
+     dos con la misma postura. Una lámina nueva, al final de la lista, sale al final. */
+  const RESP_ORDEN = [6, 11, 25, 12, 38, 3, 36, 39, 16, 23, 13, 37, 26, 34, 18, 17, 22, 27, 35, 32,
+    14, 15, 8, 4, 33, 28, 31, 7, 2, 9, 19, 21, 1, 29, 24, 10, 0, 20, 30, 5];
+
   function respDelDia(fecha) {
     if (!respLista || !respLista.length) return null;
     const p = String(fecha || localDateStr()).slice(0, 10).split("-").map(Number);
-    const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 22)) / 86400000);
+    const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 24)) / 86400000);
     if (!isFinite(dias)) return null;
     const total = respLista.length;
-    return respUna(((dias % total) + total) % total);
+    if (dias < 0) return respUna((((dias + 2) % total) + total) % total);      /* como salieron antes */
+    const orden = RESP_ORDEN.filter(i => i < total);
+    for (let i = orden.length; i < total; i++) orden.push(i);
+    return respUna(orden[dias % total]);
   }
 
   function respUna(i) {
@@ -16516,7 +16526,7 @@ Inhalá contando cuatro y sostené cuatro."
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
+    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, respDelDia, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
     traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE,
     imagenesDe, fotoDe, carruselHTML, ordenNatural };
 })();
