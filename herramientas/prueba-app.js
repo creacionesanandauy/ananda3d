@@ -58,14 +58,21 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     anandaPestana('catalogo');
     const cat = seVe('publicGrid') && seVe('anandaInvitacion') && !seVe('anandaRespiracion') && !seVe('anandaReiki');
     document.getElementById('anandaInvitacion').click();   // el aviso lleva a la pestaña de yoga
-    const yoga = !seVe('publicGrid') && ['anandaRespiracion', 'anandaReiki', 'anandaPractica', 'anandaFrase'].every(seVe);   // lo de hoy, ya desplegado
+    const yoga = !seVe('publicGrid') && ['anandaRespiracion', 'anandaMeditacion', 'anandaReiki', 'anandaPractica', 'anandaFrase'].every(seVe);   // lo de hoy, ya desplegado
     await anandaBiblioteca('jyotish');
     document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);
     const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
     await anandaBiblioteca('reiki');   // láminas de Gendai Reiki y prácticas para leer
     const reiki = document.querySelectorAll('#bibLista .bib-fila img').length >= 49 && /Gendai Reiki/.test(document.getElementById('bibLista').textContent)
       && !!document.getElementById('anandaReiki');
-    return { cat, yoga, busca, reiki };
+    await anandaBiblioteca('meditaciones');   // las láminas de meditaciones, con su buscador
+    const cuantasMed = parseInt(document.getElementById('bibCuenta').textContent, 10);
+    document.getElementById('bibBuscar').value = 'sahasrara cono'; anandaBibliotecaPintar(true);
+    document.querySelector('#bibLista .bib-fila').click();
+    const medGrande = document.querySelector('#anandaMeditacionGrande img');
+    const meditaciones = cuantasMed >= 125 && !!medGrande && /Sahasrara/.test(medGrande.alt);
+    if (medGrande) document.getElementById('anandaMeditacionGrande').remove();
+    return { cat, yoga, busca, reiki, meditaciones };
   });
   /* Yoga en el taller: están las herramientas y el buscador trae Editar y Borrar */
   const yogaTaller = await pg.evaluate(async () => {
@@ -128,6 +135,15 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     return { vuelta: new Set(v.slice(0, L.length)).size === L.length,
       parecidas: v.some((x, i) => i && L[x][4].some(e => L[v[i - 1]][4].includes(e))) };
   });
+  /* la meditación del día: todas distintas, nunca dos días seguidos del mismo tema, y cada lámina existe */
+  const med = await pd.evaluate(async () => {
+    const L = await (await fetch('meditaciones/laminas.json')).json();
+    const v = Array.from({ length: L.length }, (_, d) => anandaTaller.medDelDia(new Date(Date.UTC(2026, 11, 24 + d)).toISOString().slice(0, 10)).i);
+    const faltan = (await Promise.all(L.map(async x => (await fetch('meditaciones/' + x[0], { method: 'HEAD' })).ok ? '' : x[0]))).filter(Boolean);
+    return { vuelta: new Set(v).size === L.length, seguidas: v.some((x, i) => i && L[x][4] === L[v[i - 1]][4]), faltan };
+  });
+  const medOk = med.vuelta && !med.seguidas && !med.faltan.length;
+  console.log('MEDITACIÓN DEL DÍA:', medOk ? 'bien' : 'MAL', JSON.stringify(med));
   const respAntes = await pd.evaluate(() => document.querySelector('#anandaRespiracion img').alt);
   const link = await kriyaEnPantalla();
   await pd.clock.runFor(4 * 60000);
@@ -141,7 +157,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }

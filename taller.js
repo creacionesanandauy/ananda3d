@@ -12495,7 +12495,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaReiki", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaMeditacion", "anandaReiki", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -12556,7 +12556,7 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   /* el Apps Script solo acepta frase, practica, kriya, clase y art: las respiraciones, Jyotish y
-     Gendai Reiki van como "practica:resp-…", "practica:jy-…" y "practica:reiki-…" */
+     Gendai Reiki van como "practica:resp-…", "practica:jy-…" y "practica:reiki-…"; las meditaciones, "practica:med-…" */
   function claveDe(tipo) {
     try {
       if (tipo === "frase") { const f = fraseDelDia(); return f ? claveLimpia("frase", hashTexto(f.texto)) : ""; }
@@ -12564,6 +12564,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "kriya") { const k = kriyaAMostrar(); return k ? claveLimpia("kriya", k.id) : ""; }
       if (tipo === "clase") { const c = claseAMostrar(); return c ? claveLimpia("clase", c.id) : ""; }
       if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("practica", "resp-" + jyClave(l.archivo)) : ""; }
+      if (tipo === "meditacion") { const l = medDelDia(); return l ? claveLimpia("practica", "med-" + jyClave(l.archivo)) : ""; }
       if (tipo === "reiki") { const l = reikiDelDia(); return l ? claveLimpia("practica", "reiki-" + jyClave(l.archivo)) : ""; }
       if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("practica", "jy-" + jyClave(l.archivo)) : ""; }
     } catch (e) {}
@@ -12592,7 +12593,7 @@ Inhalá contando cuatro y sostené cuatro."
   })();
 
   function ponerLikes() {
-    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion", reiki: "anandaReiki" };
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion", meditacion: "anandaMeditacion", reiki: "anandaReiki" };
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13571,11 +13572,12 @@ Inhalá contando cuatro y sostené cuatro."
     try { kriyas().forEach(k => pon(claveLimpia("kriya", k.id), "Ilustración", k.titulo || k.nombre)); } catch (e) {}
     try { clases().forEach(c => pon(claveLimpia("clase", c.id), "Clase", c.titulo || c.nombre)); } catch (e) {}
     try { (respLista || []).forEach(x => pon(claveLimpia("practica", "resp-" + jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
+    try { (medLista || []).forEach(x => pon(claveLimpia("practica", "med-" + jyClave(x[0])), "Meditación", x[1])); } catch (e) {}
     try { (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
     try { (jyLista || []).forEach(x => pon(claveLimpia("practica", "jy-" + jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     return N;
   }
-  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración", reiki: "Gendai Reiki" };
+  const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración", meditacion: "Meditación", reiki: "Gendai Reiki" };
 
   function armarReporteLikes(likes, quien) {
     const N = nombresDeClaves();
@@ -13644,7 +13646,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaReporteLikes = async function () {
     abrirModal("Reporte de me gusta", `<div id="anandaLikesCuerpo" class="space-y-3"><p class="text-[11px] text-zinc-400">Cargando…</p></div>`,
       `<button onclick="anandaCerrarModalT()" class="flex-1 px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
-    await Promise.all([jyCargar(), respCargar(), reikiCargar()]);   /* para saber el título de cada lámina */
+    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar()]);   /* para saber el título de cada lámina */
     let r = null;
     try {
       if (typeof adminToken !== "undefined" && adminToken) r = await gas("obtenerReporteLikes", adminToken);
@@ -15570,6 +15572,118 @@ Inhalá contando cuatro y sostené cuatro."
   alPintarTienda("reiki", () => cajaReiki());
 
 
+  /* ======================= Meditaciones: láminas, una por día ======================= */
+  /* meditaciones/*.webp, lista en meditaciones/laminas.json: [archivo, título, tipo, para qué, tema, pasos].
+     El orden de la lista es el orden de los días desde el 24/12/2026 (nunca dos seguidas del mismo tema);
+     el número del archivo es el de la lámina. Una nueva va al final. Al dar la vuelta, empieza de nuevo. */
+
+  let medLista = null, medPidiendo = null;
+
+  function medCargar() {
+    if (medLista) return Promise.resolve(medLista);
+    if (!medPidiendo) {
+      medPidiendo = fetch("meditaciones/laminas.json?v=1")
+        .then(r => (r.ok ? r.json() : []))
+        .then(L => { medLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return medLista; })
+        .catch(() => { medPidiendo = null; return []; });
+    }
+    return medPidiendo;
+  }
+
+  function medUna(i) {
+    const x = (medLista || [])[i];
+    return x ? { archivo: "meditaciones/" + x[0], titulo: String(x[1] || ""), tipo: String(x[2] || ""), para: String(x[3] || "Meditación"), i, total: medLista.length } : null;
+  }
+
+  function medDelDia(fecha) {
+    const total = (medLista || []).length;
+    if (!total) return null;
+    const p = String(fecha || localDateStr()).slice(0, 10).split("-").map(Number);
+    const dias = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(2026, 11, 24)) / 86400000);
+    return isFinite(dias) ? medUna(((dias % total) + total) % total) : null;
+  }
+
+  /* sin número: la de hoy; con número: esa lámina de la lista */
+  window.anandaMeditacionVer = function (i) {
+    const l = typeof i === "number" ? medUna(i) : medDelDia();
+    if (!l) return;
+    const ya = el("anandaMeditacionGrande");
+    if (ya) ya.remove();
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="anandaMeditacionGrande" onclick="this.remove()" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 cursor-zoom-out" style="flex-direction:column; gap:.75rem">
+        <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" class="max-w-full rounded-xl shadow-2xl" style="max-height:calc(100% - 4rem)">
+        <button onclick="event.stopPropagation(); anandaMeditacionCompartir(${l.i})" class="px-3 py-2 rounded-xl border border-emerald-700/60 text-emerald-200 text-sm font-bold" style="background:#064e3b; min-height:44px; min-width:12rem">Compartir</button>
+        <button aria-label="Cerrar" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-zinc-900/80 border border-zinc-700 text-zinc-100 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>`);
+    try { safeIcons(); } catch (e) {}
+    jyPrepararPng(l.archivo).catch(() => {});
+  };
+
+  window.anandaMeditacionCompartir = async function (i) {
+    const l = typeof i === "number" ? medUna(i) : medDelDia();
+    if (!l) return;
+    const nombre = "meditacion-" + jyClave(l.archivo) + ".png";
+    const texto = l.para + " — " + l.titulo + "\nMeditaciones · Natha Yoga\ninstagram.com/yoga_ananda.uy";
+    try {
+      const p = jyPrepararPng(l.archivo);
+      const blob = p.listo || await p;
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) {
+          if (e && e.name === "AbortError") return;
+          if (e && e.name === "NotAllowedError") return aviso("Tocá Compartir de nuevo", "👆");
+          throw e;
+        }
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) {
+      console.warn("compartir meditación:", e);
+      aviso("No se pudo compartir la lámina", "⚠️");
+    }
+  };
+
+  function cajaMeditacion() {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!medLista) { medCargar().then(L => { if (L.length) cajaMeditacion(); }); return; }
+    const l = medDelDia(), ya = el("anandaMeditacion");
+    if (!l) { if (ya) ya.remove(); return; }
+    if (ya && ya.dataset.i === String(l.i)) return;
+    const html = `
+      <div id="anandaMeditacion" data-i="${l.i}" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <p class="text-indigo-200/90 font-bold" style="font-size:.95rem; line-height:1.3; min-height:46px; padding-right:5rem; margin-bottom:.6rem">🕉️ Meditaciones<br><span class="text-zinc-300" style="font-size:.8rem; font-weight:400">La meditación de hoy</span></p>
+        <button onclick="anandaMeditacionVer()" class="block mx-auto w-full max-w-[420px] rounded-2xl overflow-hidden border border-indigo-800/50 cursor-zoom-in" aria-label="Ver la lámina en grande">
+          <img src="${esc(l.archivo)}" alt="${esc(l.titulo)}" width="864" height="1080" loading="lazy" decoding="async" class="block w-full h-auto">
+        </button>
+        <div class="mx-auto w-full max-w-[420px] text-center mt-2.5">
+          <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(l.para)}</p>
+          <p class="text-[11px] text-zinc-300 mt-0.5">${esc(l.titulo)} · ${esc(l.tipo)}</p>
+          <p class="text-[11px] text-zinc-500 mt-0.5">Mirá primero los cuidados · Mañana hay otra</p>
+        </div>
+        <div class="mx-auto w-full max-w-[420px] flex gap-2 mt-2.5">
+          <button onclick="anandaMeditacionCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          <button onclick="anandaMeditacionVer()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Ver en grande</button>
+        </div>
+        <button onclick="anandaBiblioteca('meditaciones')" class="block mx-auto w-full max-w-[420px] rounded-xl border border-indigo-800/50 text-zinc-100 font-bold" style="background:#6a1fa8; min-height:48px !important; margin-top:.6rem; font-size:.9rem !important">Ver todas las meditaciones</button>
+      </div>`;
+    if (ya) ya.outerHTML = html; else sec.insertAdjacentHTML("beforeend", html);
+    try { ordenCliente(); } catch (e) {}
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+  }
+
+  alPintarTienda("meditación", () => cajaMeditacion());
+
+
   /* ======================= tienda: pestañas «Catálogos» y «Yoga, Gendai Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: la técnica del día y debajo todo lo demás de hoy, ya desplegado y en el orden
@@ -15580,6 +15694,7 @@ Inhalá contando cuatro y sostené cuatro."
      Link directo a la pestaña: ?ver=yoga */
 
   const HOY_YOGA = [
+    { clave: "meditacion", caja: "anandaMeditacion", nombre: "🕉️ Meditación de hoy", dato: () => (medDelDia() || {}).titulo },
     { clave: "reiki", caja: "anandaReiki", nombre: "🤲 Gendai Reiki de hoy", dato: () => (reikiDelDia() || {}).titulo },
     { clave: "practica", caja: "anandaPractica", nombre: "🧘 Práctica del día", dato: () => (practicaDelDia() || {}).titulo },
     { clave: "kriya", caja: "anandaKriya", nombre: "🪷 Kriya del día", dato: () => (kriyaAMostrar() || {}).titulo },
@@ -15692,6 +15807,9 @@ Inhalá contando cuatro y sostené cuatro."
   const TEMAS = {
     respiraciones: { nombre: "🌬️ Respiraciones", items: () => (respLista || []).map((x, i) => ({ titulo: x[1], grupo: x[2], dato: [x[2]].concat(x[4] || []).join(" · "),
       texto: x[3], img: "respiraciones/" + x[0], acciones: enTaller() ? [["Compartir", () => anandaRespiracionCompartir(i)]] : [], abrir: () => anandaRespiracionVer(i) })) },
+    meditaciones: { nombre: "🕉️ Meditaciones", items: () => (medLista || []).map((x, i) => ({ titulo: x[1], grupo: x[4] || "Otras", dato: [x[4], x[2]].filter(Boolean).join(" · "),
+      texto: x[3] + " " + (x[5] || ""), img: "meditaciones/" + x[0], acciones: enTaller() ? [["Compartir", () => anandaMeditacionCompartir(i)]] : [], abrir: () => anandaMeditacionVer(i) }))
+      .sort((a, b) => a.img.localeCompare(b.img)) },
     kriyas: { nombre: "🪷 Yoga: kriyas", items: () => (enTaller() ? kriyas() : kriyasVisibles()).map((k, i) => {
       const def = KRIYAS_SERIE.find(s => s.id === String(k.serie || ""));
       const tipo = def ? def.tipo.replace("energetica", "energética").replace("linfatica", "linfática") : "Otras";
@@ -15740,7 +15858,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   window.anandaBiblioteca = async function (tema) {
     if (tema === "respiraciones" && !enTaller()) return anandaRespiracionTodas();
-    await Promise.all([jyCargar(), respCargar(), reikiCargar()]);
+    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar()]);
     const todo = tema === "todo";
     bibTema = tema;
     bibCargar();
@@ -15807,7 +15925,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* deja lista la imagen para compartir solo si la lámina está a la vista */
   function prepararVisibles() {
-    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia], ["reiki", reikiDelDia]].forEach(([, cual]) => {
+    [["respiracion", respDelDia], ["jyotish", jyLaminaDelDia], ["meditacion", medDelDia], ["reiki", reikiDelDia]].forEach(([, cual]) => {
       const l = yogaALaVista() && cual();
       if (l) jyPrepararPng(l.archivo).catch(() => {});
     });
@@ -15863,6 +15981,7 @@ Inhalá contando cuatro y sostené cuatro."
   cajaRespiracion = conPestanas(cajaRespiracion);
   cajaCielo = conPestanas(cajaCielo);
   cajaReiki = conPestanas(cajaReiki);
+  cajaMeditacion = conPestanas(cajaMeditacion);
 
 
   /* ======================= taller: Yoga con la misma presentación que ve el cliente =======================
@@ -16526,7 +16645,7 @@ Inhalá contando cuatro y sostené cuatro."
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, respDelDia, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
+    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, respDelDia, medDelDia, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
     traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE,
     imagenesDe, fotoDe, carruselHTML, ordenNatural };
 })();
