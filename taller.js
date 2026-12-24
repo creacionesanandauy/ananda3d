@@ -16898,6 +16898,254 @@ Inhalá contando cuatro y sostené cuatro."
   PESTANA.antes(id => { if (id === "fallos") crearPestanaFallos(); });
   PESTANA.despues(id => { if (id === "fallos") { try { pintarFallos(); } catch (e) { console.warn("fallos:", e); } } });
 
+  /* ======================= base de conocimiento (solo el taller) =======================
+     Todas las clases, una por una, en láminas que se deslizan, y todos los ebooks.
+     La página es pública, así que lo que hay en base/ está cifrado: sin la llave no se
+     puede abrir ni el índice. La llave vive en settings.bcLlave, que el servidor manda
+     solo con la sesión del taller. Los archivos se arman con las herramientas de la
+     carpeta "base-de-conocimiento" del proyecto (hojas.js y empaquetar.js). */
+
+  const BC = { indice: null, llave: "", urls: [], ciclo: 1 };
+  const BC_CICLOS = { 1: ["Ciclo 1", "Articulaciones y músculos"], 2: ["Ciclo 2", "Otras articulaciones y músculos"], 3: ["Ciclo 3", "Sistemas del cuerpo"] };
+
+  const bcAdentro = () => { try { return !!(isAdminView && currentUser); } catch (e) { return false; } };
+  const bcLlave = () => (bcAdentro() && state.settings && state.settings.bcLlave) || "";
+
+  /* baja un archivo de base/ y lo abre con la llave */
+  async function bcAbrir(archivo, version, llave, comprimido) {
+    const r = await fetch("base/" + archivo + "?v=" + version);
+    if (!r.ok) throw new Error("no se pudo bajar (" + r.status + ")");
+    const b = new Uint8Array(await r.arrayBuffer());
+    const cruda = Uint8Array.from(atob(llave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey("raw", cruda, "AES-GCM", false, ["decrypt"]);
+    const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.subarray(0, 12) }, k, b.subarray(12));
+    if (!comprimido) return claro;
+    return JSON.parse(await new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  }
+
+  async function bcIndice(llave) {
+    if (!BC.indice || BC.llave !== llave) {
+      BC.indice = await bcAbrir("i.bin", Date.now(), llave, true);
+      BC.llave = llave;
+    }
+    return BC.indice;
+  }
+
+  function bcEstilo() {
+    if (el("anandaEstiloBase")) return;
+    const s = document.createElement("style");
+    s.id = "anandaEstiloBase";
+    s.textContent = `
+      @font-face { font-family: bcNunito; font-weight: 900; src: url(base/f/nunito-latin-900-normal.woff2); }
+      @font-face { font-family: bcAtk; font-weight: 400; src: url(base/f/atkinson-hyperlegible-latin-400-normal.woff2); }
+      @font-face { font-family: bcAtk; font-weight: 700; src: url(base/f/atkinson-hyperlegible-latin-700-normal.woff2); }
+      #anandaBase { position: fixed; inset: 0; z-index: 46; background: #09090b; color: #fafafa; overflow-y: auto; }
+      #anandaBase .bc-caja { max-width: 560px; margin: 0 auto; padding: 1rem; }
+      #anandaBase .bc-cab { display: flex; align-items: center; gap: .5rem; margin-bottom: .8rem; }
+      #anandaBase .bc-cab p { flex: 1; min-width: 0; font-weight: 700; font-size: 1.1rem; line-height: 1.25; }
+      #anandaBase button, #anandaBase a.bc-b { min-height: 48px; border-radius: .8rem; border: 1px solid #3f3f46; background: #18181b; color: #fafafa; font-weight: 700; font-size: .92rem; padding: .5rem .9rem; }
+      #anandaBase a.bc-b { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+      #anandaBase .bc-fuerte { background: #6a1fa8 !important; border-color: #6a1fa8 !important; }
+      #anandaBase .bc-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .6rem; }
+      #anandaBase .bc-dos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .7rem; }
+      #anandaBase button[aria-pressed="true"] { background: #6a1fa8; border-color: #6a1fa8; }
+      #anandaBase button[disabled] { opacity: .35; }
+      #anandaBase input { width: 100%; min-height: 48px; font-size: 16px; padding: 0 .9rem; margin-bottom: .6rem; border-radius: .8rem; background: #18181b; border: 1px solid #3f3f46; color: #fafafa; }
+      #anandaBase h4 { font-weight: 700; font-size: .95rem; color: #d8b4fe; margin: 1rem 0 .5rem; }
+      #anandaBase .bc-fila { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; margin-bottom: .5rem; padding: .6rem .8rem; }
+      #anandaBase .bc-fila i { flex: none; min-width: 2.4rem; height: 2.4rem; border-radius: .7rem; background: #6a1fa8; display: flex; align-items: center; justify-content: center; font-style: normal; }
+      #anandaBase .bc-fila span { flex: 1; min-width: 0; }
+      #anandaBase .bc-fila b { display: block; line-height: 1.3; }
+      #anandaBase small, #anandaBase .bc-nota { display: block; font-weight: 400; font-size: .8rem; line-height: 1.4; color: #d4d4d8; margin-top: .15rem; }
+      #anandaBase .bc-pista { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 16px; background: #f6e9f4; aspect-ratio: 4/5; }
+      #anandaBase .bc-pista::-webkit-scrollbar { display: none; }
+      #anandaBase .bc-pista > div { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; overflow: hidden; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  function bcVentana(titulo, volver, cuerpo) {
+    bcEstilo();
+    let v = el("anandaBase");
+    if (!v) {
+      document.body.insertAdjacentHTML("beforeend", `<div id="anandaBase" role="dialog" aria-modal="true" aria-label="Base de conocimiento"></div>`);
+      v = el("anandaBase");
+      document.body.style.overflow = "hidden";
+    }
+    BC.urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+    v.innerHTML = `<div class="bc-caja"><div class="bc-cab">
+        ${volver ? `<button type="button" onclick="${volver}" aria-label="Volver">←</button>` : ""}<p>${esc(titulo)}</p>
+        <button type="button" onclick="anandaBaseCerrar()">Cerrar</button></div>${cuerpo}</div>`;
+    v.scrollTop = 0;
+    return v;
+  }
+
+  window.anandaBaseCerrar = function () {
+    BC.urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+    if (BC.mide) BC.mide.disconnect();
+    if (el("anandaBase")) el("anandaBase").remove();
+    document.body.style.overflow = "";
+  };
+
+  /* entra a "clases" o "ebooks"; si falta la llave, la pide */
+  window.anandaBase = async function (parte) {
+    if (!bcAdentro()) return aviso("La base de conocimiento es solo del taller.", "🔒");
+    const llave = bcLlave();
+    if (!llave) {
+      bcVentana("Base de conocimiento", "", `<p class="bc-nota" style="font-size:.95rem; margin-bottom:.8rem">Falta la llave. Se carga una sola vez: abrí el enlace que te pasaron, o pegala acá.</p>
+        <input id="bcPegar" type="text" autocomplete="off" aria-label="Llave" placeholder="Pegá la llave"><button type="button" class="bc-fuerte" style="width:100%" onclick="anandaBaseGuardarLlave()">Guardar la llave</button>`);
+      return;
+    }
+    bcVentana("Base de conocimiento", "", `<p class="bc-nota">Abriendo…</p>`);
+    try { await bcIndice(llave); }
+    catch (e) { return bcVentana("Base de conocimiento", "", `<p class="bc-nota">No se pudo abrir. Fijate si tenés internet y probá de nuevo.</p>`); }
+    if (el("anandaBase")) parte === "ebooks" ? bcEbooks() : anandaBaseCiclo(BC.ciclo);
+  };
+
+  /* prueba la llave contra el índice y la guarda con los datos privados del taller */
+  async function bcGuardarLlave(llave) {
+    try { await bcIndice(llave); } catch (e) { return false; }
+    if (state.settings.bcLlave !== llave) { state.settings.bcLlave = llave; persistState(); }
+    return true;
+  }
+
+  window.anandaBaseGuardarLlave = async function () {
+    const t = String((el("bcPegar") || {}).value || "").trim().replace(/^.*#base=/, "");
+    if (!t || !(await bcGuardarLlave(t))) return aviso("Esa llave no abre. Copiala de nuevo, entera.", "⚠️");
+    aviso("Listo: la base quedó abierta para el taller.", "🔓");
+    anandaBase("clases");
+  };
+
+  /* ---------- las clases ---------- */
+
+  window.anandaBaseCiclo = function (c) {
+    BC.ciclo = c;
+    bcVentana("Clases", "", `<div class="bc-tres">${[1, 2, 3].map(x => `<button type="button" aria-pressed="${x === c}" onclick="anandaBaseCiclo(${x})">${BC_CICLOS[x][0]}</button>`).join("")}</div>
+      <p class="bc-nota" style="margin-bottom:.6rem">${BC_CICLOS[c][1]} · 92 clases</p>
+      <input id="bcBuscar" type="search" oninput="anandaBaseLista()" aria-label="Buscar en este ciclo" placeholder="Buscar: rodillas, cuello, 25…"><div id="bcLista"></div>`);
+    anandaBaseLista();
+  };
+
+  window.anandaBaseLista = function () {
+    const sin = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const palabras = sin(el("bcBuscar").value).split(/\s+/).filter(Boolean);
+    let zona = "", parte = "";
+    el("bcLista").innerHTML = BC.indice.clases.map((x, i) => ({ x, i }))
+      .filter(({ x }) => x.c === BC.ciclo && palabras.every(p => /^\d+$/.test(p) ? x.n === Number(p) : sin([x.t, x.z, x.s].join(" ")).includes(p)))
+      .map(({ x, i }) => {
+        const p = x.n <= 46 ? "En ascenso" : "En descenso", t = p !== parte || x.z !== zona ? `<h4>${p !== parte ? p + " · " : ""}${esc(x.z)}</h4>` : "";
+        parte = p; zona = x.z;
+        return `${t}<button type="button" class="bc-fila" onclick="anandaBaseClase(${i})"><i>${x.n}</i><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`;
+      }).join("") || `<p class="bc-nota">No hay clases con eso en este ciclo.</p>`;
+  };
+
+  window.anandaBaseClase = async function (i) {
+    const x = BC.indice.clases[i], llave = bcLlave();
+    if (!x || !llave) return;
+    const nombre = `${BC_CICLOS[x.c][0]} · Clase ${x.n}`, volver = `anandaBaseCiclo(${x.c})`;
+    bcVentana(nombre, volver, `<p class="bc-nota">Abriendo la clase…</p>`);
+    let d;
+    try { d = await bcAbrir(x.a, x.v, llave, true); }
+    catch (e) { if (el("anandaBase")) bcVentana(nombre, volver, `<p class="bc-nota">No se pudo abrir. Fijate si tenés internet y probá de nuevo.</p>`); return; }
+    if (!el("anandaBase")) return;
+    const vecina = k => { const y = BC.indice.clases[k]; return y && y.c === x.c ? k : -1; };
+    const ir = (k, t) => `<button type="button" ${k < 0 ? "disabled" : `onclick="anandaBaseClase(${k})"`}>${t}</button>`;
+    const v = bcVentana(nombre, volver, `<div class="bc-pista" tabindex="0" aria-label="${esc(x.t)}. Deslizá hacia el costado">${d.h.map(() => "<div></div>").join("")}</div>
+      <div class="bc-tres" style="grid-template-columns:1fr 1.2fr 1fr; margin:.7rem 0 0"><button type="button" id="bcAtras" aria-label="Lámina anterior">‹</button><p id="bcCuenta" aria-live="polite" style="align-self:center; text-align:center; font-weight:700"></p><button type="button" id="bcAdelante" aria-label="Lámina siguiente">›</button></div>
+      <div class="bc-dos">${ir(vecina(i - 1), "← Clase anterior")}${ir(vecina(i + 1), "Clase siguiente →")}</div>`);
+    const pista = v.querySelector(".bc-pista"), hojas = [...pista.children];
+    /* cada lámina mide 1080 x 1350 y se achica entera al ancho de la pantalla;
+       se dibujan solo la que se ve y las de al lado */
+    const poner = k => {
+      const h = hojas[k];
+      if (!h || h.shadowRoot) return;
+      h.attachShadow({ mode: "open" }).innerHTML = `<style>${BC.indice.css}</style><div style="transform-origin:0 0; width:1080px; height:1350px">${
+        d.h[k].replace(/<i data-f="([^"]+)"><\/i>/g, (_, f) => `<i>${d.f[f] || ""}</i>`).replace(/data-logo/g, 'src="base/f/logo.png" alt=""')}</div>`;
+      medir();
+    };
+    const medir = () => hojas.forEach(h => { if (h.shadowRoot) h.shadowRoot.lastElementChild.style.transform = `scale(${pista.clientWidth / 1080})`; });
+    const cual = () => Math.min(hojas.length - 1, Math.max(0, Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth))));
+    const pasar = () => {
+      const k = cual();
+      [k, k + 1, k - 1].forEach(poner);
+      el("bcCuenta").textContent = `${k + 1} de ${hojas.length}`;
+      el("bcAtras").disabled = k <= 0;
+      el("bcAdelante").disabled = k >= hojas.length - 1;
+    };
+    const mover = p => pista.scrollTo({ left: (cual() + p) * pista.clientWidth, behavior: "smooth" });
+    pista.addEventListener("scroll", pasar, { passive: true });
+    pista.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); mover(e.key === "ArrowRight" ? 1 : -1); } });
+    el("bcAtras").onclick = () => mover(-1);
+    el("bcAdelante").onclick = () => mover(1);
+    if (BC.mide) BC.mide.disconnect();
+    BC.mide = new ResizeObserver(medir);
+    BC.mide.observe(pista);
+    pasar();
+  };
+
+  /* ---------- los ebooks ---------- */
+
+  function bcEbooks() {
+    let g = "";
+    bcVentana("Ebooks", "", BC.indice.ebooks.map((x, i) => {
+      const t = x.g !== g ? `<h4>${esc(x.g)}</h4>` : "";
+      g = x.g;
+      return `${t}<button type="button" class="bc-fila" onclick="anandaBaseEbook(${i})"><i>📖</i><span><b>${esc(x.t)}</b><small>${esc(x.d)} · ${x.n} páginas · ${(x.p / 1048576).toFixed(1).replace(".", ",")} MB</small></span></button>`;
+    }).join(""));
+  }
+  window.anandaBaseEbooks = bcEbooks;
+
+  window.anandaBaseEbook = async function (i) {
+    const x = BC.indice.ebooks[i], llave = bcLlave();
+    if (!x || !llave) return;
+    const nombre = `${x.g}: ${x.t}`;
+    bcVentana(nombre, "anandaBaseEbooks()", `<p class="bc-nota">Abriendo el ebook${x.p > 6e6 ? ". Es grande, puede tardar un poco" : ""}…</p>`);
+    try {
+      const b = await bcAbrir(x.a, x.v, llave, false);
+      if (!el("anandaBase")) return;
+      bcVentana(nombre, "anandaBaseEbooks()", `<p class="bc-nota" style="font-size:.95rem">${esc(x.d)} · ${x.n} páginas</p><div class="bc-dos" id="bcPdf"></div>`);
+      const u = URL.createObjectURL(new Blob([b], { type: "application/pdf" }));
+      BC.urls.push(u);
+      el("bcPdf").innerHTML = `<a class="bc-b bc-fuerte" href="${u}" target="_blank" rel="noopener">Leer</a><a class="bc-b" href="${u}" download="${esc(nombre.replace(/[:·\/]/g, "-"))}.pdf">Descargar</a>`;
+    } catch (e) {
+      if (el("anandaBase")) bcVentana(nombre, "anandaBaseEbooks()", `<p class="bc-nota">No se pudo abrir. Fijate si tenés internet y probá de nuevo.</p>`);
+    }
+  };
+
+  /* ---------- la entrada en Taller > Yoga ---------- */
+
+  const yogaBase = pintarYoga;
+  pintarYoga = function () {
+    yogaBase.apply(this, arguments);
+    const temas = el("tyTemas");
+    if (!temas || el("tyBase") || !bcAdentro()) return;
+    temas.parentElement.insertAdjacentHTML("afterend", `<div id="tyBase"><h3 class="ananda-yt">🔒 Base de conocimiento</h3><div class="ananda-temas-grilla">
+      <button type="button" class="ananda-tema" onclick="anandaBase('clases')"><b>🧘 Clases</b><span>3 ciclos · 276 clases</span></button>
+      <button type="button" class="ananda-tema" onclick="anandaBase('ebooks')"><b>📖 Ebooks</b><span>Yoga, Jyotish y Reiki</span></button></div>
+      <p style="font-size:.78rem; color:#d4d4d8; margin-top:.4rem">Solo la ve el taller. Tus clientes no.</p></div>`);
+  };
+
+  /* el enlace con la llave (…/#base=…): lo que va después del # no viaja por internet.
+     Se guarda recién cuando los datos del taller ya bajaron de Drive, para no pisar nada */
+  (function () {
+    const m = /^#base=([\w-]{43})$/.exec(location.hash);
+    if (m) {
+      try { sessionStorage.setItem("anandaBase", m[1]); history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    }
+    let llave = "";
+    try { llave = sessionStorage.getItem("anandaBase") || ""; } catch (e) {}
+    if (!llave) return;
+    if (m) setTimeout(() => { if (!bcAdentro()) aviso("Entrá al taller y la base de conocimiento queda abierta.", "🔑"); }, 2500);
+    const cada = setInterval(async () => {
+      if (!bcAdentro() || !adminToken || !lastUpdatedAt) return;
+      clearInterval(cada);
+      const bien = await bcGuardarLlave(llave);
+      try { sessionStorage.removeItem("anandaBase"); } catch (e) {}
+      aviso(bien ? "Base de conocimiento lista: está en Taller > Yoga." : "El enlace de la base no abrió. Pedí uno nuevo.", bien ? "🔓" : "⚠️");
+    }, 1500);
+  })();
+
+
   /* ======================= arranque ======================= */
 
   function arrancar() {
