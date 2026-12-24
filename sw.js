@@ -2,9 +2,9 @@
    - La app (index, íconos) se guarda para abrir rápido y funcionar aunque falle la señal.
    - Siempre intenta bajar la versión más nueva primero.
    - Nunca guarda los datos de Drive (eso siempre va directo a Apps Script). */
-const CACHE = "ananda3d-v9";
+const CACHE = "ananda3d-v10";
 const APP_FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
-  "vendor/tailwind.css?v=7", "vendor/lucide-0.460.0-iconos.min.js?v=1"];
+  "vendor/tailwind.css?v=8", "vendor/lucide-0.460.0-iconos.min.js?v=1"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
