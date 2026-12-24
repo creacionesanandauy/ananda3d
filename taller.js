@@ -8653,6 +8653,10 @@ Inhalá contando cuatro y sostené cuatro."
     });
   }
 
+  /* la grilla del perfil muestra solo el medio (3:4) de una imagen cuadrada:
+     810 de 1080. Títulos y frases entran en este ancho para que no se corten. */
+  const ANCHO_GRILLA = 780;
+
   async function dibujarPosteo(tipo) {
     const L = 1080;
     const c = document.createElement("canvas");
@@ -8695,7 +8699,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (!p) return null;
       bloque.push({ t: "UN PRESENTE PARA VOS", f: "600 30px " + fuente, col: "#5DCAA5", alto: 70, al: "center" });
       x.font = "700 56px " + fuente;
-      envolver(x, p.titulo, L - 160).forEach(l =>
+      envolver(x, p.titulo, ANCHO_GRILLA).forEach(l =>
         bloque.push({ t: l, f: "700 56px " + fuente, col: "#fafafa", alto: 68, al: "center" }));
       const meta = [tipoVer(p.tipo), minutosTexto(p.min)].filter(Boolean).join("  ·  ");
       if (meta) bloque.push({ t: meta, f: "400 30px " + fuente, col: "#9FE1CB", alto: 72, al: "center" });
@@ -8712,9 +8716,15 @@ Inhalá contando cuatro y sostené cuatro."
       const f = fraseDelDia();
       if (!f) return null;
       bloque.push({ t: "“", f: "700 120px Georgia, serif", col: "#AFA9EC", alto: 96, al: "center" });
-      x.font = "400 52px Georgia, serif";
-      envolver(x, f.texto, L - 180).forEach(l =>
-        bloque.push({ t: l, f: "400 52px Georgia, serif", col: "#fafafa", alto: 72, al: "center" }));
+      /* si la frase es larga, achico la letra hasta que no pise el logo ni el pie */
+      let tam = 52, lineas = [];
+      for (; ; tam -= 4) {
+        x.font = "400 " + tam + "px Georgia, serif";
+        lineas = envolver(x, f.texto, ANCHO_GRILLA);
+        if (lineas.length * (tam + 20) <= 370 || tam <= 28) break;
+      }
+      lineas.forEach(l =>
+        bloque.push({ t: l, f: "400 " + tam + "px Georgia, serif", col: "#fafafa", alto: tam + 20, al: "center" }));
       if (f.autor) bloque.push({ t: f.autor, f: "600 34px " + fuente, col: "#CECBF6", alto: 48, al: "center", previo: 36 });
       if (f.obra) bloque.push({ t: f.obra, f: "400 27px " + fuente, col: "#8b7fd4", alto: 40, al: "center" });
     }
@@ -9134,7 +9144,7 @@ Inhalá contando cuatro y sostené cuatro."
     x.fillStyle = "#fafafa";
     x.font = "700 " + Math.min(54, Math.max(38, tam + 14)) + "px " + F;
     let y = 268;
-    envolver(x, p.titulo, L - 140).forEach(l => { x.fillText(l, L / 2, y); y += Math.min(62, tam + 20); });
+    envolver(x, p.titulo, ANCHO_GRILLA).forEach(l => { x.fillText(l, L / 2, y); y += Math.min(62, tam + 20); });
     if (p.min || p.tipo) {
       x.fillStyle = "#9FE1CB";
       x.font = "400 28px " + F;
@@ -14300,6 +14310,42 @@ Inhalá contando cuatro y sostené cuatro."
   }
   window.anandaUrlLienzo = urlLienzo;
 
+  /* Instagram, al publicar desde el celular, recorta al cuadrado lo que es más alto
+     que ancho: a las láminas (4:5) les comía el título y el pie. Acá la lámina va
+     entera, sin tocarla, en el medio de un cuadrado, y los costados siguen el color
+     de su propio borde. Si Instagram corta a 4:5 o a 3:4 (la grilla del perfil), solo
+     se van esos costados. Lo que ya es cuadrado o apaisado queda igual. */
+  function lienzoCuadradoIG(img) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const lado = Math.max(w, h), x0 = Math.round((lado - w) / 2);
+    const c = document.createElement("canvas");
+    c.width = lado; c.height = h;
+    const g = c.getContext("2d");
+    if (x0 > 0) {
+      const tira = document.createElement("canvas");
+      tira.width = 1; tira.height = h;
+      const t = tira.getContext("2d"), franja = 8;
+      [[0, 0], [w - franja, x0 + w - 1]].forEach(([desde, hasta]) => {
+        t.drawImage(img, desde, 0, franja, h, 0, 0, 1, h);
+        g.drawImage(tira, 0, 0, 1, h, hasta, 0, x0 + 1, h);
+      });
+    }
+    g.drawImage(img, x0, 0);
+    return c;
+  }
+
+  async function blobCuadradoIG(b) {
+    const o = URL.createObjectURL(b);
+    try {
+      const img = await new Promise((ok, mal) => {
+        const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = o;
+      });
+      if (img.naturalHeight <= img.naturalWidth) return b;
+      return await new Promise(ok => lienzoCuadradoIG(img).toBlob(j => ok(j || b), "image/jpeg", 0.92));
+    } catch (e) { return b; }
+    finally { URL.revokeObjectURL(o); }
+  }
+
   async function blobFotoIG(u) {
     const url = urlLienzo(u, 1080);
     if (!url) return null;
@@ -14757,7 +14803,7 @@ Inhalá contando cuatro y sostené cuatro."
      tenga la vieja); las que subiste a mano, de Drive. En la computadora, que no
      deja compartir archivos, se bajan las láminas y se copia el texto. */
 
-  const KRI_COMP = { id: "", files: null, cargando: false, video: null, cargandoVideo: false };
+  const KRI_COMP = { id: "", files: null, filesIG: null, cargando: false, video: null, cargandoVideo: false };
 
   /* el video para compartir: vertical (1080x1920) y de menos de 90 segundos, que es
      lo que entra en el estado de WhatsApp. El de "Ver en movimiento" es más largo. */
@@ -14798,14 +14844,20 @@ Inhalá contando cuatro y sostené cuatro."
 
   function prepararKriyaCompartir(k) {
     const clave = String(k.id);
-    KRI_COMP.id = clave; KRI_COMP.files = null; KRI_COMP.cargando = true;
+    KRI_COMP.id = clave; KRI_COMP.files = null; KRI_COMP.filesIG = null; KRI_COMP.cargando = true;
     const rutas = rutasKriyaCompartir(k).slice(0, 20);      /* Instagram acepta hasta 20 por carrusel */
     const base = (String(k.serie || "") || "kriya") + "-" + String(k.titulo || "").normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
-    return Promise.all(rutas.map(blobKriya)).then(blobs => {
+    return Promise.all(rutas.map(blobKriya)).then(async blobs => {
       if (KRI_COMP.id !== clave) return;
-      KRI_COMP.files = blobs.map((b, i) => b ? new File([b], base + "-" + String(i + 1).padStart(2, "0") + ".jpg",
+      /* para Instagram van cuadradas (no las recorta); para WhatsApp, tal cual */
+      const cuadradas = [];
+      for (const b of blobs) cuadradas.push(b ? await blobCuadradoIG(b) : null);
+      if (KRI_COMP.id !== clave) return;
+      const archivos = lista => lista.map((b, i) => b ? new File([b], base + "-" + String(i + 1).padStart(2, "0") + ".jpg",
         { type: b.type && /^image\//.test(b.type) ? b.type : "image/jpeg" }) : null).filter(Boolean);
+      KRI_COMP.files = archivos(blobs);
+      KRI_COMP.filesIG = archivos(cuadradas);
       KRI_COMP.cargando = false;
       const t = el("kriCompEstado");
       if (t) t.textContent = KRI_COMP.files.length
@@ -14850,7 +14902,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaKriyaCompIG = async function () {
     const k = kriyaComp();
     if (!k || esperandoLaminas()) return;
-    const files = (KRI_COMP.files || []).slice();
+    const files = (KRI_COMP.filesIG || []).slice();
     if (!files.length) return aviso("No pude preparar las láminas. Probá de nuevo en un rato.", "⚠️");
     const copiado = await copiarIG(textoKriyaIG(k));
     aviso((copiado ? "Texto copiado: pegalo en el pie. " : "") + "Elegí Instagram → Publicación: van las " + files.length + " láminas como carrusel.", "📸");
@@ -15049,6 +15101,7 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   /* para compartir: la lámina pasada a PNG (WhatsApp e Instagram no aceptan bien WebP),
+     en un cuadrado para que Instagram no la recorte (lienzoCuadradoIG) y
      preparada de antemano para que el menú de compartir abra en el mismo toque */
   const jyPng = {};
   function jyPrepararPng(archivo) {
@@ -15057,10 +15110,7 @@ Inhalá contando cuatro y sostené cuatro."
       const img = new Image();
       img.onload = () => {
         try {
-          const c = document.createElement("canvas");
-          c.width = img.naturalWidth; c.height = img.naturalHeight;
-          c.getContext("2d").drawImage(img, 0, 0);
-          c.toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png");
+          lienzoCuadradoIG(img).toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png");
         } catch (e) { mal(e); }
       };
       img.onerror = () => mal(new Error("no cargó la lámina"));
@@ -15535,7 +15585,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (ciPng && ciPng.dia === hoy) return ciPng.promesa;
     const reg = { dia: hoy, listo: null };
     reg.promesa = ciDibujar().then(cv => new Promise((ok, mal) =>
-      cv.toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png")))
+      lienzoCuadradoIG(cv).toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png")))
       .then(b => { reg.listo = b; return b; }, e => { if (ciPng === reg) ciPng = null; throw e; });
     ciPng = reg;
     return reg.promesa;

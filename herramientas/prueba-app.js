@@ -144,6 +144,23 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   });
   const medOk = med.vuelta && !med.seguidas && !med.faltan.length;
   console.log('MEDITACIÓN DEL DÍA:', medOk ? 'bien' : 'MAL', JSON.stringify(med));
+  /* lo que se comparte a Instagram sale cuadrado: si es más alto que ancho, el celular le corta título y pie */
+  const compartidas = await pd.evaluate(async () => {
+    const antes = { can: navigator.canShare, share: navigator.share }, medidas = {};
+    let archivos = [];
+    navigator.canShare = () => true;
+    navigator.share = async d => { archivos = d.files || []; };
+    for (const f of ['Jyotish', 'Respiracion', 'Meditacion', 'Reiki', 'Cielo']) {
+      archivos = [];
+      await window['ananda' + f + 'Compartir'](f === 'Cielo' ? undefined : 0);
+      const m = archivos[0] && await createImageBitmap(archivos[0]);
+      medidas[f] = m ? m.width + 'x' + m.height : 'nada';
+    }
+    navigator.canShare = antes.can; navigator.share = antes.share;
+    return medidas;
+  });
+  const cuadradasOk = Object.values(compartidas).every(m => /^(\d+)x\1$/.test(m));
+  console.log('LÁMINAS PARA INSTAGRAM:', cuadradasOk ? 'bien' : 'MAL', JSON.stringify(compartidas));
   const respAntes = await pd.evaluate(() => document.querySelector('#anandaRespiracion img').alt);
   const link = await kriyaEnPantalla();
   await pd.clock.runFor(4 * 60000);
@@ -157,7 +174,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
