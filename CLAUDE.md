@@ -24,3 +24,8 @@ y subí el número `?v=` de `vendor/tailwind.css` en `index.html` y en `sw.js`.
 3. `npx http-server -p 8765 -c-1 .` y `node herramientas/prueba-app.js`: tiene que decir "sin errores de página" y en "SIN REGLA" no debe aparecer ninguna clase de Tailwind.
 4. Subir a `main`, esperar ~4 min y recargar sin caché.
 5. GitHub corre `.github/workflows/prueba-app.yml` en cada subida: si falla, avisa por mail.
+
+## Base de conocimiento (Taller > Yoga)
+- El repo y la página son públicos: todo lo de `base/` va cifrado (AES-GCM). Nunca subir ahí un ebook, una clase ni la llave sin cifrar.
+- La llave está en `state.settings.bcLlave` (el servidor solo la manda con sesión del taller) y en la carpeta del proyecto, `base-de-conocimiento/llave.txt`. No escribirla en el código, commits ni PR.
+- Para actualizar un ebook o una clase: herramientas de `base-de-conocimiento/` del proyecto (ver su LEEME).

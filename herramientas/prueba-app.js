@@ -74,6 +74,24 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     if (medGrande) document.getElementById('anandaMeditacionGrande').remove();
     return { cat, yoga, busca, reiki, meditaciones };
   });
+  /* base de conocimiento: el cliente no la ve ni la abre, y en el taller sin la llave no se abre nada */
+  const base = await pg.evaluate(async () => {
+    const abierta = () => !!document.getElementById('anandaBase');
+    await anandaBase('clases');
+    const seVeBase = () => { const e = document.getElementById('tyBase'); return !!e && e.getBoundingClientRect().height > 0; };
+    const cliente = !abierta() && !seVeBase();
+    isAdminView = true; updateModeVisibility(); setAdminTab('yoga');
+    const entrada = seVeBase();
+    await anandaBase('clases');
+    const pide = !!document.getElementById('bcPegar');
+    document.getElementById('bcPegar').value = 'A'.repeat(43);
+    await anandaBaseGuardarLlave();
+    const falsa = !state.settings.bcLlave && !document.getElementById('bcLista');
+    anandaBaseCerrar(); isAdminView = false; updateModeVisibility();
+    return { cliente, entrada, pide, falsa };
+  });
+  const baseOk = Object.values(base).every(Boolean);
+  console.log('BASE DE CONOCIMIENTO:', baseOk ? 'bien' : 'MAL', JSON.stringify(base));
   /* Yoga en el taller: están las herramientas y el buscador trae Editar y Borrar */
   const yogaTaller = await pg.evaluate(async () => {
     const b = document.getElementById('anandaBiblioteca'); if (b) b.remove();
@@ -157,7 +175,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }

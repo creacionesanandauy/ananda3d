@@ -22,6 +22,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;                       // los guardados (POST) van directo
   const url = new URL(req.url);
+  if (url.pathname.includes("/base/e/")) return;             // los ebooks pesan mucho para guardarlos en el teléfono
   if (url.pathname.endsWith(".mp4")) return;                // los videos van directo (se piden por partes)
   if (url.hostname.endsWith("google.com") || url.hostname.endsWith("googleusercontent.com")) return;
 
