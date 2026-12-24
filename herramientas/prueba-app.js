@@ -74,21 +74,24 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     if (medGrande) document.getElementById('anandaMeditacionGrande').remove();
     return { cat, yoga, busca, reiki, meditaciones };
   });
-  /* base de conocimiento: el cliente no la ve ni la abre, y en el taller sin la llave no se abre nada */
+  /* base de conocimiento: solo la cuenta principal; ni el cliente ni otro usuario del taller la ven o la abren, y sin la llave no se abre nada */
   const base = await pg.evaluate(async () => {
     const abierta = () => !!document.getElementById('anandaBase');
     await anandaBase('clases');
     const seVeBase = () => { const e = document.getElementById('tyBase'); return !!e && e.getBoundingClientRect().height > 0; };
     const cliente = !abierta() && !seVeBase();
     isAdminView = true; updateModeVisibility(); setAdminTab('yoga');
+    await anandaBase('clases');
+    const otro = !abierta() && !seVeBase();
+    const antes = currentUser; currentUser = { name: 'Prueba', email: 'creacionesananda.uy@gmail.com' }; setAdminTab('yoga');
     const entrada = seVeBase();
     await anandaBase('clases');
     const pide = !!document.getElementById('bcPegar');
     document.getElementById('bcPegar').value = 'A'.repeat(43);
     await anandaBaseGuardarLlave();
-    const falsa = !state.settings.bcLlave && !document.getElementById('bcLista');
-    anandaBaseCerrar(); isAdminView = false; updateModeVisibility();
-    return { cliente, entrada, pide, falsa };
+    const falsa = !state.settings.bcLlave && !localStorage.getItem('ananda_base_llave') && !document.getElementById('bcLista');
+    anandaBaseCerrar(); currentUser = antes; isAdminView = false; updateModeVisibility();
+    return { cliente, otro, entrada, pide, falsa };
   });
   const baseOk = Object.values(base).every(Boolean);
   console.log('BASE DE CONOCIMIENTO:', baseOk ? 'bien' : 'MAL', JSON.stringify(base));

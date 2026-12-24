@@ -27,5 +27,5 @@ y subí el número `?v=` de `vendor/tailwind.css` en `index.html` y en `sw.js`.
 
 ## Base de conocimiento (Taller > Yoga)
 - El repo y la página son públicos: todo lo de `base/` va cifrado (AES-GCM). Nunca subir ahí un ebook, una clase ni la llave sin cifrar.
-- La llave está en `state.settings.bcLlave` (el servidor solo la manda con sesión del taller) y en la carpeta del proyecto, `base-de-conocimiento/llave.txt`. No escribirla en el código, commits ni PR.
+- Es solo para la cuenta principal (pedido del dueño): ni clientes ni otros usuarios del taller. La llave queda en el `localStorage` de cada aparato suyo (`ananda_base_llave`), nunca en `state`, porque el servidor manda `state` a cualquier usuario del taller. También está en la carpeta del proyecto, `base-de-conocimiento/llave.txt`. No escribirla en el código, commits ni PR.
 - Para actualizar un ebook o una clase: herramientas de `base-de-conocimiento/` del proyecto (ver su LEEME).

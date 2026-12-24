@@ -16898,18 +16898,20 @@ Inhalá contando cuatro y sostené cuatro."
   PESTANA.antes(id => { if (id === "fallos") crearPestanaFallos(); });
   PESTANA.despues(id => { if (id === "fallos") { try { pintarFallos(); } catch (e) { console.warn("fallos:", e); } } });
 
-  /* ======================= base de conocimiento (solo el taller) =======================
+  /* ======================= base de conocimiento (solo la cuenta principal) =======================
      Todas las clases, una por una, en láminas que se deslizan, y todos los ebooks.
      La página es pública, así que lo que hay en base/ está cifrado: sin la llave no se
-     puede abrir ni el índice. La llave vive en settings.bcLlave, que el servidor manda
-     solo con la sesión del taller. Los archivos se arman con las herramientas de la
+     puede abrir ni el índice. Es solo para la cuenta principal: la llave queda guardada en
+     cada aparato de esa cuenta (localStorage) y nunca en los datos del taller, porque esos
+     los recibe cualquier usuario que entre. Los archivos se arman con las herramientas de la
      carpeta "base-de-conocimiento" del proyecto (hojas.js y empaquetar.js). */
 
   const BC = { indice: null, llave: "", urls: [], ciclo: 1 };
   const BC_CICLOS = { 1: ["Ciclo 1", "Articulaciones y músculos"], 2: ["Ciclo 2", "Otras articulaciones y músculos"], 3: ["Ciclo 3", "Sistemas del cuerpo"] };
 
-  const bcAdentro = () => { try { return !!(isAdminView && currentUser); } catch (e) { return false; } };
-  const bcLlave = () => (bcAdentro() && state.settings && state.settings.bcLlave) || "";
+  const BC_CUENTA = "creacionesananda.uy@gmail.com", BC_GUARDADA = "ananda_base_llave";
+  const bcAdentro = () => { try { return !!(isAdminView && currentUser && String(currentUser.email).trim().toLowerCase() === BC_CUENTA); } catch (e) { return false; } };
+  const bcLlave = () => (bcAdentro() && safeStore.get(BC_GUARDADA)) || "";
 
   /* baja un archivo de base/ y lo abre con la llave */
   async function bcAbrir(archivo, version, llave, comprimido) {
@@ -16989,10 +16991,10 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* entra a "clases" o "ebooks"; si falta la llave, la pide */
   window.anandaBase = async function (parte) {
-    if (!bcAdentro()) return aviso("La base de conocimiento es solo del taller.", "🔒");
+    if (!bcAdentro()) return aviso("La base de conocimiento es privada.", "🔒");
     const llave = bcLlave();
     if (!llave) {
-      bcVentana("Base de conocimiento", "", `<p class="bc-nota" style="font-size:.95rem; margin-bottom:.8rem">Falta la llave. Se carga una sola vez: abrí el enlace que te pasaron, o pegala acá.</p>
+      bcVentana("Base de conocimiento", "", `<p class="bc-nota" style="font-size:.95rem; margin-bottom:.8rem">Falta la llave en este aparato. Se carga una sola vez: donde ya la tengas abierta, tocá «Abrir en mi teléfono» y escaneá el código. También podés pegarla acá.</p>
         <input id="bcPegar" type="text" autocomplete="off" aria-label="Llave" placeholder="Pegá la llave"><button type="button" class="bc-fuerte" style="width:100%" onclick="anandaBaseGuardarLlave()">Guardar la llave</button>`);
       return;
     }
@@ -17002,18 +17004,33 @@ Inhalá contando cuatro y sostené cuatro."
     if (el("anandaBase")) parte === "ebooks" ? bcEbooks() : anandaBaseCiclo(BC.ciclo);
   };
 
-  /* prueba la llave contra el índice y la guarda con los datos privados del taller */
+  /* prueba la llave contra el índice y la guarda en este aparato */
   async function bcGuardarLlave(llave) {
+    if (!bcAdentro()) return false;
     try { await bcIndice(llave); } catch (e) { return false; }
-    if (state.settings.bcLlave !== llave) { state.settings.bcLlave = llave; persistState(); }
-    return true;
+    safeStore.set(BC_GUARDADA, llave);
+    return bcLlave() === llave;
   }
 
   window.anandaBaseGuardarLlave = async function () {
     const t = String((el("bcPegar") || {}).value || "").trim().replace(/^.*#base=/, "");
     if (!t || !(await bcGuardarLlave(t))) return aviso("Esa llave no abre. Copiala de nuevo, entera.", "⚠️");
-    aviso("Listo: la base quedó abierta para el taller.", "🔓");
+    aviso("Listo: la base quedó abierta en este aparato.", "🔓");
     anandaBase("clases");
+  };
+
+  /* código para abrirla en otro aparato propio: se arma acá mismo, no pasa por internet */
+  window.anandaBaseTelefono = async function () {
+    const llave = bcLlave();
+    if (!llave) return anandaBase("clases");
+    try { if (typeof qrcode === "undefined") await cargarLib("vendor/qrcode-generator-1.4.4.js"); }
+    catch (e) { return aviso("No se pudo armar el código. Probá de nuevo.", "⚠️"); }
+    const q = qrcode(0, "M");
+    q.addData(location.origin + location.pathname + "#base=" + llave);
+    q.make();
+    bcVentana("Abrir en mi teléfono", "", `<p class="bc-nota" style="font-size:.95rem; margin-bottom:.8rem">1. Escaneá este código con la cámara del teléfono.<br>2. Entrá al taller con tu usuario.<br>3. La base queda en Taller > Yoga.</p>
+      <div id="bcQr" style="background:#fff; border-radius:16px; padding:.5rem; max-width:340px; margin:0 auto">${q.createSvgTag({ scalable: true, margin: 4 })}</div>
+      <p class="bc-nota" style="margin-top:.8rem">No lo compartas: este código funciona como una contraseña.</p>`);
   };
 
   /* ---------- las clases ---------- */
@@ -17122,11 +17139,11 @@ Inhalá contando cuatro y sostené cuatro."
     temas.parentElement.insertAdjacentHTML("afterend", `<div id="tyBase"><h3 class="ananda-yt">🔒 Base de conocimiento</h3><div class="ananda-temas-grilla">
       <button type="button" class="ananda-tema" onclick="anandaBase('clases')"><b>🧘 Clases</b><span>3 ciclos · 276 clases</span></button>
       <button type="button" class="ananda-tema" onclick="anandaBase('ebooks')"><b>📖 Ebooks</b><span>Yoga, Jyotish y Reiki</span></button></div>
-      <p style="font-size:.78rem; color:#d4d4d8; margin-top:.4rem">Solo la ve el taller. Tus clientes no.</p></div>`);
+      <p style="font-size:.78rem; color:#d4d4d8; margin-top:.4rem">Solo la ves vos, con tu usuario. ${bcLlave() ? `<button type="button" onclick="anandaBaseTelefono()" style="min-height:44px; padding:0 .4rem; color:#d8b4fe; text-decoration:underline">Abrir en mi teléfono</button>` : ""}</p></div>`);
   };
 
   /* el enlace con la llave (…/#base=…): lo que va después del # no viaja por internet.
-     Se guarda recién cuando los datos del taller ya bajaron de Drive, para no pisar nada */
+     Se guarda en este aparato recién cuando entra la cuenta principal */
   (function () {
     const m = /^#base=([\w-]{43})$/.exec(location.hash);
     if (m) {
@@ -17135,13 +17152,14 @@ Inhalá contando cuatro y sostené cuatro."
     let llave = "";
     try { llave = sessionStorage.getItem("anandaBase") || ""; } catch (e) {}
     if (!llave) return;
-    if (m) setTimeout(() => { if (!bcAdentro()) aviso("Entrá al taller y la base de conocimiento queda abierta.", "🔑"); }, 2500);
+    if (m) setTimeout(() => { if (!bcAdentro()) aviso("Entrá al taller con tu usuario y la base de conocimiento queda abierta.", "🔑"); }, 2500);
     const cada = setInterval(async () => {
-      if (!bcAdentro() || !adminToken || !lastUpdatedAt) return;
+      if (!bcAdentro() || !adminToken) return;
       clearInterval(cada);
       const bien = await bcGuardarLlave(llave);
       try { sessionStorage.removeItem("anandaBase"); } catch (e) {}
-      aviso(bien ? "Base de conocimiento lista: está en Taller > Yoga." : "El enlace de la base no abrió. Pedí uno nuevo.", bien ? "🔓" : "⚠️");
+      if (bien && el("tyBase")) { el("tyBase").remove(); pintarYoga(); }
+      aviso(bien ? "Base de conocimiento lista: está en Taller > Yoga." : "El código de la base no abrió. Probá de nuevo.", bien ? "🔓" : "⚠️");
     }, 1500);
   })();
 
