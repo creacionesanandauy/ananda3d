@@ -121,16 +121,27 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     state.settings.kriyas = todas; renderPublicStore();
     return r;
   });
+  /* la respiración del día: las 40 distintas y nunca dos días seguidos para el mismo estado */
+  const respira = await pd.evaluate(async () => {
+    const L = await (await fetch('respiraciones/laminas.json')).json();
+    const v = Array.from({ length: L.length * 2 }, (_, d) => anandaTaller.respDelDia(new Date(Date.UTC(2026, 11, 24 + d)).toISOString().slice(0, 10)).i);
+    return { vuelta: new Set(v.slice(0, L.length)).size === L.length,
+      parecidas: v.some((x, i) => i && L[x][4].some(e => L[v[i - 1]][4].includes(e))) };
+  });
+  const respAntes = await pd.evaluate(() => document.querySelector('#anandaRespiracion img').alt);
   const link = await kriyaEnPantalla();
   await pd.clock.runFor(4 * 60000);
   const otroDia = await kriyaEnPantalla();
+  const respDespues = await pd.evaluate(() => document.querySelector('#anandaRespiracion img').alt);
+  const respOk = respira.vuelta && !respira.parecidas && respAntes !== respDespues;
+  console.log('RESPIRACIÓN DEL DÍA:', respOk ? 'bien' : 'MAL', JSON.stringify({ respira, respAntes, respDespues }));
   const kriyaOk = reparto.vuelta === 57 && !reparto.repite && !reparto.tipoSeguido && reparto.agregarNoMueve && /caderas/.test(link.ve) && otroDia.ve.startsWith(otroDia.toca) && otroDia.toca !== link.toca && !/kriya=/.test(pd.url());
   console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ reparto, link, otroDia, url: pd.url() }));
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
