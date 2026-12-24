@@ -12566,6 +12566,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("practica", "resp-" + jyClave(l.archivo)) : ""; }
       if (tipo === "meditacion") { const l = medDelDia(); return l ? claveLimpia("practica", "med-" + jyClave(l.archivo)) : ""; }
       if (tipo === "reiki") { const l = reikiDelDia(); return l ? claveLimpia("practica", "reiki-" + jyClave(l.archivo)) : ""; }
+      if (tipo === "cielo") { const c = ciDelDia(); return c ? claveLimpia("practica", "cielo-" + localDateStr()) : ""; }
       if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("practica", "jy-" + jyClave(l.archivo)) : ""; }
     } catch (e) {}
     return "";
@@ -12593,7 +12594,7 @@ Inhalá contando cuatro y sostené cuatro."
   })();
 
   function ponerLikes() {
-    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", respiracion: "anandaRespiracion", meditacion: "anandaMeditacion", reiki: "anandaReiki" };
+    const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", cielo: "anandaCielo", respiracion: "anandaRespiracion", meditacion: "anandaMeditacion", reiki: "anandaReiki" };
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13575,6 +13576,14 @@ Inhalá contando cuatro y sostené cuatro."
     try { (medLista || []).forEach(x => pon(claveLimpia("practica", "med-" + jyClave(x[0])), "Meditación", x[1])); } catch (e) {}
     try { (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
     try { (jyLista || []).forEach(x => pon(claveLimpia("practica", "jy-" + jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
+    try {
+      if (!ciDatos) ciCargar();
+      else ciDatos.dias.forEach((d, k) => {
+        const f = new Date(Date.parse(ciDatos.desde + "T12:00:00") + k * 86400000);
+        const iso = f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" + String(f.getDate()).padStart(2, "0");
+        pon(claveLimpia("practica", "cielo-" + iso), "Jyotish", "El cielo de hoy · " + iso.split("-").reverse().join("/"));
+      });
+    } catch (e) {}
     return N;
   }
   const TIPO_DE = { art: "Mercadería", frase: "Frase", practica: "Práctica", kriya: "Ilustración", clase: "Clase", jyotish: "Jyotish", respiracion: "Respiración", meditacion: "Meditación", reiki: "Gendai Reiki" };
@@ -15377,6 +15386,23 @@ Inhalá contando cuatro y sostené cuatro."
     ["Jueves", "Guruvara", 4, "Om Brim Brihaspataye Namah"], ["Viernes", "Shukravara", 5, "Om Shum Shukraya Namah"],
     ["Sábado", "Shanivara", 6, "Om Sham Shanaischaraya Namah"]];
 
+  /* una recomendación para la vida cotidiana: la del día de la semana (según su graha),
+     o la del día lunar cuando es uno de los que la tradición marca (Ekadashi, luna llena, luna nueva) */
+  const CI_PARA_HOY = [
+    "Saludá al Sol al despertar y dedicá un rato a lo que te da propósito.",
+    "Cuidá tus emociones: tomá agua, comé liviano y date un momento de calma con tu familia.",
+    "Mové el cuerpo y encará esa tarea que venías postergando, con energía pero sin pelear.",
+    "Buen día para estudiar, escribir, ordenar papeles o tener esa conversación pendiente.",
+    "Aprendé algo nuevo, agradecé a alguien que te enseñó o compartí lo que sabés.",
+    "Cuidá tus vínculos y regalate algo de belleza: música, flores o una comida rica en buena compañía.",
+    "Ordená, terminá pendientes y tené paciencia; ayudar a alguien mayor es una buena ofrenda."];
+  function ciParaHoy(c) {
+    if (/^Ekadashi/.test(c.tithi)) return "Es Ekadashi, el día 11 de la Luna: la tradición propone comer más simple y dedicarle un rato a la meditación o al mantra.";
+    if (/^Purnima/.test(c.tithi)) return "Es luna llena (Purnima): buen día para meditar, agradecer y compartir; las emociones están más a flor de piel.";
+    if (/^Amavasya/.test(c.tithi)) return "Es luna nueva (Amavasya): día de descanso e introspección; la tradición honra a los ancestros. Mejor sembrar intenciones que arrancar algo grande.";
+    return CI_PARA_HOY[c.vara[2]];
+  }
+
   let ciDatos = null, ciPidiendo = null;
   function ciCargar() {
     if (ciDatos) return Promise.resolve(ciDatos);
@@ -15456,7 +15482,7 @@ Inhalá contando cuatro y sostené cuatro."
     const html = `
       <div id="anandaCielo" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
         <div class="mx-auto w-full max-w-[420px]">
-          <div class="text-center">
+          <div class="text-center px-14">
             <p class="text-[11px] uppercase tracking-wide text-indigo-200/90 font-bold">🌙 El cielo de hoy · Jyotish</p>
             <p class="text-[11px] text-zinc-500 mt-0.5">Al amanecer en Montevideo (${esc(c.amanecer)}) · sistema sideral, Lahiri</p>
           </div>
@@ -15465,6 +15491,10 @@ Inhalá contando cuatro y sostené cuatro."
             ${n[1] ? `<p class="text-[11px] text-indigo-300/90 mt-0.5">${esc(n[0])}: ${esc(n[1])} · regente: ${esc(n[2])}</p>` : ""}
             ${n[3] ? `<p class="text-xs sm:text-sm text-zinc-300 mt-1.5 leading-snug">${esc(n[3])}</p>` : ""}
             ${n[4] ? `<p class="text-xs sm:text-sm text-emerald-300/90 mt-1 leading-snug">Sugerencia: ${esc(n[4])}</p>` : ""}
+          </div>
+          <div class="mt-2 rounded-xl border border-emerald-800/50 bg-emerald-950/20 px-3 py-2.5">
+            <p class="text-[11px] uppercase tracking-wide text-emerald-300/90 font-bold">Para tu día</p>
+            <p class="text-xs sm:text-sm text-zinc-100 mt-0.5 leading-snug">${esc(ciParaHoy(c))}</p>
           </div>
           <div class="grid grid-cols-2 gap-2 mt-2 text-xs sm:text-sm">
             <div class="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2">
@@ -15482,6 +15512,10 @@ Inhalá contando cuatro y sostené cuatro."
           <p class="text-[11px] uppercase tracking-wide text-zinc-500 font-bold mt-3 mb-1.5">Dónde está cada graha (planeta)</p>
           <div class="grid grid-cols-3 gap-1.5 text-xs">${filas}</div>
           <p class="text-[11px] text-zinc-500 mt-3 leading-snug text-center">R = retrógrado (visto desde la Tierra parece ir hacia atrás). Rahu y Ketu siempre lo están. Son datos del cielo, no una predicción personal: tu carta natal dice cómo te toca.</p>
+          <div class="flex gap-2 mt-3">
+            <button onclick="anandaCieloCompartir()" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+            <button onclick="anandaCieloBajar()" class="px-3 py-2 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 text-[11px] font-bold hover:bg-zinc-700">Bajar</button>
+          </div>
         </div>
       </div>`;
     if (ya) ya.outerHTML = html;
@@ -15489,7 +15523,177 @@ Inhalá contando cuatro y sostené cuatro."
     const nuevo = el("anandaCielo");
     if (nuevo) nuevo.dataset.dia = hoy;
     ciUbicar();
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+    setTimeout(() => { ciImagen().catch(() => {}); }, 2000);
   }
+
+  /* ---------- la imagen para publicar (1080×1350, como las láminas) ---------- */
+
+  let ciPng = null;   // { dia, promesa, listo }
+  function ciImagen() {
+    const hoy = localDateStr();
+    if (ciPng && ciPng.dia === hoy) return ciPng.promesa;
+    const reg = { dia: hoy, listo: null };
+    reg.promesa = ciDibujar().then(cv => new Promise((ok, mal) =>
+      cv.toBlob(b => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png")))
+      .then(b => { reg.listo = b; return b; }, e => { if (ciPng === reg) ciPng = null; throw e; });
+    ciPng = reg;
+    return reg.promesa;
+  }
+
+  function ciLogo() {
+    return new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = "logo-yoga.png"; });
+  }
+
+  async function ciDibujar() {
+    const c = ciDelDia();
+    if (!c) throw new Error("sin datos");
+    const W = 1080, H = 1350;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const x = cv.getContext("2d");
+    const F = '"Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#1e1b4b"); g.addColorStop(0.55, "#111027"); g.addColorStop(1, "#09090b");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const caja = (y, h, borde, fondo) => {
+      x.beginPath(); x.roundRect(70, y, W - 140, h, 26);
+      x.fillStyle = fondo; x.fill(); x.lineWidth = 2; x.strokeStyle = borde; x.stroke();
+    };
+    const texto = (t, f, col, X, Y, al) => { x.font = f; x.fillStyle = col; x.textAlign = al || "left"; x.fillText(t, X, Y); };
+    const parrafo = (t, f, col, X, Y, ancho, alto) => {
+      x.font = f; const L = envolver(x, t, ancho);
+      L.forEach((l, i) => texto(l, f, col, X, Y + i * alto));
+      return L.length * alto;
+    };
+    const sig = i => CI_SIGNOS[c.P[i].signo];
+    const fecha = new Date(Date.parse(localDateStr() + "T12:00:00"))
+      .toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    texto("EL CIELO DE HOY · JYOTISH", "700 34px " + F, "#c7d2fe", W / 2, 108, "center");
+    texto(fecha.charAt(0).toUpperCase() + fecha.slice(1), "600 40px " + F, "#fafafa", W / 2, 166, "center");
+    texto("Al amanecer en Montevideo (" + c.amanecer + ") · sideral, Lahiri", "400 26px " + F, "#a1a1aa", W / 2, 210, "center");
+
+    /* la Luna */
+    const n = c.naks;
+    let y = 238;
+    x.font = "400 28px " + F;
+    const lIdea = n[3] ? envolver(x, n[3], W - 220).length : 0;
+    x.font = "500 27px " + F;
+    const lSug = n[4] ? envolver(x, "Sugerencia: " + n[4], W - 220).length : 0;
+    const hLuna = 124 + lIdea * 38 + lSug * 37;
+    caja(y, hLuna, "rgba(129,140,248,.45)", "rgba(30,27,75,.55)");
+    texto("☽  Luna en " + sig(1)[0] + " (" + sig(1)[1] + ")", "700 40px " + F, "#fafafa", 110, y + 58);
+    texto("Nakshatra " + (n[0] || "") + " · pada " + c.pada + (n[2] ? " · regente: " + n[2] : ""), "500 28px " + F, "#a5b4fc", 110, y + 100);
+    let yy = y + 142;
+    if (n[3]) yy += parrafo(n[3], "400 28px " + F, "#d4d4d8", 110, yy, W - 220, 38);
+    if (n[4]) parrafo("Sugerencia: " + n[4], "500 27px " + F, "#6ee7b7", 110, yy + 4, W - 220, 37);
+    y += hLuna + 16;
+
+    /* tithi y vara */
+    const mitad = (W - 140 - 22) / 2;
+    [[c.tithi, c.paksha, "Día lunar (tithi)"], [c.vara[0] + " · " + c.vara[1], "Día de " + CI_GRAHAS[c.vara[2]][0] + " · " + c.vara[3], "Día de la semana (vara)"]]
+      .forEach((t, i) => {
+        const X = 70 + i * (mitad + 22);
+        x.beginPath(); x.roundRect(X, y, mitad, 136, 22);
+        x.fillStyle = "rgba(24,24,27,.7)"; x.fill(); x.lineWidth = 2; x.strokeStyle = "rgba(63,63,70,.9)"; x.stroke();
+        texto(t[2], "400 23px " + F, "#a1a1aa", X + 26, y + 36);
+        texto(t[0], "700 30px " + F, "#fafafa", X + 26, y + 76);
+        x.font = "400 22px " + F;
+        envolver(x, t[1], mitad - 52).slice(0, 2).forEach((l, k) => texto(l, "400 22px " + F, "#a1a1aa", X + 26, y + 106 + k * 25));
+      });
+    y += 152;
+
+    /* para tu día y novedades */
+    const rec = ciParaHoy(c);
+    x.font = "500 29px " + F;
+    const hRec = 74 + envolver(x, rec, W - 220).length * 40;
+    caja(y, hRec, "rgba(16,185,129,.45)", "rgba(6,78,59,.28)");
+    texto("PARA TU DÍA", "700 24px " + F, "#6ee7b7", 110, y + 44);
+    parrafo(rec, "500 29px " + F, "#fafafa", 110, y + 86, W - 220, 40);
+    y += hRec + 16;
+    if (c.novedades.length) {
+      const nv = c.novedades.slice(0, 2);
+      const hN = 30 + nv.length * 44;
+      caja(y, hN, "rgba(217,119,6,.5)", "rgba(69,26,3,.3)");
+      nv.forEach((t, i) => texto("✦ Hoy: " + t + ".", "500 27px " + F, "#fde68a", 110, y + 52 + i * 44));
+      y += hN + 16;
+    }
+
+    /* los 9 grahas */
+    texto("DÓNDE ESTÁ CADA GRAHA", "700 23px " + F, "#a1a1aa", 70, y + 28);
+    y += 42;
+    const cw = (W - 140 - 2 * 16) / 3, ch = 60;
+    c.P.forEach((p, i) => {
+      const X = 70 + (i % 3) * (cw + 16), Y = y + Math.floor(i / 3) * (ch + 12);
+      x.beginPath(); x.roundRect(X, Y, cw, ch, 16);
+      x.fillStyle = "rgba(24,24,27,.7)"; x.fill(); x.lineWidth = 2; x.strokeStyle = "rgba(63,63,70,.9)"; x.stroke();
+      texto(CI_GRAHAS[i][2], "400 30px " + F, "#fcd34d", X + 28, Y + 41, "center");
+      const nom = CI_GRAHAS[i][0] + (p.retro && i < 7 ? " R" : "");
+      texto(nom, "700 24px " + F, "#fafafa", X + 54, Y + 39);
+      x.font = "700 24px " + F;
+      const an = x.measureText(nom + " ").width;
+      texto(sig(i)[0] + " " + Math.floor(p.grados) + "°", "400 22px " + F, "#a1a1aa", X + 54 + an, Y + 39);
+    });
+
+    /* pie: logo y usuario, como las láminas de la serie */
+    x.strokeStyle = "rgba(113,113,122,.4)"; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(70, H - 140); x.lineTo(W - 70, H - 140); x.stroke();
+    const logo = await ciLogo();
+    if (logo) {
+      x.save(); x.beginPath(); x.arc(122, H - 76, 46, 0, Math.PI * 2); x.clip();
+      x.drawImage(logo, 76, H - 122, 92, 92); x.restore();
+    }
+    texto("JYOTISH", "500 24px " + F, "#d4d4d8", 190, H - 86);
+    texto("ASTROLOGÍA VÉDICA", "500 24px " + F, "#d4d4d8", 190, H - 54);
+    texto("@yoga_ananda.uy", "700 32px " + F, "#fafafa", W - 70, H - 66, "right");
+    return cv;
+  }
+
+  function ciTexto() {
+    const c = ciDelDia();
+    if (!c) return "";
+    return "🌙 El cielo de hoy · Jyotish\n" +
+      "Luna en " + CI_SIGNOS[c.P[1].signo][0] + (c.naks[0] ? ", nakshatra " + c.naks[0] : "") + "\n" +
+      "Para tu día: " + ciParaHoy(c) + "\n\n@yoga_ananda.uy";
+  }
+
+  function ciBajarBlob(blob, nombre) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  window.anandaCieloCompartir = async function () {
+    const nombre = "cielo-de-hoy-" + localDateStr() + ".png";
+    try {
+      const blob = (ciPng && ciPng.dia === localDateStr() && ciPng.listo) || await ciImagen();
+      const archivo = new File([blob], nombre, { type: "image/png" });
+      const texto = ciTexto();
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], text: texto }); }
+        catch (e) {
+          if (e && e.name === "AbortError") return;
+          if (e && e.name === "NotAllowedError") return aviso("Tocá Compartir de nuevo", "👆");
+          throw e;
+        }
+        return;
+      }
+      ciBajarBlob(blob, nombre);
+      try { await navigator.clipboard.writeText(texto); aviso("Imagen bajada y texto copiado", "📋"); }
+      catch (e) { aviso("Imagen bajada", "🪷"); }
+    } catch (e) {
+      console.warn("compartir cielo:", e);
+      aviso("No se pudo armar la imagen", "⚠️");
+    }
+  };
+
+  window.anandaCieloBajar = async function () {
+    try { ciBajarBlob(await ciImagen(), "cielo-de-hoy-" + localDateStr() + ".png"); }
+    catch (e) { aviso("No se pudo armar la imagen", "⚠️"); }
+  };
 
   /* justo debajo de la lámina Jyotish (o de la frase si la lámina no está) */
   function ciUbicar() {
