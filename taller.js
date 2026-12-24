@@ -14604,7 +14604,8 @@ Inhalá contando cuatro y sostené cuatro."
       <video src="${esc(videoDe(k))}" poster="${esc(videoDe(k).replace("/video/", "/carrusel/").replace(".mp4", "/01.jpg"))}"
         controls autoplay muted playsinline preload="metadata" class="mx-auto block rounded-xl"
         style="max-width:100%;max-height:72vh;aspect-ratio:4/5"></video>`,
-      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+      `<button onclick="anandaKriyaCompartir('${esc(k.id)}', true)" class="flex-1 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Compartir presentación</button>
+       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
 
   /* el carrusel nuevo desde el sitio, para una kriya de la serie con versión vieja en Drive */
@@ -14747,7 +14748,25 @@ Inhalá contando cuatro y sostené cuatro."
      tenga la vieja); las que subiste a mano, de Drive. En la computadora, que no
      deja compartir archivos, se bajan las láminas y se copia el texto. */
 
-  const KRI_COMP = { id: "", files: null, cargando: false };
+  const KRI_COMP = { id: "", files: null, cargando: false, video: null, cargandoVideo: false };
+
+  /* el video para compartir: vertical (1080x1920) y de menos de 90 segundos, que es
+     lo que entra en el estado de WhatsApp. El de "Ver en movimiento" es más largo. */
+  function videoCortoDe(k) { return videoDe(k).replace("/video/", "/video-corto/"); }
+
+  function prepararVideoCompartir(k) {
+    const clave = String(k.id), ruta = videoCortoDe(k);
+    KRI_COMP.video = null; KRI_COMP.cargandoVideo = !!ruta;
+    if (!ruta) return;
+    fetch(ruta).then(r => r.ok ? r.blob() : null).catch(() => null).then(b => {
+      if (KRI_COMP.id !== clave) return;
+      KRI_COMP.cargandoVideo = false;
+      if (b && b.size > 500) KRI_COMP.video = new File([b], "kriya-" + ruta.split("/").pop(), { type: "video/mp4" });
+      const t = el("kriCompVideo");
+      if (t) t.textContent = KRI_COMP.video ? "Video listo para compartir."
+        : "No pude preparar el video. Cerrá y probá de nuevo.";
+    });
+  }
 
   /* las láminas a compartir, en orden: rutas del sitio o de Drive */
   function rutasKriyaCompartir(k) {
@@ -14846,6 +14865,22 @@ Inhalá contando cuatro y sostené cuatro."
     window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
   };
 
+  /* donde: "wa" (estado o chat, con el link) o "ig" (historia o reel, con el texto copiado) */
+  window.anandaKriyaCompVideo = async function (donde) {
+    const k = kriyaComp();
+    if (!k) return;
+    if (KRI_COMP.cargandoVideo) return aviso("Preparando el video… tocá de nuevo en un segundito.", "⏳");
+    const f = KRI_COMP.video;
+    if (!f) return aviso("No pude preparar el video. Cerrá y probá de nuevo.", "⚠️");
+    const wa = donde === "wa", txt = wa ? textoKriyaWhats(k) : textoKriyaIG(k);
+    const copiado = await copiarIG(txt);
+    aviso(wa ? "Elegí WhatsApp → Mi estado, o a quién mandarlo."
+      : "Elegí Instagram → Historia o Reel." + (copiado ? " El texto ya está copiado." : ""), "🎬");
+    if (await mandarArchivos([f], wa ? txt : "")) return;
+    bajarArchivo(f, f.name);
+    aviso("Video bajado" + (copiado ? " y texto copiado" : "") + ". Subilo desde " + (wa ? "WhatsApp" : "Instagram") + ".", "🎬");
+  };
+
   window.anandaKriyaCompLink = async function () {
     const k = kriyaComp();
     if (!k) return;
@@ -14854,20 +14889,32 @@ Inhalá contando cuatro y sostené cuatro."
     else prompt("Copiá este link:", url);
   };
 
-  window.anandaKriyaCompartir = function (id) {
+  /* soloVideo: se abrió desde "Ver en movimiento", así que se ofrece solo la presentación */
+  window.anandaKriyaCompartir = function (id, soloVideo) {
     const k = kriyas().find(x => String(x.id) === String(id));
     if (!k) return;
-    prepararKriyaCompartir(k);
+    if (soloVideo) { KRI_COMP.id = String(k.id); KRI_COMP.files = null; KRI_COMP.cargando = false; }
+    else prepararKriyaCompartir(k);
+    prepararVideoCompartir(k);
     const n = rutasKriyaCompartir(k).length;
     const boton = "w-full px-4 py-3 rounded-xl text-sm font-bold text-left";
-    abrirModal("Compartir: " + (k.titulo || k.nombre || "Kriya"), `
+    const video = videoDe(k) ? `
+      <p class="text-xs font-bold text-purple-100">Presentación en movimiento (un solo video)</p>
+      <p id="kriCompVideo" class="text-[11px] text-zinc-400">Preparando el video…</p>
+      <div class="space-y-2">
+        <button onclick="anandaKriyaCompVideo('wa')" class="${boton} bg-emerald-800/80 hover:bg-emerald-700 text-emerald-50">🎬 WhatsApp: estado o chat</button>
+        <button onclick="anandaKriyaCompVideo('ig')" class="${boton} ananda-gradient text-white">🎬 Instagram: historia o reel</button>
+      </div>` : "";
+    const laminas = soloVideo ? "" : `
+      ${video ? `<p class="text-xs font-bold text-purple-100">En láminas</p>` : ""}
       <p id="kriCompEstado" class="text-[11px] text-zinc-400">Preparando ${n > 1 ? "las " + n + " láminas" : "la lámina"}…</p>
       <div class="space-y-2">
         <button onclick="anandaKriyaCompIG()" class="${boton} ananda-gradient text-white">📸 Instagram: carrusel con ${n > 1 ? "las " + n + " láminas" : "la lámina"}</button>
         <button onclick="anandaKriyaCompWA()" class="${boton} bg-emerald-800/80 hover:bg-emerald-700 text-emerald-50">💬 WhatsApp: las láminas con el link</button>
         <button onclick="anandaKriyaCompLink()" class="${boton} bg-zinc-800 hover:bg-zinc-700 text-zinc-200">🔗 Copiar solo el link</button>
-      </div>
-      <p class="text-[10px] text-zinc-500">En el celular se abre el menú de compartir. En la computadora se bajan las láminas y se copia el texto.</p>`,
+      </div>`;
+    abrirModal("Compartir: " + (k.titulo || k.nombre || "Kriya"), `${video}${laminas}
+      <p class="text-[10px] text-zinc-500">En el celular se abre el menú de compartir. En la computadora ${soloVideo ? "se baja el video" : "se bajan los archivos"} y se copia el texto.</p>`,
       `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
 
