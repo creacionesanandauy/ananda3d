@@ -16696,7 +16696,7 @@ Inhalá contando cuatro y sostené cuatro."
       b: "adherencia despegada suelta resbala arrastra plato",
       ve: "Las primeras líneas se levantan, se arrastran con la boquilla o quedan sueltas.",
       por: ["Cama con grasa de los dedos o polvo", "Boquilla demasiado lejos de la cama", "Cama fría para ese material"],
-      hac: ["Lavá la placa con agua tibia y detergente, secala y no toques la zona de impresión.", "Repetí la nivelación automática y bajá un poco el offset Z (de a 0,02 mm).", "Subí la cama 5 °C, dentro del rango del material.", "Primera capa lenta (20 a 50 mm/s) y sin ventilador.", "Si la pieza apoya poco, agregá borde (brim)."] },
+      hac: ["Lavá la placa con agua tibia y detergente, secala y no toques la zona de impresión.", "Repetí la nivelación automática y bajá un poco el offset Z (de a 0,02 mm).", "Subí la cama 5 °C, dentro del rango del material.", "Primera capa lenta (20 a 50 mm/s) y sin ventilador.", "Si la pieza apoya poco, agregá borde (brim).", "Si recién lavada sigue sin agarrar, ahí sí poné un poco de adhesivo."] },
     { k: "aplastada", n: "Primera capa aplastada", g: "Primera capa", m: "Primera capa fea",
       b: "boquilla muy cerca pegada transparente rugosa offset z bajo",
       ve: "La capa queda finita, casi transparente o con crestas ásperas entre línea y línea.",
@@ -16716,7 +16716,7 @@ Inhalá contando cuatro y sostené cuatro."
       b: "se dobla curva punta combada alabeo deforma abs asa",
       ve: "Las esquinas se despegan de la cama y la base queda curva.",
       por: ["El plástico se achica al enfriarse, sobre todo ABS, ASA y Nylon", "Corrientes de aire", "Cama sucia o fría"],
-      hac: ["Lavá la placa.", "Agregá borde (brim) de 5 a 8 mm.", "Subí la cama 5 a 10 °C, dentro del rango.", "En ABS y ASA, cerrá la cámara y dejala calentar antes. En PLA, al revés: dejala ventilada.", "Bajá el ventilador en las primeras capas y evitá esquinas muy filosas en el diseño."] },
+      hac: ["Lavá la placa.", "Agregá borde (brim) de 5 a 8 mm.", "Subí la cama 5 a 10 °C, dentro del rango.", "Bajá la velocidad de las primeras capas y hacelas más anchas (línea de 0,5 mm). En impresora cerrada, sin exagerar: muy lento recalienta y tapa la boquilla.", "Si no alcanza, un poco de adhesivo.", "En ABS y ASA, cerrá la cámara y dejala calentar antes. En PLA, al revés: dejala ventilada.", "Bajá el ventilador en las primeras capas y evitá esquinas muy filosas en el diseño."] },
     { k: "despega-mitad", n: "Se despegó a mitad de la impresión", g: "Se despega o se rompe", m: "Se despegó a mitad",
       b: "se cayo solto choque boquilla tumbada volteada",
       ve: "La pieza se suelta con la impresión avanzada y la boquilla sigue tirando plástico al aire.",
@@ -16736,12 +16736,12 @@ Inhalá contando cuatro y sostené cuatro."
       b: "telarana pelos hebras stringing retraccion petg",
       ve: "Quedan hilos finos entre las partes de la pieza, como telaraña.",
       por: ["Filamento húmedo, lo más común en PETG y TPU", "Boquilla muy caliente", "Poca retracción"],
-      hac: ["Secá el filamento.", "Bajá la boquilla de a 5 °C.", "Ajustá la retracción de a poco con una torre de prueba: alrededor de 0,5 a 1 mm en extrusor directo.", "Los que ya salieron se sacan con una pasada rápida de aire caliente."] },
+      hac: ["Secá el filamento.", "Bajá la boquilla de a 5 °C.", "Recién después tocá la retracción, con una torre de prueba, y quedate con la más baja que salga limpia: alrededor de 0,5 a 1 mm en extrusor directo. Más de 2 mm ya es mucho.", "Los que ya salieron se sacan con una pasada rápida de aire caliente."] },
     { k: "granitos", n: "Granitos y costura marcada", g: "Hilos y restos", m: "Otro",
       b: "blobs zits verrugas puntos costura seam bolitas",
       ve: "Puntos o una línea vertical de bultitos en la pared.",
       por: ["Es donde empieza y termina cada vuelta", "Avance de presión (pressure advance) sin calibrar", "Boquilla muy caliente"],
-      hac: ["En el laminador, poné la costura en una esquina o atrás.", "Calibrá el avance de presión y el flujo de ese filamento.", "Bajá la boquilla 5 °C."] },
+      hac: ["En el laminador, poné la costura en una esquina o atrás.", "Probá subir un poco la separación de la costura (seam gap). Se disimula, pero nunca desaparece del todo.", "Calibrá el avance de presión y el flujo de ese filamento.", "Bajá la boquilla 5 °C."] },
     { k: "soportes", n: "Soportes que dejan marca o no salen", g: "Hilos y restos", m: "Soportes mal puestos",
       b: "support soporte pegado cicatriz marca arbol",
       ve: "El soporte queda soldado o deja la cara de abajo áspera.",
@@ -16756,7 +16756,7 @@ Inhalá contando cuatro y sostené cuatro."
       b: "huecos poco material lineas finas agujeros under extrusion flujo bajo",
       ve: "Líneas finas, huecos en las paredes o capas incompletas.",
       por: ["Boquilla medio tapada", "Boquilla fría o velocidad muy alta para ese filamento", "Bobina trabada o engranaje con polvo de plástico", "Flujo mal calibrado"],
-      hac: ["Mirá que la bobina gire libre.", "Subí la boquilla 5 a 10 °C o bajá la velocidad.", "Limpiá la boquilla con una pasada en frío (cold pull).", "Limpiá los engranajes del extrusor.", "Calibrá el flujo."] },
+      hac: ["Mirá que la bobina gire libre.", "Subí la boquilla 5 a 10 °C o bajá la velocidad. Si sale mate, le falta calor.", "Hacé la prueba de velocidad volumétrica y poné ese máximo en el perfil: así la máquina nunca pide más de lo que el filamento puede fundir.", "Limpiá la boquilla con una pasada en frío (cold pull).", "Limpiá los engranajes del extrusor.", "Calibrá el flujo."] },
     { k: "boquilla-tapada", n: "Boquilla tapada", g: "Falta material", m: "Se tapó el pico",
       b: "pico tapado atasco clog no sale no extruye extrusor clac ruido",
       ve: "No sale plástico, sale finito y torcido, o el extrusor hace “clac”.",
@@ -16792,6 +16792,11 @@ Inhalá contando cuatro y sostené cuatro."
       ve: "Las partes inclinadas o en el aire quedan colgando, con rulos.",
       por: ["Ángulo de más de 45 a 50° sin soporte", "Poco ventilador", "Demasiado calor o velocidad"],
       hac: ["Agregá soportes donde pase los 50°.", "Subí el ventilador (en PLA, 100 %).", "Bajá la velocidad en voladizos y puentes.", "Bajá la boquilla 5 °C."] },
+    { k: "brillo", n: "Franjas de brillo en la pared", g: "Superficie", m: "Otro",
+      b: "brillosa mate bandas de brillo cambio color franja opaca velocidad perimetro exterior",
+      ve: "La pared tiene franjas más brillantes o más opacas, aunque al tacto esté lisa.",
+      por: ["La impresora frena en las capas chicas para enfriarlas, y el plástico queda con otro brillo", "Temperatura que no es la justa para ese filamento", "Altura de capa variable"],
+      hac: ["En el laminador, activá “no frenar en los perímetros exteriores” (cada programa lo llama distinto).", "Revisá la temperatura con una torre de prueba.", "No uses altura de capa variable en esa pieza."] },
     { k: "recalentada", n: "Puntas derretidas", g: "Superficie", m: "Otro",
       b: "calor recalentado blando deformada chica curling overheating detalle",
       ve: "Las partes chicas o en punta quedan blandas y sin forma.",
@@ -16806,7 +16811,7 @@ Inhalá contando cuatro y sostené cuatro."
       b: "tolerancia holgura agujero chico encaje ajuste vidrio argolla tamano",
       ve: "Los agujeros salen chicos o las piezas entran forzadas.",
       por: ["Los agujeros siempre salen un poco más chicos", "Flujo alto", "Pata de elefante en la base"],
-      hac: ["Dejá holgura: 0,2 mm para un encaje justo, 0,3 a 0,4 mm para uno suelto.", "Calibrá el flujo.", "Hacé una prueba chica con solo la parte del encaje.", "Anotá el resultado en Calidad de impresión, Holguras."] },
+      hac: ["Dejá holgura: 0,2 mm para un encaje justo, 0,3 a 0,4 mm para uno suelto.", "Calibrá el flujo.", "Antes de una pieza grande, imprimí solo la zona del encaje y ajustá ahí.", "Si es multicolor, fijate que el laminador no haya dejado en cero la compensación de medidas.", "Anotá el resultado en Calidad de impresión, Holguras."] },
     { k: "capas-corridas", n: "Capas corridas", g: "Máquina", m: "Otro",
       b: "layer shift desplazada escalon corrida movida torcida",
       ve: "Desde una altura, la pieza sigue corrida hacia un costado, como un escalón.",
@@ -16819,12 +16824,15 @@ Inhalá contando cuatro y sostené cuatro."
       hac: ["Limpiá y engrasá el tornillo del eje Z.", "Revisá los tornillos del cabezal y la cama.", "Mirá en la pantalla que la temperatura se quede firme.", "Probá con otra bobina para descartar el filamento."] }
   ];
 
+  /* título, renglones y si van numerados. Parte sale de la guía de Control3D, contada con otras palabras */
   const TIPS_IMPRESION = [
-    ["🧼 Antes de cada impresión", ["Placa limpia: agua tibia y detergente cuando algo no pega.", "Mirá la primera capa completa antes de irte.", "Compará los gramos de la pieza con lo que queda en la bobina."]],
-    ["🎯 Cuando algo falla", ["Cambiá un solo ajuste por prueba y anotá el resultado.", "Orden: temperatura, retracción, flujo y velocidad.", "Probá con una pieza chica, no con el trabajo entero."]],
-    ["💧 Filamento", ["Guardalo cerrado, con sílica.", "Si hay hilos o ruiditos, primero secalo y después tocá los ajustes.", "Guardá un perfil por marca, color y material."]],
-    ["📐 Diseño y orientación", ["Apoyá la cara más grande y plana en la cama.", "Las capas son el punto débil: que la fuerza no las separe.", "Hasta 45° se imprime sin soporte."]],
-    ["🛠️ Mantenimiento", ["Limpiá boquilla y engranajes si ves polvo de plástico.", "Engrasá el eje Z según el manual de tu impresora.", "Volvé a calibrar una vez por mes o si movés la máquina."]],
+    ["🎯 Cuando algo falla, mirá en este orden", ["Impresora: ¿está limpia, lubricada y con la boquilla sana? Si ayer andaba bien, empezá por acá. El frío o el calor del ambiente también cambian el resultado.", "Filamento: ¿está seco y con sus pruebas hechas?", "Laminador: ¿es el perfil correcto?", "Pieza: ¿la forma necesita algo especial?", "Cambiá una sola cosa, imprimí algo chico y compará."], true],
+    ["🧪 Las 8 pruebas de cada filamento", ["Temperatura: torre de más caliente a más fría. Quedate con el piso que mejor salga.", "Flujo: elegí la muestra con la superficie más pareja.", "Avance de presión (pressure advance): elegí la línea más recta y uniforme.", "Velocidad volumétrica: la altura donde la espiral empieza a fallar marca tu máximo.", "Retracción: la más baja que salga sin hilos.", "Tolerancias: quedate con el último anillo que entra.", "Voladizos y puentes: mirá hasta dónde llega sin soporte.", "Pieza de control: si sale bien, pasá a trabajos más difíciles."], true],
+    ["✅ Antes de tocar Imprimir", ["Placa limpia y perfil de ese filamento.", "Gramos de la pieza contra lo que queda en la bobina.", "Costura donde menos se ve.", "Si tiene encajes, probá antes un pedazo chico.", "Vista previa capa por capa: soportes y velocidades.", "Quedate a ver la primera capa. Si sale mal, pará: no se arregla sola."]],
+    ["📏 Altura de capa y velocidad", ["Capa fina para piezas chicas con detalle, 0,2 mm para la mayoría y más gruesa para las grandes.", "Lo lindo es que las capas sean parejas, no que sean finas.", "Lento lo que se ve: pared de afuera y cara de arriba.", "Medio: paredes de adentro y soportes. Rápido: el relleno.", "Lo más rápido, hasta el doble de lo más lento."]],
+    ["💧 Filamento", ["Guardalo cerrado, con sílica.", "Hilos, burbujas o piezas débiles de golpe: primero secalo y después tocá los ajustes.", "Guardá un perfil por marca, color y material."]],
+    ["📐 Diseño y orientación", ["Apoyá la cara más grande y plana en la cama.", "Las capas son el punto débil: que la fuerza no las separe.", "Hasta 45° se imprime sin soporte.", "Activá solo los ajustes que esa pieza necesita, no todos juntos."]],
+    ["🛠️ Mantenimiento", ["Limpiá boquilla y engranajes si ves polvo de plástico.", "Engrasá el eje Z según el manual de tu impresora.", "Volvé a calibrar una vez por mes o si movés la máquina, aunque se calibre sola."]],
     ["⚠️ Cuidado", ["ABS y ASA largan vapores: ventilá el ambiente.", "Para limpiar la boquilla, usá guantes: pasa los 200 °C.", "Con fibra de vidrio o de carbono, usá boquilla endurecida."]]
   ];
 
@@ -16846,7 +16854,16 @@ Inhalá contando cuatro y sostené cuatro."
     "soportes": ["Casainho", "GNU FDL 1.2", "https://reprap.org/wiki/File:Test_part_with_support-01.jpg"],
     "capas-corridas": ["A7N8X", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stampa_3d_scostamento_strati.jpg"],
     "espagueti": ["A7N8X", "CC0", "https://commons.wikimedia.org/wiki/File:Spaghetti_monster.jpg"],
-    "despega-mitad": ["EwkaC", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Nieudany_wydruk_3D_01.jpg"]
+    "despega-mitad": ["EwkaC", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Nieudany_wydruk_3D_01.jpg"],
+    "aplastada": ["dennisc23", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/23266"],
+    "lineas-separadas": ["Reagan", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/18090"],
+    "pata-elefante": ["Liam Thomas", "CC BY-SA 4.0, recortada", "https://3dprinting.stackexchange.com/questions/18210"],
+    "pieza-debil": ["Fábio Dias", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/18891"],
+    "granitos": ["tmighty", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/20029"],
+    "ondas": ["R.. GitHub STOP HELPING ICE", "CC BY-SA 4.0, recortada", "https://3dprinting.stackexchange.com/questions/19702"],
+    "sobreextrusion": ["Till B", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/7124"],
+    "bandas": ["SecretAardvark", "CC BY-SA 4.0, recortada", "https://3dprinting.stackexchange.com/questions/19969"],
+    "brillo": ["Andrew Butenko", "CC BY-SA 4.0", "https://3dprinting.stackexchange.com/questions/10460"]
   };
 
   const FALLO_VISTA = { q: "", g: "Todos" };
@@ -16910,11 +16927,12 @@ Inhalá contando cuatro y sostené cuatro."
       </div>
       <div class="card-dark rounded-2xl p-3.5 space-y-3">
         <h3 class="font-bold text-white text-sm">Tips para que salga bien</h3>
-        <div class="grid sm:grid-cols-2 gap-2">${TIPS_IMPRESION.map(([t, L]) => `
+        <div class="grid sm:grid-cols-2 gap-2">${TIPS_IMPRESION.map(([t, L, orden]) => `
           <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
             <p class="text-xs font-bold text-white">${esc(t)}</p>
-            <ul class="list-disc ml-5 text-xs text-zinc-300">${L.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+            <${orden ? "ol" : "ul"} class="${orden ? "list-decimal" : "list-disc"} ml-5 text-xs text-zinc-300">${L.map(x => `<li>${esc(x)}</li>`).join("")}</${orden ? "ol" : "ul"}>
           </div>`).join("")}</div>
+        <p class="text-[11px] text-zinc-500">Parte de estos consejos sale de la guía de Control3D (control3d.net).</p>
         <button onclick="anandaCalidad()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Temperaturas, calibración y holguras</button>
       </div>`;
     pintarListaFallos();
