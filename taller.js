@@ -15305,6 +15305,7 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   window.anandaRespiracionTodas = async function () {
+    if (esCliente()) return;      /* solo el taller ve todas */
     await respCargar();
     if (!respLista || !respLista.length) return aviso("No se pudieron cargar las respiraciones", "⚠️");
     const ya = el("anandaRespiraciones");
@@ -16062,6 +16063,8 @@ Inhalá contando cuatro y sostené cuatro."
       ${T}[data-pestana="yoga"] > #anandaFrase::before { content: "💬 Frase del día"; }
       /* con un link compartido, esa lámina va primera */
       ${T}[data-pedido="kriya"] > #anandaKriya, ${T}[data-pedido="clase"] > #anandaClases { order: 0 !important; }
+      /* el cliente ve solo la lámina de hoy de cada tema: los botones de "ver todas" quedan para el taller */
+      ${T} :is([onclick^="anandaBiblioteca("], [onclick^="anandaRespiracionTodas("], [onclick^="anandaKriyasTodos("], [onclick^="anandaClasesTodas("]) { display: none !important; }
       #anandaBiblioteca { position: fixed; inset: 0; z-index: 45; background: #09090b; overflow-y: auto; }
       #anandaBiblioteca .bib-campo { width: 100%; min-height: 48px; font-size: 16px; padding: 0 .9rem; margin-bottom: .6rem; border-radius: .8rem;
         background: #18181b; border: 1px solid #3f3f46; color: #fafafa; }
@@ -16158,7 +16161,7 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   window.anandaBiblioteca = async function (tema) {
-    if (tema === "respiraciones" && !enTaller()) return anandaRespiracionTodas();
+    if (!enTaller()) return;      /* pedido del 26/12/2026: el cliente no entra a todas, solo a la de hoy */
     await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar()]);
     const todo = tema === "todo";
     bibTema = tema;

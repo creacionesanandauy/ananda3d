@@ -59,6 +59,15 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     const cat = seVe('publicGrid') && seVe('anandaInvitacion') && !seVe('anandaRespiracion') && !seVe('anandaReiki');
     document.getElementById('anandaInvitacion').click();   // el aviso lleva a la pestaña de yoga
     const yoga = !seVe('publicGrid') && ['anandaRespiracion', 'anandaMeditacion', 'anandaReiki', 'anandaPractica', 'anandaFrase'].every(seVe);   // lo de hoy, ya desplegado
+    /* el cliente ve solo la de hoy: ni botones de "ver todas" ni forma de abrir las listas */
+    const verTodas = [...document.querySelectorAll('#publicStoreView [onclick]')].filter(b => /anandaBiblioteca\(|Todas\(|Todos\(/.test(b.getAttribute('onclick')));
+    for (const t of ['todo', 'jyotish', 'respiraciones', 'kriyas']) await anandaBiblioteca(t);
+    await anandaRespiracionTodas(); anandaKriyasTodos(); anandaClasesTodas();
+    const soloHoy = verTodas.length >= 4 && verTodas.every(b => b.getBoundingClientRect().height === 0)
+      && !document.getElementById('anandaBiblioteca') && !document.getElementById('anandaRespiraciones');
+    /* el buscador con todo es del taller */
+    isAdminView = true; updateModeVisibility(); setAdminTab('yoga');
+    const enTaller = [...document.querySelectorAll('#tyDelDia [onclick^="anandaRespiracionTodas("]')].some(b => b.getBoundingClientRect().height > 0);
     await anandaBiblioteca('jyotish');
     document.getElementById('bibBuscar').value = 'sol áries'; anandaBibliotecaPintar(true);
     const busca = document.querySelectorAll('#bibLista .bib-fila').length === 1;
@@ -72,7 +81,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     const medGrande = document.querySelector('#anandaMeditacionGrande img');
     const meditaciones = cuantasMed >= 125 && !!medGrande && /Sahasrara/.test(medGrande.alt);
     if (medGrande) document.getElementById('anandaMeditacionGrande').remove();
-    return { cat, yoga, busca, reiki, meditaciones };
+    return { cat, yoga, soloHoy, enTaller, busca, reiki, meditaciones };
   });
   /* base de conocimiento: solo la cuenta principal; ni el cliente ni otro usuario del taller la ven o la abren, y sin la llave no se abre nada */
   const base = await pg.evaluate(async () => {
@@ -195,7 +204,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
