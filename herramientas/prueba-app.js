@@ -28,6 +28,44 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
     await pg.evaluate(f => { try { eval(f); } catch (e) {} }, f); await pg.waitForTimeout(200);
     (await recolectar()).forEach(c => todas.add(c));
   }
+  /* stock: vender, cancelar y producir mueven el total y el color juntos, y la tienda no ofrece más que el total */
+  const stock = await pg.evaluate(() => {
+    const previo = state, guardar = persistState;
+    persistState = () => {};
+    const V = (id, v) => { document.getElementById(id).value = v; };
+    const col = (c, s) => ({ color: c, hex: '#111111', filId: '', stock: s });
+    const nuevo = () => { state = normalizeState({ settings: {}, orders: [], supplies: [], expenses: [], filaments: [{ id: 'F', brand: 'X', type: 'PLA', color: 'Rojo', remainingGrams: 500, price: 900 }], articles: [
+      { id: 'P', code: 'P', name: 'Pesebre', stock: 3, retailPrice: 100, inStockCatalog: true, colores: [col('Hueso', 3)] },
+      { id: 'C', code: 'C', name: 'Chirimbolo', stock: 4, retailPrice: 50, inStockCatalog: true, receta: [{ filId: 'F', gramos: 10 }], colores: [col('Rojo', 1), col('Azul', 3)] },
+      { id: 'S', code: 'S', name: 'Sin color', stock: 2, retailPrice: 10, inStockCatalog: true }] }); refreshAllUI(); };
+    const ve = id => { const a = state.articles.find(x => x.id === id); return [a.stock, ...(a.colores || []).map(c => c.stock)].join(); };
+    const R = {};
+    const ok = (nombre, id, quiero) => { R[nombre] = ve(id) === quiero || ve(id) + ' y tenía que dar ' + quiero; };
+    const rapida = (id, q, c) => { quickSellArticle(id); V('vrQty', q); if (c) V('vrColor', c); anandaConfirmarVenta(id); };
+    nuevo(); rapida('P', 2); ok('vender 2 de 3', 'P', '1,1');
+    setOrderStatus(state.orders[0].id, 'Cancelado'); ok('cancelar', 'P', '3,3');
+    setOrderStatus(state.orders[0].id, 'Vendido'); ok('volver a vender', 'P', '1,1');
+    window.confirmTwice = () => true; deleteOrder(state.orders[0].id); ok('borrar', 'P', '3,3');
+    rapida('C', 1, 'Rojo'); ok('elegir color', 'C', '3,0,3');
+    window.__pedEdit = state.orders[0].id; anandaEditarPedido(state.orders[0].id); V('peColor', 'Azul'); anandaGuardarPedido(); ok('corregir el color', 'C', '3,1,2');
+    rapida('S', 1); ok('sin colores', 'S', '1');
+    nuevo(); V('ordArticle', 'C'); updateOrderPricePreview(); V('ordQty', 2); V('ordColor', 'Rojo'); V('ordStatus', 'En Producción'); createOrder(); ok('pedido con parte a pedido', 'C', '3,0,3');
+    setOrderStatus(state.orders[0].id, 'Cancelado'); ok('cancelar lo no impreso', 'C', '4,1,3');
+    nuevo(); anandaVentaMulti(); const f = document.querySelector('.vm-fila');
+    f.querySelector('.vm-art').value = 'C'; anandaVmPrecio(f.querySelector('.vm-art')); f.querySelector('.vm-col').value = 'Rojo'; anandaVmGuardar(); ok('venta de varios', 'C', '3,0,3');
+    anandaFeria(); anandaFeriaSumar('C', 1); anandaFeriaSumar('P', 1); anandaFeriaCobrar(); anandaFeriaConfirmar(); ok('feria', 'C', '2,0,2'); ok('feria 2', 'P', '2,2'); anandaFeriaCerrar();
+    nuevo(); anandaPresupuesto(); V('prArt', 'C'); anandaPresuAgregar(); V('prCliente', 'Ana'); window.__presu.items[0].color = 'Rojo'; anandaPresuGuardar(true); anandaPresuAPedido(window.__presu.id); ok('presupuesto', 'C', '3,0,3');
+    nuevo(); anandaProducir('C'); V('prodUnid', 2); V('prodColor', 'Rojo'); anandaConfirmarProd(); ok('producir', 'C', '6,3,3');
+    anandaDeshacerConsumo(state.settings.consumos[0].id); ok('deshacer producción', 'C', '4,1,3');
+    openEditArticleModal('P'); V('editArtStock', 5); saveEditedArticle(); ok('stock a mano', 'P', '5,5');
+    // pedido viejo, sin el dato de qué salió
+    nuevo(); state.orders.unshift({ id: 'V1', articleId: 'P', articleName: 'Pesebre', qty: 1, total: 100, status: 'Vendido' }); setOrderStatus('V1', 'Cancelado'); ok('cancelar uno viejo', 'P', '4,4');
+    state.articles[0].stock = 0; R['tienda sin stock'] = anandaStockCliente(state.articles[0]) === 0;
+    anandaCerrarModalT(); state = previo; persistState = guardar; refreshAllUI();
+    return R;
+  });
+  const stockOk = Object.values(stock).every(x => x === true);
+  console.log('STOCK Y COLORES:', stockOk ? 'bien' : 'MAL', JSON.stringify(stock));
   /* tips y fallos: el buscador encuentra, la lámina abre y "Anotar" deja el motivo puesto */
   const fallosOk = await pg.evaluate(() => {
     anandaCerrarModalT(); setAdminTab('fallos');
@@ -204,7 +242,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }

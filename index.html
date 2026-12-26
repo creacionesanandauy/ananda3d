@@ -418,7 +418,7 @@
           <h2 class="text-base font-bold text-white flex items-center gap-2">
             <i data-lucide="clipboard-list" class="w-4 h-4 text-amber-400"></i> Registrar Nuevo Pedido o Venta
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
             <div>
               <label class="block text-[11px] text-zinc-400 mb-1">Fecha</label>
               <input type="date" id="ordDate" class="input-dark w-full px-2.5 py-2 rounded-xl text-xs" />
@@ -1855,8 +1855,9 @@
       const o = state.orders.find(x => x.id === id);
       if (!o || o.status === status) return;
       const art = state.articles.find(a => a.id === o.articleId);
-      if (art && status === "Cancelado") art.stock += o.qty;
-      if (art && o.status === "Cancelado") art.stock = Math.max(0, art.stock - o.qty);
+      // el total y el color se mueven juntos (taller.js, "mover el stock")
+      if (art && status === "Cancelado") anandaPedidoDevuelve(art, o);
+      if (art && o.status === "Cancelado") anandaPedidoSaca(art, o);
       o.status = status;
       if (status === "Vendido") o.soldDate = localDateStr();
       persistState(); refreshAllUI();
@@ -1867,7 +1868,7 @@
       const o = state.orders.find(x => x.id === id);
       if (!o || !confirmTwice("ord-" + id, `eliminar pedido ${o.id}`)) return;
       const art = state.articles.find(a => a.id === o.articleId);
-      if (art && o.status !== "Cancelado") art.stock += o.qty; // devuelve stock
+      if (art && o.status !== "Cancelado") anandaPedidoDevuelve(art, o);
       state.orders = state.orders.filter(x => x.id !== id);
       persistState(); refreshAllUI();
     }
@@ -1879,8 +1880,9 @@
       const status = document.getElementById("ordStatus").value;
       const total = parseFloat(document.getElementById("ordTotal").value) || (getUnitTierPrice(art, qty) * qty);
       const date = document.getElementById("ordDate").value || localDateStr();
-      art.stock = Math.max(0, art.stock - qty);
-      state.orders.unshift({ id: uid("PED"), date, client: document.getElementById("ordClient").value.trim() || "Cliente", articleId: art.id, articleName: art.name, qty, total, status, soldDate: status === "Vendido" ? date : undefined });
+      const o = { id: uid("PED"), date, client: document.getElementById("ordClient").value.trim() || "Cliente", articleId: art.id, articleName: art.name, qty, total, status, soldDate: status === "Vendido" ? date : undefined };
+      anandaPedidoSaca(art, o, (document.getElementById("ordColor") || {}).value);
+      state.orders.unshift(o);
       document.getElementById("ordClient").value = "";
       persistState(); refreshAllUI();
       showToast("Pedido cargado.", "✅");
@@ -2059,6 +2061,6 @@
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", initApp);
     else initApp();
   </script>
-<script src="lookup.js?v=12"></script>
+<script src="lookup.js?v=13"></script>
 </body>
 </html>

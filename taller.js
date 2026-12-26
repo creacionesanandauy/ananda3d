@@ -864,21 +864,23 @@
     const cliente = ((el("vrCliente") || {}).value || "").trim() || "Venta Taller";
     const nota = ((el("vrNota") || {}).value || "").trim();
     const hoy = localDateStr();
-    art.stock = Math.max(0, n(art.stock) - qty);
-    state.orders.unshift({
+    const o = {
       id: uid("PED"), date: hoy, soldDate: hoy, client: cliente,
       articleId: art.id, articleName: art.name, qty,
       total: d.cobrado, listTotal: d.lista, discount: d.desc, discountPct: pct((el("vrDesc") || {}).value),
       unitCost: Math.round(costoUnit(art) * 100) / 100,
       nota, status: "Vendido",
       vendedorId: ((el("vrVendedor") || {}).value || "") || undefined
-    });
-    aplicarEntrega(state.orders[0], leerEntrega("vrEnvio"));
+    };
+    const hubo = pedidoSaca(art, o, (el("vrColor") || {}).value);
+    state.orders.unshift(o);
+    aplicarEntrega(o, leerEntrega("vrEnvio"));
     persistState();
     cerrarModalT();
     try { refreshAllUI(); } catch (e) {}
     pintarVentas();
-    aviso(`Venta de ${qty}x ${art.name} por ${pesos(d.cobrado)}${d.desc > 0 ? " (con descuento)" : ""}.`, "💰");
+    if (hubo < qty) aviso(`Venta registrada. Ojo: ${avisoFalta(art, o, hubo)}`, "⚠️");
+    else aviso(`Venta de ${qty}x ${art.name} por ${pesos(d.cobrado)}${d.desc > 0 ? " (con descuento)" : ""}.`, "💰");
   };
 
   window.quickSellArticle = function (artId) {
@@ -1063,13 +1065,10 @@
   }
 
   // --- D) stock a la vista del cliente en la tienda publicada ---
-  /* lo que hay para vender: el stock del artículo o, si los colores suman
-     más (cargaste unidades por color y no igualaste el total), esa suma.
-     Así nunca dice "sin stock" cuando hay piezas hechas en algún color. */
+  /* lo que hay para vender es el stock total del artículo. La cantidad de cada
+     color solo lo reparte: nunca puede ofrecer más que el total. */
   function stockCliente(art) {
-    const cols = (Array.isArray(art && art.colores) ? art.colores : []).filter(c => c && c.color);
-    const suma = cols.reduce((t, c) => t + n(c.stock), 0);
-    return Math.max(n(art && art.stock), suma);
+    return Math.max(0, n(art && art.stock));
   }
   window.anandaStockCliente = stockCliente;
 
@@ -3339,6 +3338,7 @@
             <div class="flex-1 min-w-0">
               <p class="text-xs text-white truncate">${esc(i.nombre)}</p>
               <p class="text-[10px] text-zinc-500">${n(i.cant)} × ${pesos(n(i.precio))} = ${pesos(n(i.cant) * n(i.precio))}</p>
+              ${opcionesColor(state.articles.find(a => a.id === i.articleId), i.color) ? `<select onchange="window.__presu.items[${k}].color = this.value" title="Color" class="input-dark w-full px-2 py-1.5 rounded-lg text-xs mt-1">${opcionesColor(state.articles.find(a => a.id === i.articleId), i.color)}</select>` : ""}
             </div>
             <button onclick="anandaPresuQuitar(${k})" class="px-2 py-1 rounded-lg bg-zinc-800 text-rose-400 text-[11px]">Quitar</button>
           </div>`).join("")
@@ -3433,7 +3433,7 @@
     const a = state.articles.find(x => x.id === id);
     if (!a) return aviso("Elegí un artículo de la lista.", "⚠️");
     const cant = Math.max(1, parseInt((el("prCant") || {}).value) || 1);
-    window.__presu.items.push({ articleId: a.id, nombre: a.name, cant, precio: getUnitTierPrice(a, cant) });
+    window.__presu.items.push({ articleId: a.id, nombre: a.name, cant, precio: getUnitTierPrice(a, cant), color: colorPorDefecto(a) || undefined });
     dibujarPresu();
   };
 
@@ -3546,8 +3546,8 @@
       aplicarEntrega(o, k === 0
         ? { entrega: p.entrega, envioCobrado: t.envio, envioCosto: 0 }
         : { entrega: p.entrega });
+      if (art) pedidoSaca(art, o, i.color);
       state.orders.unshift(o);
-      if (art) art.stock = Math.max(0, n(art.stock) - n(i.cant));
     });
     p.estado = "Aprobado";
     p.aprobadoEl = hoy;
@@ -3720,7 +3720,7 @@
 
   /* ---------- descontar de verdad ---------- */
 
-  function aplicarConsumo(art, unidades, filas, insumos, sumaUnidades) {
+  function aplicarConsumo(art, unidades, filas, insumos, sumaUnidades, color) {
     const u = Math.max(1, n(unidades));
     let costo = 0;
     const faltan = [], hechas = [], hechosIns = [];
@@ -3748,10 +3748,10 @@
       costo += usa * n(s.unitCost);
       if (usa > 0) hechosIns.push({ supId: s.id, nombre: s.name, cant: usa });
     });
-    if (sumaUnidades) art.stock = n(art.stock) + u;
+    if (sumaUnidades) sumarStock(art, u, color);
     anotarConsumo({
       artId: art.id, art: art.name, unidades: u, filas: hechas, insumos: hechosIns,
-      costo: Math.round(costo * 100) / 100, sumoUnidades: !!sumaUnidades
+      costo: Math.round(costo * 100) / 100, sumoUnidades: !!sumaUnidades, color: (sumaUnidades && color) || undefined
     });
     return { costo, faltan };
   }
@@ -3925,11 +3925,12 @@
       if (ins.length) art.insumosReceta = ins; else delete art.insumosReceta;
     }
     let r = { costo: 0, faltan: [] };
+    const color = (el("prodColor") || {}).value || "";
     if (noDesc) {
-      art.stock = n(art.stock) + u;
-      anotarConsumo({ artId: art.id, art: art.name, unidades: u, filas: [], insumos: [], costo: 0, sumoUnidades: true, sinDescuento: true });
+      sumarStock(art, u, color);
+      anotarConsumo({ artId: art.id, art: art.name, unidades: u, filas: [], insumos: [], costo: 0, sumoUnidades: true, sinDescuento: true, color: color || undefined });
     } else {
-      r = aplicarConsumo(art, u, filas, ins, true);
+      r = aplicarConsumo(art, u, filas, ins, true, color);
     }
     cerrarModalT();
     try { refreshAllUI(); } catch (e) {}
@@ -4105,7 +4106,10 @@
     });
     if (c.sumoUnidades) {
       const a = state.articles.find(y => y.id === c.artId);
-      if (a) a.stock = Math.max(0, n(a.stock) - n(c.unidades));
+      if (a) {
+        const cs = coloresArt(a);
+        sacarStock(a, c.unidades, c.color || (cs.length === 1 ? cs[0].color : ""));
+      }
     }
     state.settings.consumos = lista.filter(x => x.id !== id);
     persistState();
@@ -4214,8 +4218,6 @@
       const u = n(L.unit) > 0 ? n(L.unit) : getUnitTierPrice(art, q);
       const li = u * q;
       const cobrado = Math.round(li * (100 - p) / 100);
-      if (n(art.stock) < q) faltaron.push(`${art.name}: vendiste ${q} y había ${n(art.stock)}`);
-      art.stock = Math.max(0, n(art.stock) - q);
       const o = {
         id: uid("PED"), date: fecha, client: String(d.cliente || "").trim() || "Cliente",
         articleId: art.id, articleName: art.name, qty: q,
@@ -4223,6 +4225,8 @@
         unitCost: Math.round(costoUnit(art) * 100) / 100,
         status: estado, ventaId: vid, ventaNum: num
       };
+      const hubo = pedidoSaca(art, o, L.color);
+      if (hubo < q) faltaron.push(avisoFalta(art, o, hubo));
       if (estado === "Vendido") o.soldDate = fecha;
       if (d.vendedorId) o.vendedorId = d.vendedorId;
       if (d.nota) o.nota = String(d.nota).trim();
@@ -4286,14 +4290,23 @@
     if (!c) return;
     const primero = state.articles[0] || {};
     c.insertAdjacentHTML("beforeend", `
-      <div class="flex items-center gap-1.5 vm-fila">
+      <div class="flex flex-wrap items-center gap-1.5 vm-fila">
         <select class="input-dark flex-1 min-w-0 px-2 py-1.5 rounded-lg text-xs vm-art" onchange="anandaVmPrecio(this)">${artOpts(primero.id)}</select>
         <input type="number" min="1" value="1" oninput="anandaVmPreview()" class="input-dark w-12 px-1 py-1.5 rounded-lg text-xs text-center vm-qty" title="Cantidad" />
         <input type="number" min="0" value="${Math.round(n(primero.retailPrice))}" oninput="anandaVmPreview()" class="input-dark w-20 px-2 py-1.5 rounded-lg text-xs text-center vm-unit" title="Precio por unidad" />
         <button type="button" onclick="this.parentElement.remove(); anandaVmPreview();" class="text-rose-400 text-xs px-1">✕</button>
+        <select class="input-dark w-full px-2 py-1.5 rounded-lg text-xs vm-col" title="Color"></select>
       </div>`);
+    pintarColorVm(c.lastElementChild, primero);
     window.anandaVmPreview();
   };
+
+  // el color de cada renglón: solo si el artículo tiene colores propios
+  function pintarColorVm(fila, art) {
+    const sel = fila.querySelector(".vm-col");
+    sel.innerHTML = opcionesColor(art);
+    sel.classList.toggle("hidden", !sel.innerHTML);
+  }
 
   window.anandaVmPrecio = function (sel) {
     const fila = sel.closest(".vm-fila");
@@ -4301,6 +4314,7 @@
     if (fila && art) {
       const q = Math.max(1, n(fila.querySelector(".vm-qty").value));
       fila.querySelector(".vm-unit").value = Math.round(getUnitTierPrice(art, q));
+      pintarColorVm(fila, art);
     }
     window.anandaVmPreview();
   };
@@ -4310,7 +4324,7 @@
     document.querySelectorAll(".vm-fila").forEach(f => {
       const sel = f.querySelector(".vm-art");
       if (!sel) return;
-      out.push({ artId: sel.value, qty: n(f.querySelector(".vm-qty").value), unit: n(f.querySelector(".vm-unit").value) });
+      out.push({ artId: sel.value, qty: n(f.querySelector(".vm-qty").value), unit: n(f.querySelector(".vm-unit").value), color: f.querySelector(".vm-col").value });
     });
     return out;
   }
@@ -4410,13 +4424,18 @@
     pintarFeria();
   };
 
+  window.anandaFeriaColor = function (artId, color) {
+    const L = feria().lineas.find(x => x.artId === artId);
+    if (L) { L.color = color; persistState(); }
+  };
+
   window.anandaFeriaSumar = function (artId, delta) {
     const f = feria();
     const i = f.lineas.findIndex(L => L.artId === artId);
     if (i < 0) {
       if (delta > 0) {
         const art = state.articles.find(a => a.id === artId);
-        f.lineas.push({ artId, qty: 1, unit: Math.round(getUnitTierPrice(art, 1)) });
+        f.lineas.push({ artId, qty: 1, unit: Math.round(getUnitTierPrice(art, 1)), color: colorPorDefecto(art) || undefined });
       }
     } else {
       f.lineas[i].qty = n(f.lineas[i].qty) + delta;
@@ -4446,12 +4465,13 @@
     el("feriaCarro").innerHTML = f.lineas.map(L => {
       const a = state.articles.find(x => x.id === L.artId);
       if (!a) return "";
-      return `<div class="flex items-center gap-2 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
+      return `<div class="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
         <span class="flex-1 min-w-0 text-xs text-zinc-200 truncate">${esc(a.name)}</span>
         <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',-1)" class="btn-cuad w-10 h-10 rounded-lg bg-zinc-800 text-white font-bold text-lg">−</button>
         <span class="w-7 text-center text-white font-bold text-base">${n(L.qty)}</span>
         <button type="button" onclick="anandaFeriaSumar('${esc(a.id)}',1)" class="btn-cuad w-10 h-10 rounded-lg bg-zinc-800 text-white font-bold text-lg">+</button>
         <span class="w-20 text-right text-xs text-emerald-400 font-bold">${pesos(n(L.unit) * n(L.qty))}</span>
+        ${opcionesColor(a, L.color) ? `<select data-a="${esc(a.id)}" onchange="anandaFeriaColor(this.dataset.a, this.value)" title="Color" class="input-dark w-full px-2 py-1.5 rounded-lg text-xs">${opcionesColor(a, L.color)}</select>` : ""}
       </div>`;
     }).join("");
 
@@ -4502,7 +4522,8 @@
     persistState();
     pintarFeria();
     const tot = r.lineas.reduce((a, o) => a + n(o.total), 0);
-    aviso(`Venta #${r.num} cobrada: ${pesos(tot)}.`, "💰");
+    if (r.faltaron.length) aviso(`Venta #${r.num} cobrada. Ojo: ${r.faltaron[0]}`, "⚠️");
+    else aviso(`Venta #${r.num} cobrada: ${pesos(tot)}.`, "💰");
   };
 
   /* ---------- C) lista de compras de reposición ---------- */
@@ -4853,6 +4874,7 @@
       </div>
       ${ih ? `<div class="space-y-1.5"><span class="text-[11px] font-semibold text-zinc-300">Insumos por unidad</span>
         <div id="clIns" class="space-y-1.5">${ih}</div></div>` : `<div id="clIns" class="hidden"></div>`}
+      ${repo ? selectColor("clColor", x.art, "¿En qué color salieron?") : ""}
       <label class="flex items-start gap-2 p-2.5 rounded-xl bg-amber-950/40 border border-amber-800/60 cursor-pointer">
         <input id="clNoDesc" type="checkbox" onchange="anandaColaPreview()" class="mt-0.5" />
         <span class="text-[11px] text-amber-200">No descontar el material: ya estaba impreso de antes.</span>
@@ -4902,15 +4924,16 @@
     const filas = leerFil("cl"), ins = leerSup("cl");
     const noDesc = !!(el("clNoDesc") || {}).checked;
     const repo = !!window.__colaRepo;
+    const color = (el("clColor") || {}).value || "";
     let r = { costo: 0, faltan: [] };
     if (noDesc) {
-      if (repo) art.stock = n(art.stock) + u;
+      if (repo) sumarStock(art, u, color);
       anotarConsumo({
         artId: art.id, art: art.name, unidades: u, filas: [], insumos: [],
-        costo: 0, sumoUnidades: !!repo, sinDescuento: true
+        costo: 0, sumoUnidades: !!repo, sinDescuento: true, color: color || undefined
       });
     } else {
-      r = aplicarConsumo(art, u, filas, ins, repo);
+      r = aplicarConsumo(art, u, filas, ins, repo, color);
     }
     // los pedidos que ya quedaron cubiertos pasan a Listo
     let pasados = 0;
@@ -5711,17 +5734,85 @@
     return f ? (f.hex || "#52525b") : "#52525b";
   }
 
+  /* ---------- mover el stock: el total y el color, siempre juntos ----------
+     Todo lo que vende, cancela o produce pasa por acá.
+     o.salio = [{ color, cant }]: lo que ese pedido sacó del stock de verdad
+     (color "" = piezas sin color anotado). Así cancelar devuelve justo eso.  */
+
+  // el color con más piezas hechas (o el único que tiene)
+  const colorPorDefecto = art => {
+    const cs = coloresArt(art);
+    if (!cs.length) return "";
+    const top = cs.reduce((a, b) => n(b.stock) > n(a.stock) ? b : a);
+    return n(top.stock) > 0 || cs.length === 1 ? top.color : "";
+  };
+
+  // saca hasta `cant` piezas; de otro color no saca: lo que falta se hace a pedido
+  function sacarStock(art, cant, color) {
+    const salio = [];
+    const c = buscaColor(art, color);
+    let libres = Math.max(0, n(art.stock) - sumaColores(art));   // piezas sin color anotado
+    const deColor = c ? Math.min(n(c.stock), n(art.stock), n(cant)) : 0;
+    if (deColor > 0) {
+      c.stock = n(c.stock) - deColor;
+      art.stock = n(art.stock) - deColor;
+      salio.push({ color: c.color, cant: deColor });
+    }
+    libres = Math.min(libres, n(cant) - deColor);
+    if (libres > 0) {
+      art.stock = n(art.stock) - libres;
+      salio.push({ color: "", cant: libres });
+    }
+    return salio;
+  }
+
+  function sumarStock(art, cant, color) {
+    const cs = coloresArt(art);
+    const c = buscaColor(art, color) || (!color && cs.length === 1 ? cs[0] : null);
+    art.stock = n(art.stock) + n(cant);
+    if (c) c.stock = n(c.stock) + n(cant);
+  }
+
+  const cuantoSalio = o => (o.salio || []).reduce((t, x) => t + n(x.cant), 0);
+
+  // un pedido sale del stock. Devuelve cuántas piezas había de verdad.
+  function pedidoSaca(art, o, color) {
+    const col = String(color || o.color || "").trim() || colorPorDefecto(art);
+    if (col) o.color = col;
+    o.salio = sacarStock(art, o.qty, col);
+    return cuantoSalio(o);
+  }
+
+  // un pedido se cancela o se borra: vuelve lo que sacó
+  function pedidoDevuelve(art, o) {
+    const salio = Array.isArray(o.salio) ? o.salio : [];
+    salio.forEach(x => {
+      if (x.color) sumarStock(art, x.cant, x.color);
+      else art.stock = n(art.stock) + n(x.cant);
+    });
+    // si ya estaba hecho (o es un pedido viejo, sin ese dato), vuelve también el resto
+    const resto = n(o.qty) - cuantoSalio(o);
+    if (resto > 0 && (!Array.isArray(o.salio) || o.status !== "En Producción")) sumarStock(art, resto, o.color);
+    delete o.salio;
+  }
+
+  window.anandaPedidoSaca = pedidoSaca;
+  window.anandaPedidoDevuelve = pedidoDevuelve;
+
+  const avisoFalta = (art, o, hubo) =>
+    `${art.name}${o.color ? " " + o.color : ""}: vendiste ${n(o.qty)} y había ${hubo}`;
+
   // los colores que se le muestran al cliente para ese artículo
   function coloresOfrecidos(art) {
     const propios = coloresArt(art);
     if (propios.length) return propios.map(c => ({
-      color: c.color, hex: c.hex || hexDeColor(c.color), stock: n(c.stock), propio: true
+      color: c.color, hex: c.hex || hexDeColor(c.color), stock: Math.min(n(c.stock), stockCliente(art)), propio: true
     }));
     return coloresDisponibles().map(f => ({ color: f.color, hex: f.hex || "#52525b", stock: null, propio: false }));
   }
 
   function textoColores(art) {
-    const cs = coloresArt(art);
+    const cs = coloresArt(art).length ? coloresOfrecidos(art) : [];
     if (!cs.length) return "";
     return cs.map(c => `${c.color}${n(c.stock) > 0 ? ` (${n(c.stock)})` : " (a pedido)"}`).join(", ");
   }
@@ -5749,7 +5840,7 @@
     const filas = coloresArt(art).map(filaColor).join("");
     const bobinas = coloresDisponibles();
     abrirModal(`Colores de ${art.name}`, `
-      <p class="text-zinc-400">Elegí en qué colores ofrecés este artículo y cuántas unidades terminadas tenés de cada uno. El cliente va a poder pedir sólo estos colores.</p>
+      <p class="text-zinc-400">Elegí en qué colores ofrecés este artículo y cuántas unidades terminadas tenés de cada uno. Si lo podés hacer pero no tenés ninguna hecha, dejá 0: el cliente lo ve "a pedido".</p>
       ${bobinas.length ? `
         <div class="flex flex-wrap gap-1.5">
           ${bobinas.map(f => `<button type="button" onclick="anandaColorDeBobina('${esc(f.color)}','${esc(f.hex || "#52525b")}','${esc(f.id)}')"
@@ -5893,27 +5984,26 @@
   }
 
   function stockPorColor(art) {
-    const cs = coloresArt(art).filter(c => n(c.stock) > 0);
+    const cs = coloresOfrecidos(art).filter(c => n(c.stock) > 0);
     if (!cs.length) return "";
     return `<p class="text-[11px] text-zinc-400 mt-1">Hechos y listos: ${esc(cs.map(c => `${n(c.stock)} ${c.color}`).join(" · "))}</p>`;
   }
 
   /* ---------- vender y producir eligiendo el color ---------- */
 
+  function opcionesColor(art, elegido) {
+    const actual = elegido || colorPorDefecto(art);
+    return coloresArt(art).map(c =>
+      `<option value="${esc(c.color)}"${sinAc(c.color) === sinAc(actual) ? " selected" : ""}>${esc(c.color)} — ${n(c.stock)} hechas</option>`).join("");
+  }
+
   function selectColor(id, art, etiqueta) {
-    const cs = coloresArt(art);
-    if (!cs.length) return "";
+    if (!coloresArt(art).length) return "";
     return `<div class="col-span-2">
       <label class="text-zinc-400 text-xs">${esc(etiqueta)}</label>
       <select id="${id}" class="input-dark w-full px-3 py-2 rounded-xl mt-1">
-        ${cs.map(c => `<option value="${esc(c.color)}">${esc(c.color)} — ${n(c.stock)} hechas</option>`).join("")}
+        ${opcionesColor(art)}
       </select></div>`;
-  }
-
-  function moverColor(art, nombre, delta) {
-    const c = buscaColor(art, nombre);
-    if (!c) return;
-    c.stock = Math.max(0, Math.round(n(c.stock) + delta));
   }
 
   /* ---------- enganches ---------- */
@@ -5941,6 +6031,38 @@
     try { safeIcons(); } catch (e) {}
   });
 
+  // formulario de pedido: elegir el color que sale
+  const previoCol = window.updateOrderPricePreview;
+  if (typeof previoCol === "function") {
+    window.updateOrderPricePreview = function () {
+      previoCol.apply(this, arguments);
+      try {
+        const sel = el("ordArticle");
+        const art = state.articles.find(a => a.id === (sel || {}).value);
+        const caja = el("ordColorCaja");
+        const antes = caja && caja.dataset.a === sel.value ? (el("ordColor") || {}).value : "";
+        if (caja) caja.remove();
+        if (!art || !coloresArt(art).length) return;
+        sel.parentElement.insertAdjacentHTML("afterend", `<div id="ordColorCaja" data-a="${esc(art.id)}">${selectColor("ordColor", art, "Color que sale")}</div>`);
+        if (antes) el("ordColor").value = antes;
+      } catch (e) {}
+    };
+  }
+
+  // si el artículo tiene un solo color, cambiar el stock a mano cambia también el color
+  const guardarEdCol = window.saveEditedArticle;
+  if (typeof guardarEdCol === "function") {
+    window.saveEditedArticle = function () {
+      const art = state.articles.find(a => a.id === (el("editArtId") || {}).value);
+      const antes = art ? n(art.stock) : 0;
+      guardarEdCol.apply(this, arguments);
+      if (!art || n(art.stock) === antes) return;
+      const cs = coloresArt(art);
+      if (cs.length === 1) { cs[0].stock = n(art.stock); persistState(); try { refreshAllUI(); } catch (e) {} }
+      else if (cs.length && sumaColores(art) !== n(art.stock)) aviso("Cambiaste el stock: repartilo en Gestionar Colores.", "🎨");
+    };
+  }
+
   // venta rápida: elegir el color que sale
   const vrCol = window.quickSellArticle;
   if (typeof vrCol === "function") {
@@ -5952,22 +6074,6 @@
         const ref = el("vrQty");
         if (ref && ref.parentElement) ref.parentElement.insertAdjacentHTML("afterend", selectColor("vrColor", art, "Color que sale"));
       } catch (e) {}
-    };
-  }
-
-  const confirmarCol = window.anandaConfirmarVenta;
-  if (typeof confirmarCol === "function") {
-    window.anandaConfirmarVenta = function (artId) {
-      const col = ((el("vrColor") || {}).value || "").trim();
-      const qty = Math.max(1, parseInt((el("vrQty") || {}).value) || 1);
-      const antes = state.orders.length;
-      confirmarCol.apply(this, arguments);
-      if (state.orders.length <= antes || !col) return;
-      const art = state.articles.find(a => a.id === artId);
-      if (art) moverColor(art, col, -qty);
-      state.orders[0].color = col;
-      persistState();
-      try { refreshAllUI(); } catch (e) {}
     };
   }
 
@@ -5983,22 +6089,6 @@
         if (ref && ref.parentElement) ref.parentElement.insertAdjacentHTML("afterend",
           selectColor("prodColor", art, "¿En qué color salieron?"));
       } catch (e) {}
-    };
-  }
-
-  const prodConfCol = window.anandaConfirmarProd;
-  if (typeof prodConfCol === "function") {
-    window.anandaConfirmarProd = function () {
-      const col = ((el("prodColor") || {}).value || "").trim();
-      const u = Math.max(1, parseInt((el("prodUnid") || {}).value) || 1);
-      const artId = window.__prodArt;
-      prodConfCol.apply(this, arguments);
-      if (!col) return;
-      const art = state.articles.find(a => a.id === artId);
-      if (!art) return;
-      moverColor(art, col, u);
-      persistState();
-      try { refreshAllUI(); } catch (e) {}
     };
   }
 
@@ -8309,7 +8399,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (r.lineas[i]) r.lineas[i].artId = s.value;
     });
     const lineas = r.lineas.filter(L => L.artId).map(L => ({
-      artId: L.artId, qty: L.qty,
+      artId: L.artId, qty: L.qty, color: L.color,
       unit: L.importe > 0 && L.qty > 0 ? Math.round(L.importe / L.qty) : 0
     }));
     if (!lineas.length) return aviso("Elegí al menos un artículo de la lista.", "⚠️");
@@ -12273,7 +12363,16 @@ Inhalá contando cuatro y sostené cuatro."
     o.client = v("peCliente") || o.client;
     if (v("peFecha")) o.date = v("peFecha");
     if (v("peEntrega")) o.dueDate = v("peEntrega"); else delete o.dueDate;
-    if (v("peColor")) o.color = v("peColor"); else delete o.color;
+    const colorNuevo = v("peColor");
+    if (sinAc(colorNuevo) !== sinAc(o.color)) {
+      const art = state.articles.find(a => a.id === o.articleId);
+      // lo que había salido vuelve a su color y sale del nuevo (los pedidos viejos no tienen el dato: solo se anota)
+      if (art && Array.isArray(o.salio) && o.status !== "Cancelado") {
+        o.salio.forEach(x => { if (x.color) sumarStock(art, x.cant, x.color); else art.stock = n(art.stock) + n(x.cant); });
+        o.salio = sacarStock(art, o.qty, colorNuevo);
+      }
+    }
+    if (colorNuevo) o.color = colorNuevo; else delete o.color;
     const senia = n(v("peSenia")); if (senia > 0) o.deposit = senia; else delete o.deposit;
     const estado = v("peEstado") || o.status;
     if (estado !== "Regalo") o.total = n(v("peTotal"));
