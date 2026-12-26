@@ -15,6 +15,10 @@
   const sinAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const LUZ_POR_HORA = 20;
 
+  /* Al cliente se le manda tienda.js, que es este mismo archivo sin lo del taller.
+     Lo arma herramientas/armar-tienda.js, que acá pone true. No cambiarlo a mano. */
+  const SOLO_TIENDA = false;
+
   /* ======================= tienda: un solo enganche =======================
      renderPublicStore (en index.html) dibuja las tarjetas de la tienda.
      Todo lo que taller.js le agrega después (stock, ficha, colores, frase,
@@ -10547,7 +10551,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* ======================= bajar una copia del código ======================= */
 
   const ARCHIVOS_APP = [
-    "index.html", "taller.js", "lookup.js", "catalogo.js",
+    "index.html", "tienda.js", "taller.js", "lookup.js", "catalogo.js",
     "sw.js", "manifest.webmanifest",
     "logo.png", "logo-yoga.png", "logo-profe.png",
     "icon-192.png", "icon-512.png", "icon-maskable-512.png"
@@ -10792,9 +10796,9 @@ Inhalá contando cuatro y sostené cuatro."
       const foto = String(f.photo || "").trim();
       /* la tarjeta ya muestra la foto grande: no la repito, solo la hago tocable */
       const grande = card.querySelector("img.fil-foto");
-      if (foto && grande) {
+      if (grande) {
         grande.style.cursor = "pointer";
-        grande.title = "Tocá para cambiar la foto";
+        grande.title = foto ? "Tocá para cambiar la foto" : "Foto del catálogo. Tocá para poner la tuya";
         grande.setAttribute("onclick", "anandaFotoBobina('" + esc(f.id) + "')");
       }
       const cuerpo = foto
@@ -10803,7 +10807,7 @@ Inhalá contando cuatro y sostené cuatro."
         : `<span class="text-[10px] text-zinc-600 text-center px-1 leading-tight">sin foto</span>`;
       card.insertAdjacentHTML("afterbegin", `
         <div class="anandaBob flex items-start gap-3">
-          ${foto && grande ? "" : `<button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
+          ${grande ? "" : `<button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
             class="w-16 h-16 shrink-0 rounded-xl border border-zinc-700 bg-zinc-900 overflow-hidden flex items-center justify-center hover:border-purple-600/70">
             ${cuerpo}
           </button>`}
@@ -10882,7 +10886,7 @@ Inhalá contando cuatro y sostené cuatro."
       M[k].gramos += n(f.remainingGrams);
       M[k].bobinas += 1;
       if (n(f.price) > 0) M[k].precio = n(f.price);
-      if (!M[k].foto && f.photo) M[k].foto = f.photo;
+      if (!M[k].foto) M[k].foto = f.photo || (window.anandaFotoCatalogo ? anandaFotoCatalogo(f) : "");
     });
     return Object.keys(M).map(k => M[k])
       .map(x => {
@@ -17286,7 +17290,44 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= arranque ======================= */
 
+  /* el cliente: solo la cabecera y el pie, que lo demás se pinta con la tienda */
+  function arrancarTienda() {
+    try { logoCabecera(); } catch (e) {}
+    try { botonYoga(); pieYoga(); } catch (e) {}
+    try { estiloLetra(); aplicarLetra(escalaLetra()); } catch (e) {}
+    estiloGrande();
+    barraAbajo();
+    try { cabeceraTienda(); } catch (e) {}
+    try { cajaFrase(); } catch (e) {}
+    try { refreshAllUI(); } catch (e) {}
+  }
+
+  /* "Acceso Taller" desde la tienda: se vuelve a abrir la página con el taller completo
+     y el ingreso a la vista. El carrito viaja, por si un cliente tocó sin querer. */
+  if (SOLO_TIENDA) {
+    window.handleAuthButton = function () {
+      safeStore.set("ananda_carrito", JSON.stringify(cart), true);
+      const u = new URL(location.href);
+      u.searchParams.set("entrar", "1");
+      location.href = u.href;
+    };
+  }
+
+  function abrirIngreso() {
+    const u = new URL(location.href);
+    if (!u.searchParams.has("entrar")) return;
+    u.searchParams.delete("entrar");
+    history.replaceState(null, "", u.href);
+    try {
+      const c = JSON.parse(safeStore.get("ananda_carrito", true) || "[]");
+      safeStore.del("ananda_carrito", true);
+      if (c.length && !cart.length) { cart = c; updateCartBadge(); }
+    } catch (e) {}
+    if (!currentUser) handleAuthButton();
+  }
+
   function arrancar() {
+    if (SOLO_TIENDA) return arrancarTienda();
     try {
       if (typeof state === "undefined" || !state || !Array.isArray(state.articles)) return;
       const tocados = completarCostos();
@@ -17320,13 +17361,15 @@ Inhalá contando cuatro y sostené cuatro."
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
       }
       try { refreshAllUI(); } catch (e) {}
+      try { abrirIngreso(); } catch (e) {}
     } catch (e) { console.warn("taller:", e); }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
+  if (SOLO_TIENDA) window.anandaTaller = { fraseDelDia, practicaDelDia, kriyas, kriyasVisibles, kriyaDelDia, clasesVisibles, claseDelDia, respDelDia, medDelDia, KRIYAS_SERIE };
+  else window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,

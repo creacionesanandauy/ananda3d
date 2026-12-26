@@ -11,8 +11,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   pg.on('request', r => { const u = r.url(); if (!u.startsWith('http://localhost')) ext.push(u.split('?')[0]); });
   await pg.route(/script\.google\.com/, r => r.abort());
-  await pg.goto('http://localhost:8765/index.html');
+  await pg.goto('http://localhost:8765/index.html?entrar=1');   // con el taller completo
   await pg.waitForTimeout(3000);
+  const ingreso = await pg.evaluate(() => {
+    const ok = !document.getElementById('loginModal').classList.contains('hidden') && !!document.getElementById('login2FA') && !/entrar/.test(location.search);
+    closeModal('loginModal'); return ok;
+  });
   const recolectar = () => pg.evaluate(() => { const S = new Set(); document.querySelectorAll('[class]').forEach(e => String(e.getAttribute('class')).split(/\s+/).forEach(c => c && S.add(c))); return [...S]; });
   let todas = new Set(await recolectar());
   const info = await pg.evaluate(() => ({ lucide: typeof lucide, qrAlAbrir: typeof Html5Qrcode, zipAlAbrir: typeof JSZip, icons: document.querySelectorAll('svg.lucide').length }));
@@ -238,11 +242,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log('RESPIRACIÓN DEL DÍA:', respOk ? 'bien' : 'MAL', JSON.stringify({ respira, respAntes, respDespues }));
   const kriyaOk = reparto.vuelta === 57 && !reparto.repite && !reparto.tipoSeguido && reparto.agregarNoMueve && /caderas/.test(link.ve) && otroDia.ve.startsWith(otroDia.toca) && otroDia.toca !== link.toca && !/kriya=/.test(pd.url());
   console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ reparto, link, otroDia, url: pd.url() }));
+  console.log('ACCESO AL TALLER:', ingreso ? 'bien' : 'MAL');
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !ingreso || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
