@@ -15,6 +15,10 @@
   const sinAc = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const LUZ_POR_HORA = 20;
 
+  /* Al cliente se le manda tienda.js, que es este mismo archivo sin lo del taller.
+     Lo arma herramientas/armar-tienda.js, que acá pone true. No cambiarlo a mano. */
+  const SOLO_TIENDA = false;
+
   /* ======================= tienda: un solo enganche =======================
      renderPublicStore (en index.html) dibuja las tarjetas de la tienda.
      Todo lo que taller.js le agrega después (stock, ficha, colores, frase,
@@ -17268,7 +17272,44 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ======================= arranque ======================= */
 
+  /* el cliente: solo la cabecera y el pie, que lo demás se pinta con la tienda */
+  function arrancarTienda() {
+    try { logoCabecera(); } catch (e) {}
+    try { botonYoga(); pieYoga(); } catch (e) {}
+    try { estiloLetra(); aplicarLetra(escalaLetra()); } catch (e) {}
+    estiloGrande();
+    barraAbajo();
+    try { cabeceraTienda(); } catch (e) {}
+    try { cajaFrase(); } catch (e) {}
+    try { refreshAllUI(); } catch (e) {}
+  }
+
+  /* "Acceso Taller" desde la tienda: se vuelve a abrir la página con el taller completo
+     y el ingreso a la vista. El carrito viaja, por si un cliente tocó sin querer. */
+  if (SOLO_TIENDA) {
+    window.handleAuthButton = function () {
+      safeStore.set("ananda_carrito", JSON.stringify(cart), true);
+      const u = new URL(location.href);
+      u.searchParams.set("entrar", "1");
+      location.href = u.href;
+    };
+  }
+
+  function abrirIngreso() {
+    const u = new URL(location.href);
+    if (!u.searchParams.has("entrar")) return;
+    u.searchParams.delete("entrar");
+    history.replaceState(null, "", u.href);
+    try {
+      const c = JSON.parse(safeStore.get("ananda_carrito", true) || "[]");
+      safeStore.del("ananda_carrito", true);
+      if (c.length && !cart.length) { cart = c; updateCartBadge(); }
+    } catch (e) {}
+    if (!currentUser) handleAuthButton();
+  }
+
   function arrancar() {
+    if (SOLO_TIENDA) return arrancarTienda();
     try {
       if (typeof state === "undefined" || !state || !Array.isArray(state.articles)) return;
       const tocados = completarCostos();
@@ -17302,13 +17343,15 @@ Inhalá contando cuatro y sostené cuatro."
         aviso(`Calculé el costo de ${tocados} artículo(s) desde sus placas. Revisalos al editarlos.`, "ℹ️");
       }
       try { refreshAllUI(); } catch (e) {}
+      try { abrirIngreso(); } catch (e) {}
     } catch (e) { console.warn("taller:", e); }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
+  if (SOLO_TIENDA) window.anandaTaller = { fraseDelDia, practicaDelDia, kriyas, kriyasVisibles, kriyaDelDia, clasesVisibles, claseDelDia, respDelDia, medDelDia, KRIYAS_SERIE };
+  else window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,

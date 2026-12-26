@@ -11,8 +11,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   pg.on('request', r => { const u = r.url(); if (!u.startsWith('http://localhost')) ext.push(u.split('?')[0]); });
   await pg.route(/script\.google\.com/, r => r.abort());
-  await pg.goto('http://localhost:8765/index.html');
+  await pg.goto('http://localhost:8765/index.html?entrar=1');   // con el taller completo
   await pg.waitForTimeout(3000);
+  const ingreso = await pg.evaluate(() => {
+    const ok = !document.getElementById('loginModal').classList.contains('hidden') && !!document.getElementById('login2FA') && !/entrar/.test(location.search);
+    closeModal('loginModal'); return ok;
+  });
   const recolectar = () => pg.evaluate(() => { const S = new Set(); document.querySelectorAll('[class]').forEach(e => String(e.getAttribute('class')).split(/\s+/).forEach(c => c && S.add(c))); return [...S]; });
   let todas = new Set(await recolectar());
   const info = await pg.evaluate(() => ({ lucide: typeof lucide, qrAlAbrir: typeof Html5Qrcode, zipAlAbrir: typeof JSZip, icons: document.querySelectorAll('svg.lucide').length }));

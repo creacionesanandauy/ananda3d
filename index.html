@@ -2061,6 +2061,21 @@
     if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", initApp);
     else initApp();
   </script>
-<script src="lookup.js?v=13"></script>
+<script>
+  /* El cliente baja solo tienda.js. El taller (sesión abierta, "Acceso Taller" o la llave
+     de la base de conocimiento) baja todo: lookup.js, que trae catalogo.js y taller.js. */
+  (function () {
+    var sesion = false;
+    try { sesion = !!JSON.parse(safeStore.get(SESSION_KEY) || "null").token; } catch (e) {}
+    if (sesion || /[?&]entrar=1/.test(location.search) || /^#base=/.test(location.hash)) {
+      document.write('<script src="lookup.js?v=14"><\/script>');
+      return;
+    }
+    var s = document.createElement("script");
+    s.src = "tienda.js?v=92b0e2c1";
+    s.onerror = function () { console.warn("No se pudo cargar tienda.js"); };
+    document.head.appendChild(s);
+  })();
+</script>
 </body>
 </html>
