@@ -242,11 +242,12 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   console.log('RESPIRACIÓN DEL DÍA:', respOk ? 'bien' : 'MAL', JSON.stringify({ respira, respAntes, respDespues }));
   const kriyaOk = reparto.vuelta === 57 && !reparto.repite && !reparto.tipoSeguido && reparto.agregarNoMueve && /caderas/.test(link.ve) && otroDia.ve.startsWith(otroDia.toca) && otroDia.toca !== link.toca && !/kriya=/.test(pd.url());
   console.log('KRIYA DEL DÍA:', kriyaOk ? 'bien' : 'MAL', JSON.stringify({ reparto, link, otroDia, url: pd.url() }));
+  console.log('ACCESO AL TALLER:', ingreso ? 'bien' : 'MAL');
   console.log(errs.join('\n') || 'sin errores de página');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !ingreso || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }

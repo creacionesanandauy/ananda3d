@@ -17,7 +17,11 @@ jobs:
         with:
           node-version: 22
       - name: Sintaxis
-        run: for f in taller.js lookup.js catalogo.js sw.js; do node --check "$f"; done
+        run: for f in taller.js tienda.js lookup.js catalogo.js sw.js; do node --check "$f"; done
+      - name: La tienda del cliente está al día con taller.js
+        run: |
+          npm i --no-save terser@5.36.0 acorn@8.14.0 acorn-walk@8.3.4
+          node herramientas/armar-tienda.js --revisar
       - name: Instalar navegador de prueba
         run: |
           npm i --no-save playwright@1.49.1 http-server@14.1.1

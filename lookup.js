@@ -15,7 +15,7 @@
 
   if (!window.ANANDA_DB) {
     const s = document.createElement("script");
-    s.src = "catalogo.js?v=2";
+    s.src = "catalogo.js?v=3";
     s.onload = () => { try { arrancar(); } catch (e) { console.warn(e); } };
     s.onerror = () => console.warn("No se pudo cargar catalogo.js");
     document.head.appendChild(s);
@@ -24,7 +24,7 @@
   // costos, balance real, clientes, señas y fallas
   if (!window.anandaTaller) {
     const t = document.createElement("script");
-    t.src = "taller.js?v=31";
+    t.src = "taller.js?v=32";
     t.onerror = () => console.warn("No se pudo cargar taller.js");
     document.head.appendChild(t);
   }
@@ -750,6 +750,29 @@
 
   /* ---------- foto en las tarjetas de bobinas ---------- */
 
+  /* Si la bobina no tiene foto propia, la del catálogo del mismo filamento:
+     misma marca, mismo material, misma línea y mismo color. No guarda nada. */
+  const palabras = s => sinAcentos(s).replace(/\bmate\b/g, "matte").replace(/\bseda\b/g, "silk")
+    .replace(/\+/g, " plus ").split(/[^a-z0-9]+/).filter(Boolean);
+  const clave = lista => [...new Set(lista)].sort().join(" ");
+  window.anandaFotoCatalogo = function (f) {
+    if (!f || !f.brand || !f.color) return "";
+    const marca = sinAcentos(f.brand).trim();
+    const linea = clave(palabras((f.type || "") + " " + (f.variant || "")));
+    const color = clave(palabras(f.color));
+    for (const L of DB().lineas) {
+      if (sinAcentos(L.m) !== marca) continue;
+      const deLinea = palabras(L.mat + " " + L.l);
+      if (clave(deLinea) !== linea) continue;
+      // "Rojo Seda" en la línea Silk es "Rojo"
+      const corto = clave(palabras(f.color).filter(p => !deLinea.includes(p)));
+      const C = L.c.find(c => c.f && [c.n, c.en].some(n => n && clave(palabras(n)) === color))
+        || L.c.find(c => c.f && [c.n, c.en].some(n => n && clave(palabras(n)) === corto));
+      if (C) return C.f;
+    }
+    return "";
+  };
+
   const renderOriginal = window.renderStockTab;
   window.renderStockTab = function () {
     renderOriginal();
@@ -757,9 +780,10 @@
     state.filaments.forEach((f, i) => {
       const card = cards[i];
       if (!card) return;
-      const src = f.photo ? safeUrl(f.photo) : "";
+      const propia = f.photo ? safeUrl(f.photo) : "";
+      const src = propia || safeUrl(window.anandaFotoCatalogo(f));
       if (src && !card.querySelector(".fil-foto")) {
-        card.insertAdjacentHTML("afterbegin", `<img src="${src}" referrerpolicy="no-referrer" class="fil-foto w-full h-28 object-cover rounded-xl bg-zinc-900" />`);
+        card.insertAdjacentHTML("afterbegin", `<img src="${src}" alt="${esc(f.color || "")}" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.removeAttribute('src');this.alt='sin foto'" class="fil-foto w-full h-28 ${propia ? "object-cover bg-zinc-900" : "object-contain bg-white text-xs text-zinc-500"} rounded-xl" />`);
       }
       if (!card.querySelector(".fil-editar")) {
         const barra = card.querySelector(".flex.items-center.justify-between");

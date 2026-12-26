@@ -61,7 +61,7 @@
     ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
   </style>
   <!-- Tailwind armado (antes era cdn.tailwindcss.com). Va al final, como lo ponía el CDN. -->
-  <link rel="stylesheet" href="vendor/tailwind.css?v=8" />
+  <link rel="stylesheet" href="vendor/tailwind.css?v=9" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -2068,7 +2068,7 @@
     var sesion = false;
     try { sesion = !!JSON.parse(safeStore.get(SESSION_KEY) || "null").token; } catch (e) {}
     if (sesion || /[?&]entrar=1/.test(location.search) || /^#base=/.test(location.hash)) {
-      document.write('<script src="lookup.js?v=14"><\/script>');
+      document.write('<script src="lookup.js?v=15"><\/script>');
       return;
     }
     var s = document.createElement("script");

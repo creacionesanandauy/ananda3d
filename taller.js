@@ -10551,7 +10551,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* ======================= bajar una copia del código ======================= */
 
   const ARCHIVOS_APP = [
-    "index.html", "taller.js", "lookup.js", "catalogo.js",
+    "index.html", "tienda.js", "taller.js", "lookup.js", "catalogo.js",
     "sw.js", "manifest.webmanifest",
     "logo.png", "logo-yoga.png", "logo-profe.png",
     "icon-192.png", "icon-512.png", "icon-maskable-512.png"
@@ -10796,9 +10796,9 @@ Inhalá contando cuatro y sostené cuatro."
       const foto = String(f.photo || "").trim();
       /* la tarjeta ya muestra la foto grande: no la repito, solo la hago tocable */
       const grande = card.querySelector("img.fil-foto");
-      if (foto && grande) {
+      if (grande) {
         grande.style.cursor = "pointer";
-        grande.title = "Tocá para cambiar la foto";
+        grande.title = foto ? "Tocá para cambiar la foto" : "Foto del catálogo. Tocá para poner la tuya";
         grande.setAttribute("onclick", "anandaFotoBobina('" + esc(f.id) + "')");
       }
       const cuerpo = foto
@@ -10807,7 +10807,7 @@ Inhalá contando cuatro y sostené cuatro."
         : `<span class="text-[10px] text-zinc-600 text-center px-1 leading-tight">sin foto</span>`;
       card.insertAdjacentHTML("afterbegin", `
         <div class="anandaBob flex items-start gap-3">
-          ${foto && grande ? "" : `<button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
+          ${grande ? "" : `<button onclick="anandaFotoBobina('${esc(f.id)}')" title="Poner o cambiar la foto"
             class="w-16 h-16 shrink-0 rounded-xl border border-zinc-700 bg-zinc-900 overflow-hidden flex items-center justify-center hover:border-purple-600/70">
             ${cuerpo}
           </button>`}
@@ -10886,7 +10886,7 @@ Inhalá contando cuatro y sostené cuatro."
       M[k].gramos += n(f.remainingGrams);
       M[k].bobinas += 1;
       if (n(f.price) > 0) M[k].precio = n(f.price);
-      if (!M[k].foto && f.photo) M[k].foto = f.photo;
+      if (!M[k].foto) M[k].foto = f.photo || (window.anandaFotoCatalogo ? anandaFotoCatalogo(f) : "");
     });
     return Object.keys(M).map(k => M[k])
       .map(x => {
