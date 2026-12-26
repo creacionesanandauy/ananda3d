@@ -15862,6 +15862,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* ======================= Gendai Reiki: láminas básicas, una por día ======================= */
   /* reiki/*.webp, lista en reiki/laminas.json: [archivo, título, nombre japonés, para qué, [temas], pasos, minutos].
      Hechas según los manuales de Gendai Reiki Ho. Las f*.webp son frases: no llevan pasos ni nombran la escuela.
+     f37 a f66 son «Enseñanzas de Hiroshi Doi»: llevan el libro y la página, y van intercaladas con las otras frases desde el 28/12/2026.
      Sale una por día desde el 23/12/2026, intercaladas: un día práctica y al otro frase, cada grupo en su orden. */
 
   let reikiLista = null, reikiPidiendo = null;
@@ -15869,7 +15870,7 @@ Inhalá contando cuatro y sostené cuatro."
   function reikiCargar() {
     if (reikiLista) return Promise.resolve(reikiLista);
     if (!reikiPidiendo) {
-      reikiPidiendo = fetch("reiki/laminas.json?v=2")
+      reikiPidiendo = fetch("reiki/laminas.json?v=3")
         .then(r => (r.ok ? r.json() : []))
         .then(L => { reikiLista = Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]) : []; return reikiLista; })
         .catch(() => { reikiPidiendo = null; return []; });
@@ -15919,7 +15920,7 @@ Inhalá contando cuatro y sostené cuatro."
     const l = typeof i === "number" ? reikiUna(i) : reikiDelDia();
     if (!l) return;
     const nombre = (l.frase ? "reiki-frase-" : "gendai-reiki-") + jyClave(l.archivo) + ".png";
-    const texto = l.frase ? l.titulo + "\ninstagram.com/yoga_ananda.uy" : l.para + " — " + l.titulo + "\nGendai Reiki · Reiki japonés\ninstagram.com/yoga_ananda.uy";
+    const texto = l.frase ? l.titulo + (l.jp ? "\nHiroshi Doi · " + l.jp : "") + "\ninstagram.com/yoga_ananda.uy" : l.para + " — " + l.titulo + "\nGendai Reiki · Reiki japonés\ninstagram.com/yoga_ananda.uy";
     try {
       const p = jyPrepararPng(l.archivo);
       const blob = p.listo || await p;
@@ -16225,8 +16226,8 @@ Inhalá contando cuatro y sostené cuatro."
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
-    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: esFraseReiki(x) ? "Frases" : "Láminas",
-      dato: esFraseReiki(x) ? "Frase de Reiki" : ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
+    reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: !esFraseReiki(x) ? "Láminas" : x[2] ? x[3] : "Frases",
+      dato: esFraseReiki(x) ? [x[3], x[2]].filter(Boolean).join(" · ") : ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
       acciones: enTaller() ? [["Compartir", () => anandaReikiCompartir(i)]] : [], abrir: () => anandaReikiVer(i) }))
       .concat(itemsPracticas(true).map(x => Object.assign(x, { grupo: "Para leer", dato: x.dato + " · para leer" }))) },
     jyotish: { nombre: "☀️ Jyotish: astrología védica", items: () => (jyLista || []).map((x, i) => {
