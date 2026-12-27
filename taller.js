@@ -17627,7 +17627,10 @@ Inhalá contando cuatro y sostené cuatro."
         asim: x.ar.some(a => /una: /.test(a[1])) || /inclina|gira/.test(c), dobla: mueve(x, "Rodillas")[0], eq: /quilibrio/.test(x.t) && ["pie", "manos"].includes(x.apo) || /un solo pie|dos apoyos/.test(x.ca)
       });
     });
-    const TODAS = Object.values(P);
+    /* las posturas de descanso (k "paz") no van de madre ni de contra: el manual no les da ni contra ni intermedia */
+    const TODAS = Object.values(P), DE_CLASE = TODAS.filter(x => x.k !== "paz"), DE_TANDA = TODAS.filter(x => x.k !== "paz" || x.E.length);
+    /* el motivo que ya trae el compendio para ese enlace; si no está o no lo confirma, vale el que se dedujo acá */
+    const motivo = (p, tipo, id, pq) => { const e = p.enb && p.enb[tipo] && p.enb[tipo][id]; return e && e[0] && e[1] ? [e[1]] : pq; };
     /* por qué el manual no la usa de madre en la vinyasa básica ("" si la usa) */
     const fuera = x => x.lat ? "lateralización" : x.rot ? "rotación" : x.f === "baston" ? "figura a 90°" : x.f === "paz" && !x.col ? "figura neutra" : "";
     const choca = (x, cui) => (cui || []).map(k => CUIDADOS[k]).filter(Boolean)
@@ -17655,7 +17658,7 @@ Inhalá contando cuatro y sostené cuatro."
     const DEL_MANUAL = { tonificar: "saltamontes", elongar: "pinza", flexion: "ciguena", extension: "camello" };
     function madres(cfg) {
       const s = sentido(cfg), max = NIVEL[cfg.max] || 3;
-      return TODAS.map(x => {
+      return DE_CLASE.map(x => {
         let v = sirve(x, cfg, s);
         if (!v || (cfg.sello && x.f !== cfg.sello) || (cfg.apoyo && x.apo !== cfg.apoyo) || x.niv > max) return null;
         if (cfg.obj === "sistemas" && !(s > 0 ? x.T : x.E).length) return null;
@@ -17669,8 +17672,8 @@ Inhalá contando cuatro y sostené cuatro."
     /* la contra: lo contrario en los mismos músculos o en la misma articulación, sin saltar de apoyo si se puede */
     function contras(m, cfg) {
       const s = sentido(cfg), max = NIVEL[cfg.max] || 3, musc = s > 0 ? m.T : m.E, enl = (m.enl && m.enl.contra) || [], ficha = m.fc || [];
-      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && TODAS.some(x => x.id !== m.id && x.niv <= max && !(x.k === m.k && x.col === m.col) && sirve(x, cfg, -s));
-      return TODAS.map(x => {
+      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && DE_CLASE.some(x => x.id !== m.id && x.niv <= max && !(x.k === m.k && x.col === m.col) && sirve(x, cfg, -s));
+      return DE_CLASE.map(x => {
         if (x.id === m.id || x.k === m.k && x.col === m.col || x.niv > max) return null;
         const j = comun(musc, s > 0 ? x.E : x.T), g = sirve(x, cfg, -s), opuesta = m.col && x.col === -m.col, e = enl.indexOf(x.id);
         if (cfg.obj === "equilibrio" && x.eq) return null;
@@ -17679,10 +17682,10 @@ Inhalá contando cuatro y sostené cuatro."
           + (x.p ? 1.5 : 0) + (x.niv < 3 ? 1.5 : 0) - (x.niv > m.niv ? 2 : 0) - (x.lat || x.rot ? 4 : 0) - (x.f === m.f ? 4 : 0) - choca(x, cfg.cuidar).length * 2.5 + (e >= 0 ? 20 - e : 0);
         const cc = complementarias(x, cfg, -s)[0];
         v -= !cc ? 4 : cc.x.f !== x.f ? 2 : 0;
-        const pq = [];
-        if (j.length) pq.push((s > 0 ? "elonga lo que la madre tonifica: " : "tonifica lo que la madre elonga: ") + j.slice(0, 3).join(", ").toLowerCase());
+        const pq = motivo(m, "contra", x.id, []).map(t => t.replace(/acá/g, "la madre")), propio = !pq.length;
+        if (propio && j.length) pq.push((s > 0 ? "elonga lo que la madre tonifica: " : "tonifica lo que la madre elonga: ") + j.slice(0, 3).join(", ").toLowerCase());
         if (pideFoco && !hay) pq.unshift("en la base todavía no hay una que haga lo contrario con " + cfg.foco.toLowerCase() + ": lo cubren las kriyas");
-        if (opuesta) pq.push("la columna va hacia el otro lado");
+        if (propio && opuesta) pq.push("la columna va hacia el otro lado");
         pq.push(x.apo === m.apo ? "mismo apoyo, " + APOYO[x.apo] : "un solo cambio de apoyo, a " + APOYO[x.apo]);
         if (m.dobla && !x.dobla) pq.push("ojo: la madre lleva las rodillas flexionadas y esta no");
         return { x, v, pq, ch: choca(x, cfg.cuidar), org: e >= 0 ? m.enl.m : ficha.includes(x.id) ? "f" : "m" };
@@ -17692,22 +17695,22 @@ Inhalá contando cuatro y sostené cuatro."
     /* las de cada tanda: mismo apoyo siempre; mismo sello si hay */
     function complementarias(p, cfg, lado) {
       const enl = (p.enl && p.enl.comp) || [];
-      return TODAS.map(x => {
+      return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
         if (x.id === p.id || x.apo !== p.apo || !(x.lat || x.rot || x.asim) || p.col && x.col === -p.col || x.niv > (NIVEL[cfg.max] || 3)) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
         const v = (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.lat ? 5 : x.rot ? 2 : 1) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) + (sirve(x, cfg, lado) ? 2 : 0) - Math.max(0, x.niv - p.niv) * 2.5 - choca(x, cfg.cuidar).length * 1.5 + (e >= 0 ? 20 - e : 0);
-        return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: [x.lat ? "lleva la postura hacia un costado" : x.rot ? "suma rotación" : "trabaja un lado por vez", x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo"] };
+        return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "comp", x.id, [x.lat ? "lleva la postura hacia un costado" : x.rot ? "suma rotación" : "trabaja un lado por vez"]).concat(x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
     function preparatorias(p, cfg, lado, sin) {
       const enl = (p.enl && p.enl.prep) || [];
-      return TODAS.map(x => {
+      return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
         if (x.id === p.id || x.id === sin || x.apo !== p.apo || x.lat || x.rot || p.col && x.col === -p.col || x.niv > p.niv) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
         const v = (x.niv < p.niv ? 5 : 0) + (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) * 1.2 + (sirve(x, cfg, lado) ? 2 : 0) - (x.asim ? 2 : 0) - choca(x, cfg.cuidar).length * 1.5 + (e >= 0 ? 20 - e : 0);
-        return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: [x.niv < p.niv ? "más suave que la que prepara" : "misma intensidad: hacela con menos recorrido", x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo"] };
+        return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "prep", x.id, []).concat(x.niv < p.niv ? "más suave que la que prepara" : "misma intensidad: hacela con menos recorrido", x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
 
@@ -17784,6 +17787,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* desde una asana: para qué objetivos sirve */
     function usos(x) {
       const r = [];
+      if (x.k === "paz") return r;
       x.T.slice(0, 4).forEach(f => r.push(["tonificar", f])); x.E.slice(0, 4).forEach(f => r.push(["elongar", f]));
       ["Columna", "Caderas", "Hombros"].forEach(a => { const [f, e] = mueve(x, a); if (f && !e) r.push(["flexion", a]); if (e && !f) r.push(["extension", a]); });
       if (x.eq) r.push(["equilibrio", x.apo === "pie" ? "De pie" : "Sobre las manos"]);
@@ -18191,12 +18195,14 @@ Inhalá contando cuatro y sostené cuatro."
   const acTieneSan = x => x.s && x.s !== x.n ? x.s : "";
   /* parecidas de OTRAS asanas (una por asana): trabajan lo mismo, hacia el mismo lado */
   function acParecidas(x) {
-    const va = {};
+    const va = {}, sim = x.sim || [];
+    if (x.k === "paz") return [];
     Object.values(AC.M.P).forEach(y => {
-      if (y.k === x.k || y.col !== x.col) return;
+      const e0 = sim.indexOf(y.id);   // las que ya trae el compendio van primero
+      if (y.k === x.k || y.k === "paz" || y.col !== x.col && e0 < 0) return;
       const t = acPuente(x.T, y.T), e = acPuente(x.E, y.E), n = t.length + e.length;
-      if (n < 2) return;
-      const v = n * 2 + (y.f === x.f ? 3 : 0) + (y.apo === x.apo ? 3 : 0) + (y.p ? 1 : 0) - (y.lat !== x.lat || y.rot !== x.rot ? 4 : 0) - Math.abs(y.niv - x.niv) * 2 - (y.apo === "manos" && x.apo !== "manos" ? 6 : 0);
+      if (n < 2 && e0 < 0) return;
+      const v = (e0 >= 0 ? 90 - e0 : 0) + n * 2 + (y.f === x.f ? 3 : 0) + (y.apo === x.apo ? 3 : 0) + (y.p ? 1 : 0) - (y.lat !== x.lat || y.rot !== x.rot ? 4 : 0) - Math.abs(y.niv - x.niv) * 2 - (y.apo === "manos" && x.apo !== "manos" ? 6 : 0);
       const pq = [t.length ? "también tonifica " + t.slice(0, 2).join(" y ").toLowerCase() : "", e.length ? "también elonga " + e.slice(0, 2).join(" y ").toLowerCase() : "", y.f === x.f ? "mismo sello" : ""].filter(Boolean);
       if (!va[y.k] || va[y.k].v < v) va[y.k] = { x: y, v, pq };
     });
@@ -18206,7 +18212,9 @@ Inhalá contando cuatro y sostené cuatro."
   function acEnlaces(x) {
     const M = AC.M, u = M.usos(x)[0], g = Object.assign({}, u ? M.conFoco(u[0], u[1]) : { obj: "tonificar", foco: x.T[0] || "" }, { max: x.i === "suave" ? "media" : "intensa" }), s = M.sentido(g);
     const una = L => { const k = {}; return L.filter(o => (k[o.x.k] = (k[o.x.k] || 0) + 1) < 2).slice(0, 6); };
-    return { contra: una(M.contras(x, g)).map(o => Object.assign({}, o, { pq: o.pq.map(t => t.replace("la madre", "esta")) })), comp: M.complementarias(x, g, s).slice(0, 6), prep: M.preparatorias(x, g, s).slice(0, 6) };
+    const inter = ((x.enl && x.enl.inter) || []).map(id => M.P[id]).filter(Boolean).map(y => ({ x: y, pq: [((x.enb && x.enb.inter && x.enb.inter[y.id]) || [])[1] || ""].filter(Boolean) }));
+    if (x.k === "paz") return { contra: [], comp: [], prep: [], inter: [] };
+    return { inter, contra: x.enl && !x.enl.contra.length ? [] : una(M.contras(x, g)).map(o => Object.assign({}, o, { pq: o.pq.map(t => t.replace(/la madre/g, "esta")) })), comp: M.complementarias(x, g, s).slice(0, 6), prep: M.preparatorias(x, g, s).slice(0, 6) };
   }
   const acMini = (y, pq) => `<button type="button" class="ac-m" onclick="acFichaAsana('${y.id}')"><div class="ac-fig">${acImg(y.id, y.n)}</div><b>${esc(y.n)}</b><small class="ac-sk">${esc(acTieneSan(y))}</small>${pq && pq.length ? `<small>${esc(acMay(pq.join("; ")))}</small>` : ""}</button>`;
   const acTiraDe = L => `<div class="ac-tira">${L.map(o => acMini(o.x, o.pq)).join("")}</div>`;
@@ -18220,9 +18228,10 @@ Inhalá contando cuatro y sostené cuatro."
       ["como", "Cómo se hace", `<p>${x.h}</p>${f("Atención", x.at)}${f("Antes", x.pp)}${f("Respiración", esc(x.re || ""))}`],
       ["sirve", "Para qué sirve", `<p>${x.pa}</p>${li((x.be || []).map(b => `<li><b>${esc(b[0])}:</b> ${b[2]} ${acSello(b[1])}</li>`))}`],
       ["similares", "Similares", (fam.length ? `<p class="ac-et">Variantes ${esc(acUne("de " + x.m.replace(/^(El|La) /, (t, a) => a.toLowerCase() + " ")))}</p>${acTiraDe(fam.map(y => ({ x: y, pq: [y.i] })))}` : "") + (par.length ? `<p class="ac-et">Otras asanas que trabajan parecido</p>${acTiraDe(par)}${acSello("m")}` : ""), fam.length + par.length],
-      ["antagonicas", "Antagónicas (contraposturas)", E.contra.length ? `<p>Hacen lo contrario y compensan. La primera es la sugerida.</p>${acTiraDe(E.contra)}${acSello(E.contra[0].org)}` : "", E.contra.length],
+      ["antagonicas", "Antagónicas (contraposturas)", E.contra.length ? `<p>Hacen lo contrario y compensan. La primera es la sugerida.</p>${acTiraDe(E.contra)}${acSello(E.contra[0].org)}` : `<p>${x.k === "paz" ? "Es una postura de descanso: no lleva contrapostura." : x.lat || x.rot || x.asim ? "Se compensa haciéndola hacia el otro lado." : "Es una figura neutra: no necesita contrapostura."}</p>${acSello("m")}`, E.contra.length],
       ["complementarias", "Complementarias", E.comp.length ? `<p>Van con ella en la misma tanda, un lado y el otro.</p>${acTiraDe(E.comp)}${acSello(E.comp[0].org)}` : "", E.comp.length],
       ["preparatorias", "Preparatorias", E.prep.length ? `<p>Más suaves o con menos recorrido, para llegar a ella.</p>${acTiraDe(E.prep)}${acSello(E.prep[0].org)}` : "", E.prep.length],
+      ["intermedias", "Intermedia, para pasar a la contra", E.inter.length ? `<p>Neutra, para que el cuerpo asimile entre las dos tandas.</p>${acTiraDe(E.inter)}${acSello("m")}` : "", E.inter.length],
       ["cuerpo", "Músculos y articulaciones", (x.tr.length ? `<p class="ac-et">Trabajan, y su antagonista</p>${li(x.tr.map(a => `<li><b>${esc(a[0])}</b>: su antagonista es ${esc(a[1].replace(/^./, c => c.toLowerCase()))}</li>`))}` : "") + (x.es.length ? `<p class="ac-et">Se estiran</p><p>${esc(x.es.join(", "))}</p>` : "") + `<p class="ac-et">Articulaciones</p>${li(x.ar.map(a => `<li><b>${esc(a[0])}</b>: ${esc(a[1])}</li>`))}`],
       ["sello", "Sello y apoyo", `${f("Sello", esc(M.SELLO[x.f] ? acMay(M.SELLO[x.f]) : ""))}${f("Apoya", esc(x.ap))}${f("Posición", esc(acMay(M.APOYO[x.apo])))}${f("Intensidad", esc(acMay(x.i)))}${M.fuera(x) ? f("En la vinyasa básica", `no va de madre, porque es ${esc(M.fuera(x))}`) : f("En la vinyasa básica", "puede ser la madre")}`],
       ["sistemas", "Sistemas del cuerpo", x.sis.length ? li(x.sis.map(s => `<li><b>${esc(s[0])}:</b> ${s[2]} ${acSello(s[1])}</li>`)) : ""],
