@@ -17692,14 +17692,15 @@ Inhalá contando cuatro y sostené cuatro."
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
 
-    /* las de cada tanda: mismo apoyo siempre; mismo sello si hay */
+    /* las de cada tanda: mismo apoyo siempre; mismo sello si hay. Acostarse de costado es otra base, aunque el compendio la cuente con boca arriba; el plano de costado no, porque sale del plano */
+    const deCostado = x => x.b === "De costado" && x.apo === "arriba";
     function complementarias(p, cfg, lado) {
       const enl = (p.enl && p.enl.comp) || [];
       return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
         if (x.id === p.id || x.apo !== p.apo || !(x.lat || x.rot || x.asim) || p.col && x.col === -p.col || x.niv > (NIVEL[cfg.max] || 3)) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
-        const v = (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.lat ? 5 : x.rot ? 2 : 1) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) + (sirve(x, cfg, lado) ? 2 : 0) - Math.max(0, x.niv - p.niv) * 2.5 - choca(x, cfg.cuidar).length * 1.5 + (e >= 0 ? 20 - e : 0);
+        const v = (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.lat ? 5 : x.rot ? 2 : 1) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) + (sirve(x, cfg, lado) ? 2 : 0) - Math.max(0, x.niv - p.niv) * 2.5 - choca(x, cfg.cuidar).length * 1.5 - (deCostado(x) !== deCostado(p) ? 6 : 0) + (e >= 0 ? 20 - e : 0);
         return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "comp", x.id, [x.lat ? "lleva la postura hacia un costado" : x.rot ? "suma rotación" : "trabaja un lado por vez"]).concat(x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
@@ -17707,9 +17708,9 @@ Inhalá contando cuatro y sostené cuatro."
       const enl = (p.enl && p.enl.prep) || [];
       return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
-        if (x.id === p.id || x.id === sin || x.apo !== p.apo || x.lat || x.rot || p.col && x.col === -p.col || x.niv > p.niv) return null;
+        if (x.id === p.id || x.id === sin || x.apo !== p.apo || (x.lat || x.rot) && !(p.lat || p.rot) && e < 0 || p.col && x.col === -p.col || x.niv > p.niv) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
-        const v = (x.niv < p.niv ? 5 : 0) + (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) * 1.2 + (sirve(x, cfg, lado) ? 2 : 0) - (x.asim ? 2 : 0) - choca(x, cfg.cuidar).length * 1.5 + (e >= 0 ? 20 - e : 0);
+        const v = (x.niv < p.niv ? 5 : 0) + (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) * 1.2 + (sirve(x, cfg, lado) ? 2 : 0) - (x.asim ? 2 : 0) - choca(x, cfg.cuidar).length * 1.5 - (deCostado(x) !== deCostado(p) ? 6 : 0) + (e >= 0 ? 20 - e : 0);
         return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "prep", x.id, []).concat(x.niv < p.niv ? "más suave que la que prepara" : "misma intensidad: hacela con menos recorrido", x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
@@ -18124,7 +18125,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   /* ---------- la clase armada ---------- */
 
-  const acTarjeta = (x, onclick, on, extra) => `<button type="button" class="ac-m" aria-pressed="${on}" onclick="${onclick}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small class="ac-sk">${esc(acTieneSan(x))}</small><small>${esc(acMay(AC.M.APOYO[x.apo]))} · ${esc(x.i)}</small><small>Sello: ${esc(AC.M.SELLO[x.f] || "")}</small>${extra || ""}</button>`;
+  const acTarjeta = (x, onclick, on, extra) => `<button type="button" class="ac-m" aria-pressed="${on}" onclick="${onclick}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small class="ac-sk">${esc(acTieneSan(x))}</small><small>${esc(acPosicion(x))} · ${esc(x.i)}</small><small>Sello: ${esc(AC.M.SELLO[x.f] || "")}</small>${extra || ""}</button>`;
   const acAvisos = ch => ch && ch.length ? `<small class="ac-ojo">Cuidado: ${esc(ch.map(c => c[0].toLowerCase()).join(", "))}</small>` : "";
 
   function acClaseHTML() {
@@ -18192,6 +18193,7 @@ Inhalá contando cuatro y sostené cuatro."
   /* ---------- la ficha de cada asana: nombre en español y en sánscrito, y la información por puntos ---------- */
 
   const acPuente = (a, b) => a.filter(x => b.includes(x));
+  const acPosicion = x => x.b === "De costado" ? x.b : acMay(AC.M.APOYO[x.apo]);
   const acTieneSan = x => x.s && x.s !== x.n ? x.s : "";
   /* parecidas de OTRAS asanas (una por asana): trabajan lo mismo, hacia el mismo lado */
   function acParecidas(x) {
@@ -18233,7 +18235,7 @@ Inhalá contando cuatro y sostené cuatro."
       ["preparatorias", "Preparatorias", E.prep.length ? `<p>Más suaves o con menos recorrido, para llegar a ella.</p>${acTiraDe(E.prep)}${acSello(E.prep[0].org)}` : "", E.prep.length],
       ["intermedias", "Intermedia, para pasar a la contra", E.inter.length ? `<p>Neutra, para que el cuerpo asimile entre las dos tandas.</p>${acTiraDe(E.inter)}${acSello("m")}` : "", E.inter.length],
       ["cuerpo", "Músculos y articulaciones", (x.tr.length ? `<p class="ac-et">Trabajan, y su antagonista</p>${li(x.tr.map(a => `<li><b>${esc(a[0])}</b>: su antagonista es ${esc(a[1].replace(/^./, c => c.toLowerCase()))}</li>`))}` : "") + (x.es.length ? `<p class="ac-et">Se estiran</p><p>${esc(x.es.join(", "))}</p>` : "") + `<p class="ac-et">Articulaciones</p>${li(x.ar.map(a => `<li><b>${esc(a[0])}</b>: ${esc(a[1])}</li>`))}`],
-      ["sello", "Sello y apoyo", `${f("Sello", esc(M.SELLO[x.f] ? acMay(M.SELLO[x.f]) : ""))}${f("Apoya", esc(x.ap))}${f("Posición", esc(acMay(M.APOYO[x.apo])))}${f("Intensidad", esc(acMay(x.i)))}${M.fuera(x) ? f("En la vinyasa básica", `no va de madre, porque es ${esc(M.fuera(x))}`) : f("En la vinyasa básica", "puede ser la madre")}`],
+      ["sello", "Sello y apoyo", `${f("Sello", esc(M.SELLO[x.f] ? acMay(M.SELLO[x.f]) : ""))}${f("Apoya", esc(x.ap))}${f("Posición", esc(acPosicion(x)))}${f("Intensidad", esc(acMay(x.i)))}${M.fuera(x) ? f("En la vinyasa básica", `no va de madre, porque es ${esc(M.fuera(x))}`) : f("En la vinyasa básica", "puede ser la madre")}`],
       ["sistemas", "Sistemas del cuerpo", x.sis.length ? li(x.sis.map(s => `<li><b>${esc(s[0])}:</b> ${s[2]} ${acSello(s[1])}</li>`)) : ""],
       ["energia", "Energía: chakras, mantra y mudra", `${x.en ? `<p>${esc(x.en[1])} ${acSello(x.en[0])}</p>` : ""}${f("Chakras", esc(x.tc.join(", ")))}${x.co.length ? f("Concentra", esc(x.co.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${x.ex.length ? f("Expande", esc(x.ex.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${f("Nadis", esc(x.na.map(a => a[0]).join(", ")))}${f("Prana", esc(x.pr.join(", ")))}${S ? `<p class="ac-et">Sinergia de ${esc(S.n)}</p>${f("Mantra", esc(`${S.bi} concentra, ${S.su} expande`))}${f("Mudra", esc(S.mu))}${f("Yantra y color", esc([S.ya, S.co].filter(Boolean).join(", ")))}` : ""}${acSello("m")}`],
       ["cuidados", "Contraindicaciones y cuidados", `${x.cn.length ? li(x.cn.map(c => `<li>${esc(c[1])} ${acSello(c[0])}</li>`)) : ""}${f("Qué cuidar", x.cu)}`],
@@ -18252,7 +18254,7 @@ Inhalá contando cuatro y sostené cuatro."
     v.innerHTML = `<div class="g-cab">${AC.camino.length > 1 ? `<button type="button" onclick="acFichaAtras()">‹ Volver</button>` : ""}<p></p><button type="button" onclick="acCerrarAsana()">Cerrar</button></div>
       <div class="g-cuerpo"><div class="ac"><div class="ac-fig ac-grande">${acImg(id, x.n)}</div>
         <h2>${esc(x.n)}</h2>${acTieneSan(x) ? `<p class="ac-sans">${esc(x.s)}</p>${x.so ? `<p class="ac-nota">Tu manual no trae el nombre en sánscrito. Este lo usan otras escuelas.</p>` : ""}` : ""}
-        <p style="margin-top:.4rem">${x.q}</p><p class="ac-nota">${esc([acMay(AC.M.APOYO[x.apo]), "intensidad " + x.i, "sello de " + (AC.M.SELLO[x.f] || "")].join(" · ").replace(/de el /, "del "))}</p>
+        <p style="margin-top:.4rem">${x.q}</p><p class="ac-nota">${esc([acPosicion(x), "intensidad " + x.i, "sello de " + (AC.M.SELLO[x.f] || "")].join(" · ").replace(/de el /, "del "))}</p>
         <button type="button" class="ac-b" id="acTodo" style="margin:.8rem 0 .5rem" onclick="acAbrirTodo()">${todo ? "Cerrar todo" : "Abrir todo"}</button>
         ${P.map(p => `<details class="ac-punto" data-p="${p[0]}" ${abiertos.includes(p[0]) ? "open" : ""} ontoggle="acPunto('${p[0]}',this.open)"><summary><span>${p[1]}</span>${p[3] ? `<em>${p[3]}</em>` : ""}</summary><div>${p[2]}</div></details>`).join("")}
       </div></div>`;
@@ -18275,11 +18277,11 @@ Inhalá contando cuatro y sostené cuatro."
   function acAsanasHTML() {
     const M = AC.M, usa = [...new Set(Object.values(M.P).map(x => x.apo))];
     return `<input type="search" id="acBuscar" autocomplete="off" aria-label="Buscar una asana" placeholder="Buscar en español o sánscrito" value="${esc(AC.buscar)}" oninput="acBuscarAsana(this.value)">
-      <div class="ac-fichas" style="margin:.7rem 0">${[""].concat(Object.keys(M.APOYO).filter(k => usa.includes(k))).map(k => `<button type="button" class="ac-b" aria-pressed="${(AC.deApoyo || "") === k}" onclick="acApoyoLista('${k}')">${k ? esc(acMay(M.APOYO[k])) : "Todas"}</button>`).join("")}</div><div id="acHallo">${acHalladas()}</div>`;
+      <div class="ac-fichas" style="margin:.7rem 0">${[""].concat(Object.keys(M.APOYO).filter(k => usa.includes(k)), "costado").map(k => `<button type="button" class="ac-b" aria-pressed="${(AC.deApoyo || "") === k}" onclick="acApoyoLista('${k}')">${k ? esc(k === "costado" ? "De costado" : acMay(M.APOYO[k])) : "Todas"}</button>`).join("")}</div><div id="acHallo">${acHalladas()}</div>`;
   }
   /* sin buscar: una tarjeta por asana (la principal). Buscando: también las variantes */
   function acHalladas() {
-    const sin = x => acLimpio(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), p = sin(AC.buscar).split(/\s+/).filter(Boolean), T = Object.values(AC.M.P).filter(x => !AC.deApoyo || x.apo === AC.deApoyo), va = new Set();
+    const sin = x => acLimpio(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), p = sin(AC.buscar).split(/\s+/).filter(Boolean), T = Object.values(AC.M.P).filter(x => !AC.deApoyo || (x.b === "De costado" ? "costado" : x.apo) === AC.deApoyo), va = new Set();
     const L = p.length ? T.filter(x => p.every(w => sin([x.n, x.s, x.m, x.ms].join(" ")).includes(w)))
       : T.slice().sort((a, b) => (b.p ? 1 : 0) - (a.p ? 1 : 0)).filter(x => !va.has(x.k) && va.add(x.k)).sort((a, b) => acSinArt(a.n).localeCompare(acSinArt(b.n), "es"));
     return `<p class="ac-nota" style="margin-bottom:.5rem" aria-live="polite">${L.length === 1 ? "1 postura" : L.length + (p.length ? " posturas" : " asanas. Las variantes están adentro de cada una")}</p>${L.length ? `<div class="ac-rejilla">${L.map(x => acMini(x)).join("")}</div>` : ""}`;
