@@ -17332,6 +17332,12 @@ Inhalá contando cuatro y sostené cuatro."
     return JSON.parse(await new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
   }
 
+  /* las figuras de las clases: una sola copia de cada una (base/m/), se baja al ver la lámina */
+  const bcFiguras = {};
+  const bcFigura = (id, version, llave) => bcFiguras[id + version] = bcFiguras[id + version] || bcAbrir(`m/${id}.bin`, version, llave, false)
+    .then(b => URL.createObjectURL(new Blob([b], { type: "image/webp" })))
+    .catch(e => { delete bcFiguras[id + version]; throw e; });
+
   async function bcIndice(llave) {
     if (!BC.indice || BC.llave !== llave) {
       BC.indice = await bcAbrir("i.bin", Date.now(), llave, true);
@@ -17485,6 +17491,7 @@ Inhalá contando cuatro y sostené cuatro."
       if (!h || h.shadowRoot) return;
       h.attachShadow({ mode: "open" }).innerHTML = `<style>${BC.indice.css}</style><div style="transform-origin:0 0; width:1080px; height:1350px">${
         d.h[k].replace(/<i data-f="([^"]+)"><\/i>/g, (_, f) => `<i>${d.f[f] || ""}</i>`).replace(/data-logo/g, 'src="base/f/logo.png" alt=""')}</div>`;
+      h.shadowRoot.querySelectorAll("image[data-i]").forEach(m => bcFigura(m.dataset.i, d.i[m.dataset.i], llave).then(u => m.setAttribute("href", u)).catch(() => {}));
       medir();
     };
     const medir = () => hojas.forEach(h => { if (h.shadowRoot) h.shadowRoot.lastElementChild.style.transform = `scale(${pista.clientWidth / 1080})`; });
