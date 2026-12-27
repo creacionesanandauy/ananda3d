@@ -7254,12 +7254,68 @@ Inhalá contando cuatro y sostené cuatro."
     ["La felicidad es nuestra y se puede compartir: es contagiosa.", "Práctica"]
   ];
 
+  /* "Frases de los libros" (26/12/2026): de los libros de yoga del taller. "citado en" = no se vio
+     la obra original; "Idea de" = resumida con palabras propias. Mismo texto que el ebook 1 (L1-L43). */
+  const LIBROS = [
+    /* De la tradición */
+    ["Si tiene remedio, ¿para qué afligirte? Y si no lo tiene, ¿de qué sirve afligirte?", "Shantideva", "Bodhicaryavatara VI, 10"],
+    ["La mente es inquieta y difícil de dominar, pero con práctica y desapego se la gobierna.", "Bhagavad Gita", "VI, 35"],
+    ["No hagas el mal, hacé el bien y purificá tu corazón. Un niño lo sabe decir; a los ochenta años todavía cuesta hacerlo.", "Niaoke Daolin", "maestro chan, al poeta Bai Juyi"],
+    ["Donde alguien se afirma en la no violencia, la hostilidad se apaga a su alrededor.", "Patanjali", "Yoga Sutras II, 35"],
+    ["En quien se mantiene en la verdad, la acción da el fruto que le corresponde.", "Patanjali", "Yoga Sutras II, 36"],
+    ["De estar contento con lo que hay nace la alegría más grande.", "Patanjali", "Yoga Sutras II, 42"],
+    ["El labrador no empuja el agua: le saca el obstáculo y el agua corre sola.", "Patanjali", "Yoga Sutras IV, 3, con el comentario de Vyasa"],
+    ["Decí la verdad y decila con amabilidad.", "Leyes de Manu", "IV, 138"],
+    ["El mapa no es el territorio.", "Alfred Korzybski", "Science and Sanity, 1933"],
+    /* De maestros, citados en los libros */
+    ["Reconocer la confusión ya es una forma de claridad.", "T. K. V. Desikachar", "citado en Anatomía del yoga, pág. 105"],
+    ["Si cuidás la exhalación, la inhalación se cuida sola.", "T. K. V. Desikachar", "citado en Anatomía del yoga, pág. 95"],
+    ["Firmeza es estar alerta sin tensión; comodidad es relajarse sin aburrirse.", "T. K. V. Desikachar", "citado en Anatomía del yoga, pág. 121"],
+    ["La práctica se adapta a la persona, no la persona a la práctica.", "T. Krishnamacharya", "citado en Anatomía del yoga, pág. 116"],
+    ["El yoga restaurativo es un yoga de estar, no de hacer.", "Judith Hanson Lasater", "citado en Manual terapéutico, 2016, pág. 45"],
+    /* Citas de los autores */
+    ["Practicar yoga es aprender el camino de vuelta a uno mismo.", "Christina Brown", "A Bíblia do Yoga, pág. 9"],
+    ["Quien sabe respirar puede practicar yoga.", "Christina Brown", "A Bíblia do Yoga, pág. 21"],
+    ["La sabiduría está en el hacer.", "Daniel Lacerda", "2100 Asanas, pág. 11"],
+    ["No existe la postura perfecta.", "Daniel Lacerda", "2100 Asanas, pág. 15"],
+    ["Soltá los opuestos y aparece el equilibrio.", "Tamara Verma", "Yoga Nidra Scripts, pág. 123"],
+    ["No hay distancia entre lo que buscás y lo que ya sos.", "Tamara Verma", "Yoga Nidra Scripts, pág. 64"],
+    ["Las asanas no tienen alineación; la alineación la tienen las personas.", "Leslie Kaminoff", "Anatomía del yoga, pág. 114"],
+    ["No vivimos para hacer yoga; hacemos yoga para poder vivir.", "Kaminoff y Matthews", "Anatomía del yoga, pág. xii"],
+    ["Las emociones son un mensajero que no hay que matar.", "Manual terapéutico", "2016, pág. 24"],
+    ["Ojos suaves, corazón suave.", "Ana Uribe Vega", "Manual terapéutico, 2016, pág. 47"],
+    /* Ideas de los libros */
+    ["Cada vez que volvés al presente apoyás una valija en el piso. Quizás la levantes después, pero ya sabés que se puede soltar.", "Idea de Christina Brown", "A Bíblia do Yoga, pág. 11"],
+    ["Medí tus logros por lo que sos, no por lo que tenés.", "Idea de Christina Brown", "A Bíblia do Yoga, pág. 16"],
+    ["Si una práctica no te da más alegría de vivir, todavía no es la tuya.", "Idea de Christina Brown", "A Bíblia do Yoga, pág. 25"],
+    ["Sin una base firme no hay hasta dónde crecer, ni en la postura ni en la vida.", "Idea de Christina Brown", "A Bíblia do Yoga, pág. 52"],
+    ["Abrirse hacia atrás es animarse a lo que no se ve.", "Idea de Christina Brown", "A Bíblia do Yoga, pág. 378"],
+    ["Hacé cada postura como una oración dicha con el cuerpo.", "Idea de Daniel Lacerda", "2100 Asanas, pág. 23"],
+    ["Gandhi no necesitó tocarse los pies para ser un gran yogui.", "Idea de Daniel Lacerda", "2100 Asanas, pág. 15"],
+    ["Como encarás una postura difícil, así solés encarar la vida.", "Idea de Daniel Lacerda", "2100 Asanas, pág. 15"],
+    ["Lo esencial no te falta: puede estar tapado.", "Idea de Kaminoff y Matthews", "Anatomía del yoga, pág. 110"],
+    ["Entregarse también es un acto de voluntad.", "Idea de Kaminoff y Matthews", "Anatomía del yoga, introducción"],
+    ["El cuerpo no es el obstáculo del camino: es el vehículo.", "Idea de Kaminoff y Matthews", "Anatomía del yoga, introducción"],
+    ["Una postura es un lugar donde parar y prestar atención de otra manera.", "Idea de Kaminoff y Matthews", "Anatomía del yoga, pág. 111"],
+    ["Sufrir es quedarse sin espacio; practicar es hacer lugar.", "Idea de Kaminoff y Matthews", "Anatomía del yoga, pág. 77"],
+    ["Cuando se termina todo lo que hacés, queda quien se da cuenta.", "Idea de Tamara Verma", "Yoga Nidra Scripts, pág. 63"],
+    ["A veces no hacer nada es la manera de recibirlo todo.", "Idea de Tamara Verma", "Yoga Nidra Scripts, pág. 8"],
+    ["Amar de verdad es abrir la mano.", "Idea del Manual terapéutico", "2016, pág. 28"],
+    ["Humildad, paciencia, sentido práctico y disciplina: con las virtudes del campesino, cualquier sueño echa raíz.", "Idea del Manual terapéutico", "2016, pág. 22"],
+    ["El yoga no tiene edad: la postura se adapta a vos.", "Idea de Michael Smith", "Yoga en silla, pág. 12"],
+    ["Llevá una piedrita en el bolsillo y, cada vez que la toques, agradecé algo.", "Idea de Michael Smith", "Yoga en silla, pág. 13"]
+  ];
+
+  function frasesLibros() {
+    return LIBROS.map((c, i) => ({ id: "lb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] }));
+  }
+
   function frasesEnsenanzas() {
     return ENSENANZAS.map((e, i) => ({ id: "em" + (i + 1), texto: e[0], autor: "Enseñanzas del Maestro", obra: e[1] }));
   }
 
   function frasesBase() {
-    return CITAS.map((c, i) => ({ id: "cb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] })).concat(frasesEnsenanzas());
+    return CITAS.map((c, i) => ({ id: "cb" + (i + 1), texto: c[0], autor: c[1], obra: c[2] })).concat(frasesEnsenanzas(), frasesLibros());
   }
 
   /* las que faltan en la lista guardada (sólo se suman una vez, con el botón) */
@@ -7282,11 +7338,16 @@ Inhalá contando cuatro y sostené cuatro."
 
   function frasesLista() {
     const g = state.settings.frases;
-    if (Array.isArray(g)) return g;
-    return frasesBase();
+    if (!Array.isArray(g)) return frasesBase();
+    /* a una lista guardada antes de que existieran las de los libros se le suman al leerla;
+       desde el primer guardado (frasesLib) ya van adentro, así las que se borran no vuelven */
+    if (state.settings.frasesLib) return g;
+    const ids = new Set(g.map(f => f && f.id));
+    return g.concat(frasesLibros().filter(f => !ids.has(f.id)));
   }
 
   function frasesGuardar(lista) {
+    state.settings.frasesLib = 1;
     state.settings.frases = lista;
     persistState();
   }
@@ -7513,7 +7574,7 @@ Inhalá contando cuatro y sostené cuatro."
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
               <h2 class="text-sm font-bold text-white">Frases del día</h2>
-              <p class="text-[11px] text-zinc-400 mt-0.5">Citas de filósofos y maestros, cada una con el libro y el pasaje para que se pueda comprobar. Salen barajadas, una por día.</p>
+              <p class="text-[11px] text-zinc-400 mt-0.5">Citas de filósofos y maestros, cada una con el libro y el pasaje para que se pueda comprobar. Las que dicen «idea de» están resumidas con palabras propias. Salen barajadas, una por día.</p>
             </div>
             <button onclick="anandaFraseEditar('')" class="shrink-0 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">+ Cargar frase</button>
           </div>
