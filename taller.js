@@ -49,7 +49,7 @@
     { clave: "ninos", caja: "anandaNinos", carpeta: "yoga-ninos", emoji: "🌈", nombre: "Yoga para niños: jugar, respirar y descansar",
       hoy: "La aventura de hoy, para hacer con un adulto cerca", que: "Aventuras de yoga para niños", desde: "2026-12-26", ver: 1 },
     { clave: "terapeutico", caja: "anandaTerapeutico", carpeta: "yoga-terapeutico", emoji: "🌿", nombre: "Yoga terapéutico: movimiento suave",
-      hoy: "La secuencia de hoy", que: "Secuencias de yoga terapéutico", desde: "2026-12-27", ver: 1, sinVideo: true }
+      hoy: "La secuencia de hoy", que: "Secuencias de yoga terapéutico", desde: "2026-12-27", ver: 1 }
   ];
 
   /* ======================= capas: un solo enganche por función =======================
