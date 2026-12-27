@@ -45,7 +45,7 @@
      ver: subirlo cuando cambia lista.json · sinVideo: true si la carpeta todavía no trae video/ */
   const SECCIONES = [
     { clave: "asana", caja: "anandaAsana", carpeta: "asana-vidya", emoji: "🧘", nombre: "Asana Vidya: la ciencia de la postura",
-      hoy: "La práctica de hoy", que: "Asanas (posturas) y vinyasas", desde: "2026-12-27", ver: 4 },
+      hoy: "La práctica de hoy", que: "Asanas (posturas) y vinyasas", desde: "2026-12-27", ver: 5 },
     { clave: "ninos", caja: "anandaNinos", carpeta: "yoga-ninos", emoji: "🌈", nombre: "Yoga para niños: jugar, respirar y descansar",
       hoy: "La aventura de hoy, para hacer con un adulto cerca", que: "Aventuras de yoga para niños", desde: "2026-12-26", ver: 1 },
     { clave: "terapeutico", caja: "anandaTerapeutico", carpeta: "yoga-terapeutico", emoji: "🌿", nombre: "Yoga terapéutico: movimiento suave",
