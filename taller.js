@@ -44,8 +44,8 @@
      clave: para el link interno y los me gusta · caja: id en la tienda · desde: el día de la primera de la lista
      ver: subirlo cuando cambia lista.json · sinVideo: true si la carpeta todavía no trae video/ */
   const SECCIONES = [
-    /* ejemplo: { clave: "asana", caja: "anandaAsana", carpeta: "asana-vidya", emoji: "🧘", nombre: "Asana Vidya: la ciencia de la postura",
-       hoy: "La postura de hoy", que: "Posturas de yoga", desde: "2026-12-27", ver: 1 } */
+    { clave: "asana", caja: "anandaAsana", carpeta: "asana-vidya", emoji: "🧘", nombre: "Asana Vidya: la ciencia de la postura",
+      hoy: "La postura de hoy", que: "Asanas (posturas)", desde: "2026-12-27", ver: 1 },
     { clave: "ninos", caja: "anandaNinos", carpeta: "yoga-ninos", emoji: "🌈", nombre: "Yoga para niños: jugar, respirar y descansar",
       hoy: "La aventura de hoy, para hacer con un adulto cerca", que: "Aventuras de yoga para niños", desde: "2026-12-26", ver: 1 },
     { clave: "terapeutico", caja: "anandaTerapeutico", carpeta: "yoga-terapeutico", emoji: "🌿", nombre: "Yoga terapéutico: movimiento suave",
@@ -16223,6 +16223,7 @@ Inhalá contando cuatro y sostené cuatro."
                            (nunca dos seguidas del mismo tema; una nueva va al final)
        <id>/01.webp…       n láminas de 1080x1350
        video/<id>.mp4      la presentación en movimiento, vertical y sin sonido
+     Con "video": false en la lista, esa lámina todavía no ofrece el movimiento.
      El cliente ve solo la de hoy; en el Taller están todas, con buscador. Sin lista, no aparece nada. */
 
   const secListas = {}, secPidiendo = {}, secArchivos = {};
@@ -16262,9 +16263,10 @@ Inhalá contando cuatro y sostené cuatro."
   const secCarrusel = (s, x) => carruselHTML(secLaminas(s, x).map(url => ({ url })), x.titulo, true);
   const secTexto = (s, x) => x.titulo + (x.sub ? " · " + x.sub : "") + "\n" + (x.para || "") + "\n\n" + s.nombre + "\nYoga Ananda · Instagram: " + IG_YOGA_URL;
 
+  const secTieneVideo = (s, x) => !s.sinVideo && x.video !== false;
+
   function secBotones(s, x) {
-    if (s.sinVideo) return "";
-    return `
+    return !secTieneVideo(s, x) ? "" : `
       <button type="button" onclick="anandaSeccionVideo('${esc(s.clave)}','${esc(x.id)}')" class="w-full mt-2.5 px-3 py-2 rounded-xl ananda-gradient text-white text-sm font-bold" style="min-height:44px">▶ Ver en movimiento</button>`;
   }
 
@@ -16290,12 +16292,12 @@ Inhalá contando cuatro y sostené cuatro."
   function secPreparar(l) {
     const k = l.s.clave + "/" + l.x.id;
     if (secArchivos[k]) return secArchivos[k];
-    const a = secArchivos[k] = { video: l.s.sinVideo ? [] : null, laminas: null };
+    const a = secArchivos[k] = { video: null, laminas: null };
     const avisar = () => {
       const t = el("secCompEstado");
       if (t && t.dataset.k === k) t.textContent = a.video && a.laminas ? "Listo para compartir." : (a.video || []).length ? "Video listo. Preparando las láminas…" : "Preparando los archivos…";
     };
-    a.pv = l.s.sinVideo ? Promise.resolve() : fetch(secVideo(l.s, l.x)).then(r => (r.ok ? r.blob() : null))
+    a.pv = !secTieneVideo(l.s, l.x) ? Promise.resolve(a.video = []) : fetch(secVideo(l.s, l.x)).then(r => (r.ok ? r.blob() : null))
       .then(b => { if (b && b.size > 500) a.video = [new File([b], l.x.id + ".mp4", { type: "video/mp4" })]; avisar(); }).catch(() => {});
     a.pl = Promise.all(secLaminas(l.s, l.x).map((u, i) => jyPrepararPng(u).then(b => new File([b], l.x.id + "-" + (i + 1) + ".png", { type: "image/png" }))))
       .then(L => { a.laminas = L; avisar(); }).catch(() => {});
@@ -16311,7 +16313,7 @@ Inhalá contando cuatro y sostené cuatro."
     abrirModal("Compartir: " + l.x.titulo, `
       <p id="secCompEstado" data-k="${esc(clave + "/" + l.x.id)}" class="text-[11px] text-zinc-400">Preparando los archivos…</p>
       <div class="space-y-2">
-        ${l.s.sinVideo ? "" : `<button onclick="${va("video")}" class="${boton} ananda-gradient text-white">🎬 Presentación en movimiento (un solo video)</button>`}
+        ${secTieneVideo(l.s, l.x) ? `<button onclick="${va("video")}" class="${boton} ananda-gradient text-white">🎬 Presentación en movimiento (un solo video)</button>` : ""}
         <button onclick="${va("laminas")}" class="${boton} bg-emerald-800/80 hover:bg-emerald-700 text-emerald-50">🖼️ Las ${l.x.n} láminas</button>
       </div>
       <p class="text-[10px] text-zinc-500">En el celular se abre el menú de compartir. En la computadora se bajan los archivos y se copia el texto.</p>`,
@@ -16499,6 +16501,10 @@ Inhalá contando cuatro y sostené cuatro."
         acciones: accionesLamina(k, i, anandaKriyaCompartir, anandaKriyaVisible, anandaKriyaBorrar),
         img: def ? serieImagenes(def)[0] : fotoDe(imagenesDe(k)[0] || {}, 200), icono: "🪷", abrir: () => anandaKriyaVer(k.id) };
     }) },
+    ...Object.fromEntries(SECCIONES.map(s => [s.clave, { nombre: s.emoji + " " + s.nombre, que: s.que, items: () => secLista(s).map(x => ({ titulo: x.titulo,
+      grupo: x.tema || "Otras", dato: [x.sub, x.tipo].filter(Boolean).join(" · "), texto: [x.tema, x.para, x.texto].join(" "), img: secLaminas(s, x)[0],
+      acciones: enTaller() ? (secTieneVideo(s, x) ? [["Ver en movimiento", () => anandaSeccionVideo(s.clave, x.id)]] : []).concat([["Compartir", () => anandaSeccionCompartir(s.clave, x.id)]]) : [],
+      abrir: () => anandaSeccionVer(s.clave, x.id) })) }])),
     practicas: { nombre: "🧘 Prácticas para el día a día", items: () => itemsPracticas(false) },
     reiki: { nombre: "🤲 Gendai Reiki", que: "Reiki japonés", items: () => (reikiLista || []).map((x, i) => ({ titulo: x[1], grupo: !esFraseReiki(x) ? "Láminas" : x[2] ? x[3] : "Frases",
       dato: esFraseReiki(x) ? [x[3], x[2]].filter(Boolean).join(" · ") : ["Lámina", x[2]].concat(x[4] || []).join(" · "), texto: "Gendai Reiki japonés " + x[3] + " " + x[5], img: "reiki/" + x[0],
@@ -16513,10 +16519,6 @@ Inhalá contando cuatro y sostené cuatro."
       dato: tipoClase(c.nombre).et + (c.visible === false ? " · oculta" : ""), acciones: accionesLamina(c, i, anandaClaseCompartir, anandaClaseVer, anandaClaseBorrar),
       texto: c.texto, img: esFoto(c) ? fotoDe(imagenesDe(c)[0] || {}, 200) : "", icono: tipoClase(c.nombre).ico,
       abrir: () => (esFoto(c) ? anandaClaseVerGrande(c.id) : window.open(c.url, "_blank", "noopener")) })) },
-    ...Object.fromEntries(SECCIONES.map(s => [s.clave, { nombre: s.emoji + " " + s.nombre, que: s.que, items: () => secLista(s).map(x => ({ titulo: x.titulo,
-      grupo: x.tema || "Otras", dato: [x.sub, x.tipo].filter(Boolean).join(" · "), texto: [x.tema, x.para, x.texto].join(" "), img: secLaminas(s, x)[0],
-      acciones: enTaller() ? [...(s.sinVideo ? [] : [["Ver en movimiento", () => anandaSeccionVideo(s.clave, x.id)]]), ["Compartir", () => anandaSeccionCompartir(s.clave, x.id)]] : [],
-      abrir: () => anandaSeccionVer(s.clave, x.id) })) }])),
     frases: { nombre: "💬 Frases", soloTaller: true, items: () => frasesLista().map(f => ({ titulo: f.texto || "(vacía)", grupo: f.autor || "Sin autor",
       dato: [f.autor, f.obra].filter(Boolean).join(" · ") || "Sin autor ni obra", icono: "💬", abrir: () => anandaFraseEditar(f.id),
       acciones: [["Editar", () => anandaFraseEditar(f.id)], ["Borrar", siConfirma("frase-" + f.id, "la frase", () => anandaFraseBorrar(f.id))]] })) }
@@ -16668,6 +16670,7 @@ Inhalá contando cuatro y sostené cuatro."
   cajaCielo = conPestanas(cajaCielo);
   cajaReiki = conPestanas(cajaReiki);
   cajaMeditacion = conPestanas(cajaMeditacion);
+  cajaSeccion = conPestanas(cajaSeccion);
 
 
   /* ======================= taller: Yoga con la misma presentación que ve el cliente =======================
