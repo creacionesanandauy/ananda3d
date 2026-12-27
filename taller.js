@@ -17627,8 +17627,9 @@ Inhalá contando cuatro y sostené cuatro."
         asim: x.ar.some(a => /una: /.test(a[1])) || /inclina|gira/.test(c), dobla: mueve(x, "Rodillas")[0], eq: /quilibrio/.test(x.t) && ["pie", "manos"].includes(x.apo) || /un solo pie|dos apoyos/.test(x.ca)
       });
     });
-    /* las posturas de descanso (k "paz") no van de madre ni de contra: el manual no les da ni contra ni intermedia */
-    const TODAS = Object.values(P), DE_CLASE = TODAS.filter(x => x.k !== "paz"), DE_TANDA = TODAS.filter(x => x.k !== "paz" || x.E.length);
+    /* las posturas de descanso (la paz y el cocodrilo acostado) no van de madre ni de contra: no trabajan nada, son para descansar */
+    const descanso = x => x.k === "paz" || x.k === "coc" && x.f === "paz";
+    const TODAS = Object.values(P), DE_CLASE = TODAS.filter(x => !descanso(x)), DE_TANDA = TODAS.filter(x => !descanso(x) || x.E.length);
     /* el motivo que ya trae el compendio para ese enlace; si no está o no lo confirma, vale el que se dedujo acá */
     const motivo = (p, tipo, id, pq) => { const e = p.enb && p.enb[tipo] && p.enb[tipo][id]; return e && e[0] && e[1] ? [e[1]] : pq; };
     /* por qué el manual no la usa de madre en la vinyasa básica ("" si la usa) */
@@ -17788,7 +17789,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* desde una asana: para qué objetivos sirve */
     function usos(x) {
       const r = [];
-      if (x.k === "paz") return r;
+      if (descanso(x)) return r;
       x.T.slice(0, 4).forEach(f => r.push(["tonificar", f])); x.E.slice(0, 4).forEach(f => r.push(["elongar", f]));
       ["Columna", "Caderas", "Hombros"].forEach(a => { const [f, e] = mueve(x, a); if (f && !e) r.push(["flexion", a]); if (e && !f) r.push(["extension", a]); });
       if (x.eq) r.push(["equilibrio", x.apo === "pie" ? "De pie" : "Sobre las manos"]);
