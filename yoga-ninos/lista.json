@@ -1,0 +1,212 @@
+[
+ {
+  "id": "01-la-selva",
+  "titulo": "La selva despierta",
+  "sub": "De 4 a 10 años · 10 minutos",
+  "tipo": "Aventura",
+  "tema": "Animales",
+  "para": "Mueve toda la espalda: hacia adelante, hacia atrás y hacia los costados.",
+  "n": 11,
+  "texto": "La selva despierta (yoga para niños). De 4 a 10 años, 10 minutos, con un adulto cerca.\nPasos: 🦁 El león, 🐘 El elefante, 🐍 La serpiente, 🐯 El tigre, 🌳 El árbol de la selva, ⭐ Descanso de estrella.\nAhimsa: no hacer daño. El león es fuerte y no necesita lastimar para mostrarlo."
+ },
+ {
+  "id": "02-el-globo-y-la-vela",
+  "titulo": "El globo, la flor y la vela",
+  "sub": "De 4 a 12 años · 6 minutos",
+  "tipo": "Aventura",
+  "tema": "Respiración",
+  "para": "Aprende a sentir cómo se mueve la panza al respirar.",
+  "n": 11,
+  "texto": "El globo, la flor y la vela (yoga para niños). De 4 a 12 años, 6 minutos, con un adulto cerca.\nPasos: 🎈 La panza globo, 🫧 El globo gigante, 🌸 La flor y la vela, 🐝 La abeja, 🤗 El abrazo, 🧸 El peluche que viaja.\nPrana: la energía que nos da vida. Tu respiración va siempre con vos: es una amiga que te ayuda a calmarte."
+ },
+ {
+  "id": "03-de-semilla-a-arbol",
+  "titulo": "De semilla a árbol",
+  "sub": "De 3 a 10 años · 8 minutos",
+  "tipo": "Aventura",
+  "tema": "Naturaleza",
+  "para": "Pasa de estar chiquito en el piso a estar de pie: fuerza en las piernas y control del cuerpo.",
+  "n": 12,
+  "texto": "De semilla a árbol (yoga para niños). De 3 a 10 años, 8 minutos, con un adulto cerca.\nPasos: 🌰 La semilla, 🌱 Sale el brote, 🪵 El tronco, 🌳 El árbol, 🍃 Viene el viento, 🌺 La flor, ⭐ Descanso de estrella.\nTapas: la constancia. Un árbol no crece en un día. Vos tampoco tenés que lograrlo hoy."
+ },
+ {
+  "id": "04-cuando-me-enojo",
+  "titulo": "Cuando me enojo",
+  "sub": "De 4 a 12 años · 7 minutos",
+  "tipo": "Aventura",
+  "tema": "Emociones",
+  "para": "El cuerpo enojado pide moverse: acá descarga la fuerza sin lastimar a nadie.",
+  "n": 11,
+  "texto": "Cuando me enojo (yoga para niños). De 4 a 12 años, 7 minutos, con un adulto cerca.\nPasos: 🌋 El volcán, 🫨 Sacudo todo, 🦁 El león, 🪨 La piedra, 🤗 El abrazo, 💬 Ahora hablamos.\nAhimsa: no hacer daño. Ningún sentimiento es malo. Lo que elegimos es qué hacer con él."
+ },
+ {
+  "id": "05-el-fondo-del-mar",
+  "titulo": "Viaje al fondo del mar",
+  "sub": "De 4 a 10 años · 10 minutos",
+  "tipo": "Aventura",
+  "tema": "Animales",
+  "para": "Fortalece espalda, glúteos y brazos con juego.",
+  "n": 11,
+  "texto": "Viaje al fondo del mar (yoga para niños). De 4 a 10 años, 10 minutos, con un adulto cerca.\nPasos: 🌊 Las olas, 🐬 El delfín, 🦀 El cangrejo, 🐋 La ballena, 🌟 La estrella de mar, 🐚 El caracol.\nSaucha: limpieza y cuidado. El mar es la casa de muchos. Lo que cuidamos afuera también nos cuida."
+ },
+ {
+  "id": "06-para-dormir",
+  "titulo": "Yoga para dormir",
+  "sub": "De 3 a 12 años · 10 minutos",
+  "tipo": "Aventura",
+  "tema": "Calma",
+  "para": "Movimientos lentos y acostados, que preparan el cuerpo para el descanso.",
+  "n": 11,
+  "texto": "Yoga para dormir (yoga para niños). De 3 a 12 años, 10 minutos, con un adulto cerca.\nPasos: 🌙 La luna, 🐱 El gato con sueño, 🐭 El ratón en su cueva, 🤗 Abrazo las rodillas, 🧱 Las piernas en la pared, 💜 La lista de gracias.\nSantosha: estar contento con lo que hay. Antes de dormir, una cosa linda del día alcanza para sonreír."
+ },
+ {
+  "id": "07-viaje-al-espacio",
+  "titulo": "Viaje al espacio",
+  "sub": "De 4 a 11 años · 9 minutos",
+  "tipo": "Aventura",
+  "tema": "Juego",
+  "para": "Fuerza de piernas con el despegue y equilibrio con el vuelo.",
+  "n": 11,
+  "texto": "Viaje al espacio (yoga para niños). De 4 a 11 años, 9 minutos, con un adulto cerca.\nPasos: 🚀 El cohete, 🛸 La nave que vuela, 🌙 La luna, ⭐ La estrella, ☀️ El sol, 👩‍🚀 Flotar en el espacio.\nSvadhyaya: conocerse. El viaje más largo es hacia adentro: descubrir cómo sos."
+ },
+ {
+  "id": "08-la-granja",
+  "titulo": "Un día en la granja",
+  "sub": "De 3 a 8 años · 8 minutos",
+  "tipo": "Aventura",
+  "tema": "Animales",
+  "para": "Trabaja la espalda, los brazos y la cadera con movimientos que ya conocen.",
+  "n": 11,
+  "texto": "Un día en la granja (yoga para niños). De 3 a 8 años, 8 minutos, con un adulto cerca.\nPasos: 🐮 La vaca y el gato, 🐶 El perro que se estira, 🐔 La gallina en su nido, 🐴 El caballo, 🐷 El cerdito al sol, 😴 La siesta.\nAhimsa: no hacer daño. Los animales sienten: los tratamos con cariño."
+ },
+ {
+  "id": "09-antes-de-estudiar",
+  "titulo": "Antes de estudiar",
+  "sub": "De 6 a 12 años · 5 minutos",
+  "tipo": "Aventura",
+  "tema": "Atención",
+  "para": "Corta el rato sentado y mueve cuello, hombros y espalda.",
+  "n": 11,
+  "texto": "Antes de estudiar (yoga para niños). De 6 a 12 años, 5 minutos, con un adulto cerca.\nPasos: 🦒 La jirafa, 🦉 El búho, 🌀 El molino, 🌳 El árbol, 🐝 La abeja, 🖐️ Cinco respiraciones.\nDharana: llevar la atención a un solo lugar. La mente se va, y está bien. Aprender es traerla de vuelta."
+ },
+ {
+  "id": "10-la-mariposa",
+  "titulo": "El nacimiento de la mariposa",
+  "sub": "De 3 a 9 años · 8 minutos",
+  "tipo": "Aventura",
+  "tema": "Naturaleza",
+  "para": "Mueve la columna, la cadera y los hombros con suavidad.",
+  "n": 11,
+  "texto": "El nacimiento de la mariposa (yoga para niños). De 3 a 9 años, 8 minutos, con un adulto cerca.\nPasos: 🥚 El huevito, 🐛 La oruga, 🍃 El capullo, 🦋 Mueve las alas, 💜 ¡A volar!, 🌺 Descanso en la flor.\nTapas: la constancia. La oruga no se apura. Cambiar lleva su tiempo."
+ },
+ {
+  "id": "11-cuando-tengo-miedo",
+  "titulo": "Cuando tengo miedo",
+  "sub": "De 4 a 12 años · 7 minutos",
+  "tipo": "Aventura",
+  "tema": "Emociones",
+  "para": "Sentir los pies y la respiración ayuda a volver al presente.",
+  "n": 11,
+  "texto": "Cuando tengo miedo (yoga para niños). De 4 a 12 años, 7 minutos, con un adulto cerca.\nPasos: ⛰️ Pies de montaña, 🦸 El superhéroe, 🌸 La flor y la vela, 🦋 El abrazo de mariposa, 🐢 La tortuga, 🏡 Mi lugar seguro.\nSatya: decir la verdad. Contar que tenés miedo también es ser valiente."
+ },
+ {
+  "id": "12-dinosaurios",
+  "titulo": "La era de los dinosaurios",
+  "sub": "De 4 a 10 años · 9 minutos",
+  "tipo": "Aventura",
+  "tema": "Juego",
+  "para": "Fuerza de piernas y de abdomen, jugando.",
+  "n": 11,
+  "texto": "La era de los dinosaurios (yoga para niños). De 4 a 10 años, 9 minutos, con un adulto cerca.\nPasos: 🥚 El huevo, 🦖 El tiranosaurio, 🦕 El cuello largo, 🦅 El pterodáctilo, 🦏 El triceratops, 🦴 El fósil.\nAhimsa: no hacer daño. Hasta el más grande puede pisar con cuidado."
+ },
+ {
+  "id": "13-saludo-al-sol",
+  "titulo": "El saludo al sol de los chicos",
+  "sub": "De 6 a 12 años · 8 minutos",
+  "tipo": "Aventura",
+  "tema": "Naturaleza",
+  "para": "Mueve todo el cuerpo: piernas, brazos y espalda, hacia adelante y hacia atrás.",
+  "n": 12,
+  "texto": "El saludo al sol de los chicos (yoga para niños). De 6 a 12 años, 8 minutos, con un adulto cerca.\nPasos: 🌅 Buen día, sol, 🌍 Toco la tierra, 🏔️ La montaña al revés, 🐍 La serpiente, ⛰️ Vuelvo a la montaña, 🙏 Gracias, sol, ⭐ Descanso de estrella.\nGratitud: dar las gracias. El sol sale para todos, sin pedir nada."
+ },
+ {
+  "id": "14-equilibristas",
+  "titulo": "Los equilibristas del circo",
+  "sub": "De 5 a 12 años · 8 minutos",
+  "tipo": "Aventura",
+  "tema": "Juego",
+  "para": "Entrena el equilibrio, los tobillos y los pies.",
+  "n": 11,
+  "texto": "Los equilibristas del circo (yoga para niños). De 5 a 12 años, 8 minutos, con un adulto cerca.\nPasos: 🩰 En puntitas, 🦩 El flamenco, 🌳 El árbol, ✈️ El avión, ⛵ El barco, 👏 Saludo final.\nAbhyasa: practicar muchas veces. Caerse es parte del número. El artista se levanta y sigue."
+ },
+ {
+  "id": "15-el-cielo-y-las-nubes",
+  "titulo": "El cielo y las nubes",
+  "sub": "De 6 a 12 años · 7 minutos",
+  "tipo": "Aventura",
+  "tema": "Calma",
+  "para": "Primera meditación: la mente es como el cielo, y los pensamientos son nubes que pasan.",
+  "n": 11,
+  "texto": "El cielo y las nubes (yoga para niños). De 6 a 12 años, 7 minutos, con un adulto cerca.\nPasos: 🌤️ Muevo el cielo, 🍃 Soy el viento, 👂 Escucho lejos y cerca, ☁️ Pasan las nubes, 💙 Mano en el corazón, 🐣 Vuelvo despacio.\nDhyana: meditar. Vos no sos tus nubes. Sos el cielo."
+ },
+ {
+  "id": "16-el-bosque",
+  "titulo": "Paseo por el bosque",
+  "sub": "De 3 a 10 años · 9 minutos",
+  "tipo": "Aventura",
+  "tema": "Animales",
+  "para": "Cuclillas, apoyos y giros: movimientos completos para tobillos, cadera y espalda.",
+  "n": 11,
+  "texto": "Paseo por el bosque (yoga para niños). De 3 a 10 años, 9 minutos, con un adulto cerca.\nPasos: 🐸 La rana, 🐻 El oso, 🦉 El búho, 🐰 El conejo, 🦌 El ciervo, 🍂 La hoja que cae.\nAsteya: no tomar lo que no es nuestro. En el bosque miramos, escuchamos y dejamos todo en su lugar."
+ },
+ {
+  "id": "17-heroes-y-heroinas",
+  "titulo": "Héroes y heroínas",
+  "sub": "De 5 a 12 años · 9 minutos",
+  "tipo": "Aventura",
+  "tema": "Valores",
+  "para": "Fuerza y resistencia de piernas, con los brazos activos.",
+  "n": 11,
+  "texto": "Héroes y heroínas (yoga para niños). De 5 a 12 años, 9 minutos, con un adulto cerca.\nPasos: ⛰️ La montaña, 🛡️ El guerrero, 💪 La giganta, 🔺 El triángulo, 🌉 El puente que ayuda, 💤 El descanso del héroe.\nSatya: la verdad. La fuerza más grande es decir la verdad y cuidar a los demás."
+ },
+ {
+  "id": "18-lluvia-y-arcoiris",
+  "titulo": "Lluvia, rayo y arcoíris",
+  "sub": "De 3 a 10 años · 7 minutos",
+  "tipo": "Aventura",
+  "tema": "Naturaleza",
+  "para": "Cambia de rápido a lento: un juego que entrena el freno.",
+  "n": 11,
+  "texto": "Lluvia, rayo y arcoíris (yoga para niños). De 3 a 10 años, 7 minutos, con un adulto cerca.\nPasos: ☀️ Sale el sol, ⚡ El rayo, 🌧️ La lluvia, 💨 El viento, 🌈 El arcoíris, 🌤️ Vuelve la calma.\nVairagya: dejar pasar. Después de la lluvia sale el sol, siempre."
+ },
+ {
+  "id": "19-estatuas-y-espejos",
+  "titulo": "Estatuas, espejos y juegos",
+  "sub": "De 4 a 12 años · 12 minutos",
+  "tipo": "Aventura",
+  "tema": "Juego",
+  "para": "Moverse y frenar cuando para la música entrena el autocontrol.",
+  "n": 11,
+  "texto": "Estatuas, espejos y juegos (yoga para niños). De 4 a 12 años, 12 minutos, con un adulto cerca.\nPasos: 🎵 Las estatuas, 🌳 1, 2, 3, árbol, 🪞 El espejo, 🪨 Piedra, árbol, puente, 🔔 La campana silenciosa, 🙏 Gracias, equipo.\nMaitri: la amistad. Jugar juntos es mejor que ganar solo."
+ },
+ {
+  "id": "20-buen-dia",
+  "titulo": "Buen día, cuerpo",
+  "sub": "De 3 a 12 años · 6 minutos",
+  "tipo": "Aventura",
+  "tema": "Calma",
+  "para": "Despierta el cuerpo de a poco, antes de levantarse.",
+  "n": 11,
+  "texto": "Buen día, cuerpo (yoga para niños). De 3 a 12 años, 6 minutos, con un adulto cerca.\nPasos: 🥱 El estirón, 🤗 Abrazo las rodillas, 🐱 El gato se despierta, 🌅 Toco el cielo, 💛 El abrazo, 💬 Mi palabra de hoy.\nSankalpa: una intención del corazón. Un día empieza mejor cuando elegís cómo querés vivirlo."
+ },
+ {
+  "id": "21-yoga-en-la-silla",
+  "titulo": "Yoga en la silla para todos",
+  "sub": "De 5 a 12 años · 7 minutos",
+  "tipo": "Aventura",
+  "tema": "Para todos",
+  "para": "Se hace sentado: sirve en el aula, con una pierna lastimada o en silla de ruedas.",
+  "n": 11,
+  "texto": "Yoga en la silla para todos (yoga para niños). De 5 a 12 años, 7 minutos, con un adulto cerca.\nPasos: ⛰️ La montaña sentada, ☀️ El sol, 🌴 La palmera, 🦉 El búho, 🦋 Las alas, 💚 Manos al corazón.\nSamata: igualdad. Cada cuerpo hace yoga a su manera, y todas están bien."
+ }
+]
