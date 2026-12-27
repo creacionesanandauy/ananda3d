@@ -216,6 +216,22 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   });
   const medOk = med.vuelta && !med.seguidas && !med.faltan.length;
   console.log('MEDITACIÓN DEL DÍA:', medOk ? 'bien' : 'MAL', JSON.stringify(med));
+  /* secciones de láminas en movimiento (Asana Vidya…): igual que la meditación, con sus láminas y su video */
+  const secciones = await pd.evaluate(async () => {
+    const mal = [];
+    for (const s of anandaTaller.SECCIONES) {
+      const L = await (await fetch(s.carpeta + '/lista.json')).json();
+      const v = Array.from({ length: L.length + 1 }, (_, d) => anandaTaller.secDelDia(s, new Date(Date.parse(s.desde) + d * 86400000).toISOString().slice(0, 10)));
+      if (new Set(v.map(x => x.id)).size !== L.length) mal.push(s.clave + ': repite antes de dar la vuelta');
+      if (v.some((x, i) => i && x.tema === v[i - 1].tema)) mal.push(s.clave + ': dos días seguidos del mismo tema');
+      const rutas = L.flatMap(x => [s.carpeta + '/video/' + x.id + '.mp4'].concat(Array.from({ length: x.n }, (_, i) => s.carpeta + '/' + x.id + '/' + String(i + 1).padStart(2, '0') + '.webp')));
+      mal.push(...(await Promise.all(rutas.map(async r => (await fetch(r, { method: 'HEAD' })).ok ? '' : 'falta ' + r))).filter(Boolean));
+      const caja = document.getElementById(s.caja);
+      if (!caja || caja.dataset.i !== anandaTaller.secDelDia(s).id || caja.querySelectorAll('.anandaHoja img').length < 2) mal.push(s.clave + ': no se ve la de hoy');
+    }
+    return mal;
+  });
+  console.log('SECCIONES EN MOVIMIENTO:', secciones.length ? 'MAL ' + secciones.slice(0, 8).join(' | ') : 'bien');
   /* lo que se comparte a Instagram sale cuadrado: si es más alto que ancho, el celular le corta título y pie */
   const compartidas = await pd.evaluate(async () => {
     const antes = { can: navigator.canShare, share: navigator.share }, medidas = {};
@@ -247,7 +263,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
   await b.close();
   const propias = /^(lucide|ananda|bib-|rc-|vm-|ped-|fil-|admin-panel$|py-0\.2$)/;
   const twFaltan = faltan.filter(c => !propias.test(c));
-  if (errs.length || !ingreso || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
+  if (errs.length || !ingreso || !stockOk || !fallosOk || !kriyaOk || !respOk || iconos.sinIcono.length || twFaltan.length || !tienda.cat || !tienda.yoga || !tienda.soloHoy || !tienda.enTaller || !tienda.busca || !tienda.reiki || !tienda.meditaciones || !medOk || secciones.length || !baseOk || !cuadradasOk || !yogaTaller.herramientas || !yogaTaller.acciones) {
     console.log('FALLÓ. Clases sin estilo:', twFaltan.join(' ') || '-');
     process.exit(1);
   }
