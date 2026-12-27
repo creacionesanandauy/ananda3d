@@ -24,7 +24,7 @@
   // costos, balance real, clientes, señas y fallas
   if (!window.anandaTaller) {
     const t = document.createElement("script");
-    t.src = "taller.js?v=35";
+    t.src = "taller.js?v=36";
     t.onerror = () => console.warn("No se pudo cargar taller.js");
     document.head.appendChild(t);
   }

@@ -7263,8 +7263,9 @@ Inhalá contando cuatro y sostené cuatro."
     ["La felicidad es nuestra y se puede compartir: es contagiosa.", "Práctica"]
   ];
 
-  /* "Frases de los libros" (26/12/2026): de los libros de yoga del taller. "citado en" = no se vio
-     la obra original; "Idea de" = resumida con palabras propias. Mismo texto que el ebook 1 (L1-L43). */
+  /* "Frases de los libros" (26 y 27/12/2026): de los libros de yoga del taller. "citado en" = no se vio
+     la obra original; "Idea de" = resumida con palabras propias. Mismo texto que el ebook 1 (L1-L83).
+     Las nuevas van siempre al final: el id sale de la posición. */
   const LIBROS = [
     /* De la tradición */
     ["Si tiene remedio, ¿para qué afligirte? Y si no lo tiene, ¿de qué sirve afligirte?", "Shantideva", "Bodhicaryavatara VI, 10"],
@@ -7312,7 +7313,52 @@ Inhalá contando cuatro y sostené cuatro."
     ["Amar de verdad es abrir la mano.", "Idea del Manual terapéutico", "2016, pág. 28"],
     ["Humildad, paciencia, sentido práctico y disciplina: con las virtudes del campesino, cualquier sueño echa raíz.", "Idea del Manual terapéutico", "2016, pág. 22"],
     ["El yoga no tiene edad: la postura se adapta a vos.", "Idea de Michael Smith", "Yoga en silla, pág. 12"],
-    ["Llevá una piedrita en el bolsillo y, cada vez que la toques, agradecé algo.", "Idea de Michael Smith", "Yoga en silla, pág. 13"]
+    ["Llevá una piedrita en el bolsillo y, cada vez que la toques, agradecé algo.", "Idea de Michael Smith", "Yoga en silla, pág. 13"],
+    /* Autobiografía de un yogui */
+    ["Todo mejorará en el futuro si hacés un esfuerzo espiritual ahora.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["El amor divino no pone condiciones, ni límites, ni cambia.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 10"],
+    ["La ira solo surge de deseos frustrados.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 14"],
+    ["¿El mundo entero va a cambiar para vos? Cambiá vos.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["La franqueza con cortesía es útil y digna de admiración.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["Mientras respires el aire libre de la tierra, estás obligado a rendir un servicio agradecido.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["El dolor y el placer son transitorios; soportá las dualidades con calma.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["Las ansias externas ofrecen falsos placeres que solo imitan la felicidad del alma.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 14"],
+    ["Dios es la miel, las organizaciones son las colmenas; ambas son necesarias.", "Sri Yukteswar", "Autobiografía de un yogui, cap. 27"],
+    ["Recordá siempre que no pertenecés a nadie y que nadie te pertenece.", "Lahiri Mahasaya", "Autobiografía de un yogui, cap. 35"],
+    ["Solo es sabio quien se entrega a poner en práctica las antiguas revelaciones, no únicamente a leerlas.", "Lahiri Mahasaya", "Autobiografía de un yogui, cap. 35"],
+    ["Si no invitás a Dios a ser tu huésped durante el verano, no vendrá en el invierno de tu vida.", "Lahiri Mahasaya", "Autobiografía de un yogui, cap. 24"],
+    ["Las semillas del karma pasado no pueden germinar si se tuestan en el fuego de la sabiduría divina.", "Paramhansa Yogananda", "Autobiografía de un yogui, cap. 16"],
+    ["Dios es simple. Todo lo demás es complejo.", "Un sadhu, a Yogananda", "Autobiografía de un yogui, cap. 5"],
+    ["Lo que uno no se molesta en buscar en su interior, no será descubierto transportando el cuerpo de aquí para allá.", "Ram Gopal Muzumdar", "Autobiografía de un yogui, cap. 13"],
+    ["Hay muchas clases de tigres; algunos vagan por las junglas de los deseos humanos.", "El Swami de los Tigres", "Autobiografía de un yogui, cap. 6"],
+    ["Es curioso cómo nos engañamos: creemos que el cuerpo puede ser mejorado, pero que es imposible sacar a la luz los poderes ocultos del alma.", "Gandhi", "Autobiografía de un yogui, cap. 44"],
+    ["¿Qué es más fuerte, la vida o la muerte? La vida, porque soporta muchos males.", "Un sabio de la India, a Alejandro", "Autobiografía de un yogui, cap. 41"],
+    ["Buscá la verdad en la meditación, no en libros mohosos. Mirá al cielo para encontrar la luna, no a una charca.", "Proverbio persa", "Autobiografía de un yogui, cap. 35"],
+    /* Ideas de Autobiografía de un yogui */
+    ["El maestro que buscás no está en una montaña: aparece cuando estás listo para buscar.", "Idea de Paramhansa Yogananda", "Autobiografía de un yogui, cap. 13"],
+    ["Los pies firmes en la tierra y la cabeza en el cielo: así camina un santo.", "Idea de Paramhansa Yogananda", "Autobiografía de un yogui, cap. 12"],
+    ["Si no esperás nada de los demás, nada de lo que hagan te puede quitar la paz.", "Idea de Sri Yukteswar", "Autobiografía de un yogui, cap. 14"],
+    ["No alcanza con no pegar: la no violencia es que tampoco quieras hacerlo.", "Idea de Sri Yukteswar", "Autobiografía de un yogui, cap. 12"],
+    ["Educar no es meter cosas de afuera: es ayudar a que salga lo que ya está adentro.", "Idea de Tagore", "Autobiografía de un yogui, cap. 29"],
+    /* Shiva Samhita y Yoga Sutras */
+    ["Como el espacio llena el frasco por dentro y por fuera, así el Uno llena todo lo que existe.", "Shiva Samhita", "I, 50"],
+    ["Como una burbuja en el mar cuando sopla el viento, así aparece el mundo en el Espíritu.", "Shiva Samhita", "I, 45"],
+    ["El sol, la luna y las estrellas también están en tu cuerpo.", "Shiva Samhita", "II, 2 y 3"],
+    ["El yoga se practica con fe, con cuidado y con perseverancia.", "Shiva Samhita", "III, 16"],
+    ["Quien vive en familia y cumple con los suyos también puede llegar.", "Shiva Samhita", "V, 186 y 187"],
+    ["Amistad con el que es feliz, compasión con el que sufre, alegría ante el bien: así se aclara la mente.", "Patanjali", "Yoga Sutras I, 33"],
+    /* Ideas de Taimni */
+    ["Al bote no se lo aquieta a la fuerza: se aquieta cuando para el viento. Con la mente pasa igual.", "Idea de I. K. Taimni", "La ciencia de la yoga, pág. 52"],
+    ["Retener pide fuerza; soltar solo pide cambiar de actitud.", "Idea de I. K. Taimni", "La ciencia de la yoga, pág. 76"],
+    ["El hábito es más fuerte que el carácter: por eso se practica todos los días.", "Idea de I. K. Taimni", "La ciencia de la yoga, pág. 244"],
+    ["La verdad no le tiene miedo a ninguna pregunta sincera.", "Idea de I. K. Taimni", "El hombre, Dios y el universo, pág. 98"],
+    ["Los tesoros del mar no se ven desde la orilla: hay que sumergirse.", "Idea de I. K. Taimni", "El hombre, Dios y el universo, pág. 114"],
+    /* Yoga para niños y yoga terapéutico */
+    ["Los pensamientos son nubes: vienen y van, y el cielo sigue azul.", "Idea del manual Yoga para niños", "Montevideo, 2011, pág. 137 del PDF"],
+    ["Los grandes practican cada uno en su mat; los niños hacen yoga entre todos.", "Idea del manual Yoga para niños", "Montevideo, 2011, pág. 79 del PDF"],
+    ["En el yoga no se compite: ahí empieza la diferencia con el deporte.", "Idea de Jacquemart y Elkefi", "El yoga terapéutico, pág. 4 del PDF"],
+    ["Prepará el cuerpo entero, aunque después trabajes una sola parte.", "Idea de Jacquemart y Elkefi", "El yoga terapéutico 2, pág. 12 del PDF"],
+    ["La práctica termina antes del agotamiento y se frena si aparece dolor.", "Idea de Jacquemart y Elkefi", "El yoga terapéutico 2, pág. 9 del PDF"]
   ];
 
   function frasesLibros() {
@@ -7349,14 +7395,15 @@ Inhalá contando cuatro y sostené cuatro."
     const g = state.settings.frases;
     if (!Array.isArray(g)) return frasesBase();
     /* a una lista guardada antes de que existieran las de los libros se le suman al leerla;
-       desde el primer guardado (frasesLib) ya van adentro, así las que se borran no vuelven */
-    if (state.settings.frasesLib) return g;
+       frasesLib dice cuántas ya van adentro (1 = las primeras 43), así las que se borran no vuelven */
+    const ya = n(state.settings.frasesLib) === 1 ? 43 : n(state.settings.frasesLib);
+    if (ya >= LIBROS.length) return g;
     const ids = new Set(g.map(f => f && f.id));
-    return g.concat(frasesLibros().filter(f => !ids.has(f.id)));
+    return g.concat(frasesLibros().slice(ya).filter(f => !ids.has(f.id)));
   }
 
   function frasesGuardar(lista) {
-    state.settings.frasesLib = 1;
+    state.settings.frasesLib = LIBROS.length;
     state.settings.frases = lista;
     persistState();
   }
