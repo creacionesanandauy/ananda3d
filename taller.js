@@ -17936,12 +17936,13 @@ Inhalá contando cuatro y sostené cuatro."
       .ac .ac-et { font-size:.85rem; font-weight:700; color:#d4d4d8; margin:.8rem 0 .35rem; }
       .ac input[type=search], .ac input[type=text] { width:100%; min-height:48px; font-size:16px; padding:0 .9rem; border-radius:.8rem; background:#18181b; border:1px solid #3f3f46; color:#fafafa; }
       .ac .ac-tira { display:flex; gap:.6rem; overflow-x:auto; padding-bottom:.5rem; scroll-snap-type:x proximity; }
-      .ac .ac-m { flex:0 0 158px; scroll-snap-align:start; text-align:left; border-radius:1rem; border:2px solid #3f3f46; background:#18181b; padding:.45rem; color:#fafafa; }
+      .ac .ac-m { display:flex; flex-direction:column; flex:0 0 158px; scroll-snap-align:start; text-align:left; border-radius:1rem; border:2px solid #3f3f46; background:#18181b; padding:.45rem; color:#fafafa; }
       .ac .ac-m[aria-pressed="true"] { border-color:#c084fc; background:#3b0764; }
       .ac-fig { background:#f6e9f4; border-radius:.8rem; display:flex; align-items:center; justify-content:center; gap:4%; overflow:hidden; }
       .ac-fig img { max-width:100%; max-height:100%; object-fit:contain; min-width:0; }
+      .ac-fig img:not([src]) { visibility:hidden; }
       .ac-fig img.ac-esp { transform:scaleX(-1); }
-      .ac .ac-m .ac-fig { height:112px; padding:.3rem; }
+      .ac .ac-m .ac-fig { flex:none; width:100%; height:112px; padding:.3rem; }
       .ac .ac-m b { display:block; font-size:.92rem; line-height:1.25; margin-top:.4rem; }
       .ac .ac-m small { display:block; font-size:.78rem; color:#d4d4d8; line-height:1.35; }
       .ac .ac-ojo { color:#fcd34d; }
@@ -17996,6 +17997,24 @@ Inhalá contando cuatro y sostené cuatro."
       #acGrande .g-tx { font-size:1.2rem; line-height:1.45; margin-top:.5rem; }
       #acGrande .g-sin { font-size:1.05rem; margin-top:.6rem; display:grid; gap:.35rem; } #acGrande .g-sin b { color:#d8b4fe; }
       #acGrande .g-pie { display:grid; grid-template-columns:1fr auto 1fr; gap:.6rem; align-items:center; padding:.6rem .8rem calc(.6rem + env(safe-area-inset-bottom,0px)); text-align:center; font-weight:700; }
+      .ac .ac-dos { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:1rem; }
+      .ac .ac-sk { font-style:italic; color:#e9d5ff !important; }
+      .ac .ac-rejilla { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.6rem; }
+      .ac-plena { position:fixed; inset:0; z-index:46; background:#09090b; color:#fafafa; display:flex; flex-direction:column; }
+      .ac-plena .g-cab { display:flex; align-items:center; gap:.6rem; padding:.6rem .8rem; } .ac-plena .g-cab p { flex:1; }
+      .ac-plena .g-cab button { min-height:46px; border-radius:.8rem; border:1px solid #3f3f46; background:#18181b; color:#fafafa; font-weight:700; padding:.4rem 1rem; }
+      .ac-plena .g-cuerpo { flex:1; overflow-y:auto; padding:0 1rem calc(1.5rem + env(safe-area-inset-bottom,0px)); }
+      .ac-plena .ac-grande { height:min(38vh,320px); padding:.8rem; }
+      .ac-plena h2 { font-size:1.7rem; font-weight:900; line-height:1.15; margin-top:.8rem; }
+      .ac-plena .ac-sans { font-size:1.2rem; font-style:italic; color:#d8b4fe; font-weight:600; }
+      .ac .ac-punto { border:1px solid #3f3f46; border-radius:.9rem; background:#18181b; margin-bottom:.5rem; }
+      .ac .ac-punto > summary { display:flex; align-items:center; gap:.6rem; min-height:52px; padding:.4rem 1rem; font-weight:800; cursor:pointer; list-style:none; }
+      .ac .ac-punto > summary::-webkit-details-marker { display:none; }
+      .ac .ac-punto > summary span { flex:1; } .ac .ac-punto > summary em { font-style:normal; font-size:.85rem; color:#d8b4fe; }
+      .ac .ac-punto > summary::after { content:"+"; font-size:1.4rem; font-weight:400; color:#d8b4fe; width:1.2rem; text-align:center; } .ac .ac-punto[open] > summary::after { content:"−"; }
+      .ac .ac-punto[open] > summary { color:#d8b4fe; } .ac .ac-punto > div { padding:0 1rem 1rem; }
+      .ac .ac-punto .ac-m { background:#09090b; } .ac .ac-dato { margin-top:.45rem; } .ac .ac-dato b { color:#d8b4fe; }
+      .ac .ac-lis { display:grid; gap:.45rem; margin-top:.4rem; }
       #acHoja { display:none; }
       @media print {
         body.ac-imprime > *:not(#acHoja) { display:none !important; }
@@ -18050,8 +18069,10 @@ Inhalá contando cuatro y sostené cuatro."
   function acPintar() {
     const caja = el("panel-clases"), M = AC.M, g = AC.cfg;
     if (!M) return pintarClases();
-    let h = `<div class="ac"><h3 style="margin-top:0">¿Qué querés trabajar?</h3><div class="ac-obj">${AC_OBJ.map(o => `<button type="button" class="ac-b" aria-pressed="${g.obj === o[0]}" onclick="acPoner('obj','${o[0]}')">${o[1]}<small>${o[2]}</small></button>`).join("")}</div>`;
-    if (!g.obj) h += `<h3>O empezá por una asana</h3><input type="search" id="acBuscar" autocomplete="off" aria-label="Buscar una asana" placeholder="Buscar: cobra, árbol, plano…" oninput="acBuscarAsana(this.value)"><div id="acHallo" style="margin-top:.6rem"></div>${acGuardadasHTML()}`;
+    const cab = `<div class="ac"><div class="ac-dos"><button type="button" class="ac-b" aria-pressed="${!AC.vista}" onclick="acVista('')">Armar una clase</button><button type="button" class="ac-b" aria-pressed="${AC.vista === "asanas"}" onclick="acVista('asanas')">Ver las asanas</button></div>`;
+    if (AC.vista === "asanas") { caja.innerHTML = cab + acAsanasHTML() + "</div>"; acCargarFigs(caja); return; }
+    let h = `${cab}<h3>¿Qué querés trabajar?</h3><div class="ac-obj">${AC_OBJ.map(o => `<button type="button" class="ac-b" aria-pressed="${g.obj === o[0]}" onclick="acPoner('obj','${o[0]}')">${o[1]}<small>${o[2]}</small></button>`).join("")}</div>`;
+    if (!g.obj) h += `<button type="button" class="ac-b" style="width:100%; margin-top:.8rem" onclick="acVista('asanas')">O empezá por una asana</button>${acGuardadasHTML()}`;
     else {
       const F = M.focos(g.obj);
       if (g.obj !== "equilibrio" || F.length > 1) h += `<h3>${g.obj === "tonificar" || g.obj === "elongar" ? "¿Qué músculo?" : g.obj === "pranica" ? "¿Qué chakra?" : g.obj === "sistemas" ? "¿Qué sistema?" : g.obj === "equilibrio" ? "¿Con qué apoyo?" : "¿Qué articulación?"}</h3><div class="ac-fichas">${F.map(f => acFicha("foco", f, f, g.foco === f)).join("")}</div>`;
@@ -18089,30 +18110,17 @@ Inhalá contando cuatro y sostené cuatro."
     window.scrollTo(0, y);
   };
 
-  /* ---------- empezar por una asana ---------- */
-
-  window.acBuscarAsana = function (t) {
-    const sin = x => acLimpio(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), p = sin(t).split(/\s+/).filter(Boolean), caja = el("acHallo");
-    const L = p.length ? Object.values(AC.M.P).filter(x => p.every(w => sin([x.n, x.s, x.m, x.ms].join(" ")).includes(w))) : [];
-    caja.innerHTML = !p.length ? "" : L.length ? `<div class="ac-tira">${L.slice(0, 24).map(x => acTarjeta(x, `acAsana('${x.id}')`, false)).join("")}</div><div id="acUsos"></div>` : `<p class="ac-nota">No está en la base todavía.</p>`;
-    acCargarFigs(caja);
-  };
-  window.acAsana = function (id) {
-    const x = AC.M.P[id], N = { tonificar: "Tonificar", elongar: "Elongar", flexion: "Flexión de", extension: "Extensión de", sistemas: "Sistema", equilibrio: "Equilibrio" };
-    AC.usos = AC.M.usos(x).map(u => u.concat(id));
-    el("acUsos").innerHTML = `<h3>¿Para qué usás ${esc(x.n.replace(/^(El|La) /, (t, a) => a.toLowerCase() + " "))}?</h3><div class="ac-fichas">${AC.usos.map((u, i) => `<button type="button" class="ac-b" onclick="acUsar(${i})">${N[u[0]]} ${esc(u[1].toLowerCase())}</button>`).join("")}</div>`;
-    el("acUsos").scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
   window.acUsar = function (i) {
     const [obj, foco, id] = AC.usos[i], x = AC.M.P[id];
     Object.assign(AC.cfg, { obj, sello: "", ch: "", apoyo: "" }, AC.M.conFoco(obj, foco), { modo: "concentrar", max: x.i === "intensa" ? "intensa" : AC.cfg.max === "suave" && x.i !== "suave" ? "media" : AC.cfg.max });
-    AC.fijo = { madre: id }; AC.id = ""; AC.nombre = "";
+    AC.fijo = { madre: id }; AC.id = ""; AC.nombre = ""; AC.vista = "";
+    acCerrarAsana();
     acPintar(); window.scrollTo(0, 0);
   };
 
   /* ---------- la clase armada ---------- */
 
-  const acTarjeta = (x, onclick, on, extra) => `<button type="button" class="ac-m" aria-pressed="${on}" onclick="${onclick}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small>${esc(acMay(AC.M.APOYO[x.apo]))} · ${esc(x.i)}</small><small>Sello: ${esc(AC.M.SELLO[x.f] || "")}</small>${extra || ""}</button>`;
+  const acTarjeta = (x, onclick, on, extra) => `<button type="button" class="ac-m" aria-pressed="${on}" onclick="${onclick}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small class="ac-sk">${esc(acTieneSan(x))}</small><small>${esc(acMay(AC.M.APOYO[x.apo]))} · ${esc(x.i)}</small><small>Sello: ${esc(AC.M.SELLO[x.f] || "")}</small>${extra || ""}</button>`;
   const acAvisos = ch => ch && ch.length ? `<small class="ac-ojo">Cuidado: ${esc(ch.map(c => c[0].toLowerCase()).join(", "))}</small>` : "";
 
   function acClaseHTML() {
@@ -18172,22 +18180,103 @@ Inhalá contando cuatro y sostené cuatro."
     const c = AC.clase, M = AC.M, g = AC.cfg, s = M.sentido(g);
     const L = slot === "contra" ? M.contras(c.m, g) : slot === "pm" ? M.preparatorias(c.m, g, s) : slot === "cm" ? M.complementarias(c.m, g, s) : slot === "pc" ? M.preparatorias(c.c, g, -s) : M.complementarias(c.c, g, -s);
     const T = { contra: "Elegí la contrapostura", pm: "Preparatoria de la madre", cm: "Complementaria de la madre", pc: "Preparatoria de la contra", cc: "Complementaria de la contra" }[slot];
-    abrirModal(T, `<div class="ac" id="acOpciones" style="max-height:66vh; overflow-y:auto">${L.slice(0, 20).map((o, i) => `<button type="button" class="ac-b" style="display:grid; grid-template-columns:104px 1fr; gap:.7rem; width:100%; text-align:left; margin-bottom:.5rem" onclick="acFijar('${slot}','${o.x.id}')"><span class="ac-fig" style="height:84px; padding:.25rem">${acImg(o.x.id, o.x.n)}</span><span>${esc(o.x.n)}${i ? "" : " · la sugerida"}<small class="ac-nota" style="font-weight:400">${esc(acMay(o.pq.join("; ")))}.</small>${acAvisos(o.ch)}</span></button>`).join("") || "<p>No hay otra en la base con el mismo apoyo.</p>"}</div>`,
+    abrirModal(T, `<div class="ac" id="acOpciones" style="max-height:66vh; overflow-y:auto">${L.slice(0, 20).map((o, i) => `<button type="button" class="ac-b" style="display:grid; grid-template-columns:104px 1fr; gap:.7rem; width:100%; text-align:left; margin-bottom:.5rem" onclick="acFijar('${slot}','${o.x.id}')"><span class="ac-fig" style="height:84px; padding:.25rem">${acImg(o.x.id, o.x.n)}</span><span>${esc(o.x.n)}${i ? "" : " · la sugerida"}<small class="ac-nota ac-sk" style="font-weight:400">${esc(acTieneSan(o.x))}</small><small class="ac-nota" style="font-weight:400">${esc(acMay(o.pq.join("; ")))}.</small>${acAvisos(o.ch)}</span></button>`).join("") || "<p>No hay otra en la base con el mismo apoyo.</p>"}</div>`,
       `<button type="button" onclick="anandaCerrarModalT()" class="flex-1 px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm">Cerrar</button>`);
     acCargarFigs(el("acOpciones"));
   };
 
-  /* la ficha completa de la asana, como en el compendio */
-  window.acFichaAsana = function (id) {
-    const x = AC.M.P[id], f = (t, v) => v ? `<p style="margin-top:.5rem"><b style="color:#d8b4fe">${t}:</b> ${v}</p>` : "", ej = L => L.map(a => `${a[0]} (${a[1]})`).join("; ");
-    abrirModal(x.n, `<div class="ac" id="acFichaCaja" style="max-height:68vh; overflow-y:auto"><div class="ac-fig" style="height:220px; padding:.6rem">${acImg(id, x.n)}</div><p class="ac-s" style="margin-top:.5rem">${esc(x.s)}</p><p>${x.q}</p>
-      ${f("Cómo", x.h)}${f("Atención", x.at)}${f("Para qué sirve", x.pa)}${f("Qué cuidar", x.cu)}${f("Sello", `${esc(AC.M.SELLO[x.f] || "")}. Apoya: ${esc(x.ap)}`)}
-      ${f("Articulaciones", esc(ej(x.ar)))}${f("Trabajan (y su antagonista)", esc(ej(x.tr)))}${f("Se estiran", esc(x.es.join(", ")))}
-      ${f("Chakras", esc(x.tc.join(", ")))}${f("Nadis", esc(x.na.map(a => a[0]).join(", ")))}${f("Prana", esc(x.pr.join(", ")))}${x.sis.map(s => f(esc(s[0]), s[2])).join("")}
-      ${f("Contraindicaciones", x.cn.map(c => esc(c[1])).join("<br>"))}${f("Opción adaptada", `${esc(x.ad.n)}. ${x.ad.t}`)}</div>`,
-      `<button type="button" onclick="anandaCerrarModalT()" class="flex-1 px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm">Cerrar</button>`);
-    acCargarFigs(el("acFichaCaja"));
+  /* ---------- la ficha de cada asana: nombre en español y en sánscrito, y la información por puntos ---------- */
+
+  const acPuente = (a, b) => a.filter(x => b.includes(x));
+  const acTieneSan = x => x.s && x.s !== x.n ? x.s : "";
+  /* parecidas de OTRAS asanas (una por asana): trabajan lo mismo, hacia el mismo lado */
+  function acParecidas(x) {
+    const va = {};
+    Object.values(AC.M.P).forEach(y => {
+      if (y.k === x.k || y.col !== x.col) return;
+      const t = acPuente(x.T, y.T), e = acPuente(x.E, y.E), n = t.length + e.length;
+      if (n < 2) return;
+      const v = n * 2 + (y.f === x.f ? 3 : 0) + (y.apo === x.apo ? 3 : 0) + (y.p ? 1 : 0) - (y.lat !== x.lat || y.rot !== x.rot ? 4 : 0) - Math.abs(y.niv - x.niv) * 2 - (y.apo === "manos" && x.apo !== "manos" ? 6 : 0);
+      const pq = [t.length ? "también tonifica " + t.slice(0, 2).join(" y ").toLowerCase() : "", e.length ? "también elonga " + e.slice(0, 2).join(" y ").toLowerCase() : "", y.f === x.f ? "mismo sello" : ""].filter(Boolean);
+      if (!va[y.k] || va[y.k].v < v) va[y.k] = { x: y, v, pq };
+    });
+    return Object.values(va).sort((a, b) => b.v - a.v).slice(0, 6);
+  }
+  /* las antagónicas dependen de para qué se usa: se toma su primer uso (lo que más trabaja) */
+  function acEnlaces(x) {
+    const M = AC.M, u = M.usos(x)[0], g = Object.assign({}, u ? M.conFoco(u[0], u[1]) : { obj: "tonificar", foco: x.T[0] || "" }, { max: x.i === "suave" ? "media" : "intensa" }), s = M.sentido(g);
+    const una = L => { const k = {}; return L.filter(o => (k[o.x.k] = (k[o.x.k] || 0) + 1) < 2).slice(0, 6); };
+    return { contra: una(M.contras(x, g)).map(o => Object.assign({}, o, { pq: o.pq.map(t => t.replace("la madre", "esta")) })), comp: M.complementarias(x, g, s).slice(0, 6), prep: M.preparatorias(x, g, s).slice(0, 6) };
+  }
+  const acMini = (y, pq) => `<button type="button" class="ac-m" onclick="acFichaAsana('${y.id}')"><div class="ac-fig">${acImg(y.id, y.n)}</div><b>${esc(y.n)}</b><small class="ac-sk">${esc(acTieneSan(y))}</small>${pq && pq.length ? `<small>${esc(acMay(pq.join("; ")))}</small>` : ""}</button>`;
+  const acTiraDe = L => `<div class="ac-tira">${L.map(o => acMini(o.x, o.pq)).join("")}</div>`;
+  const acSello = m => `<span class="ac-marca">${esc(AC_MARCA[m] || "")}</span>`;
+
+  function acPuntos(x) {
+    const M = AC.M, D = AC.D.sin, E = acEnlaces(x), fam = Object.values(M.P).filter(y => y.k === x.k && y.id !== x.id), par = acParecidas(x), S = D.chakras.find(c => c.n === x.tc[0]);
+    const f = (t, v) => v ? `<p class="ac-dato"><b>${t}:</b> ${v}</p>` : "", li = L => `<ul class="ac-lis">${L.join("")}</ul>`, usos = AC.usos = M.usos(x).map(u => u.concat(x.id));
+    const N = { tonificar: "Tonificar", elongar: "Elongar", flexion: "Flexión de", extension: "Extensión de", sistemas: "Sistema", equilibrio: "Equilibrio" };
+    return [
+      ["como", "Cómo se hace", `<p>${x.h}</p>${f("Atención", x.at)}${f("Antes", x.pp)}${f("Respiración", esc(x.re || ""))}`],
+      ["sirve", "Para qué sirve", `<p>${x.pa}</p>${li((x.be || []).map(b => `<li><b>${esc(b[0])}:</b> ${b[2]} ${acSello(b[1])}</li>`))}`],
+      ["similares", "Similares", (fam.length ? `<p class="ac-et">Variantes ${esc(acUne("de " + x.m.replace(/^(El|La) /, (t, a) => a.toLowerCase() + " ")))}</p>${acTiraDe(fam.map(y => ({ x: y, pq: [y.i] })))}` : "") + (par.length ? `<p class="ac-et">Otras asanas que trabajan parecido</p>${acTiraDe(par)}${acSello("m")}` : ""), fam.length + par.length],
+      ["antagonicas", "Antagónicas (contraposturas)", E.contra.length ? `<p>Hacen lo contrario y compensan. La primera es la sugerida.</p>${acTiraDe(E.contra)}${acSello(E.contra[0].org)}` : "", E.contra.length],
+      ["complementarias", "Complementarias", E.comp.length ? `<p>Van con ella en la misma tanda, un lado y el otro.</p>${acTiraDe(E.comp)}${acSello(E.comp[0].org)}` : "", E.comp.length],
+      ["preparatorias", "Preparatorias", E.prep.length ? `<p>Más suaves o con menos recorrido, para llegar a ella.</p>${acTiraDe(E.prep)}${acSello(E.prep[0].org)}` : "", E.prep.length],
+      ["cuerpo", "Músculos y articulaciones", (x.tr.length ? `<p class="ac-et">Trabajan, y su antagonista</p>${li(x.tr.map(a => `<li><b>${esc(a[0])}</b>: su antagonista es ${esc(a[1].replace(/^./, c => c.toLowerCase()))}</li>`))}` : "") + (x.es.length ? `<p class="ac-et">Se estiran</p><p>${esc(x.es.join(", "))}</p>` : "") + `<p class="ac-et">Articulaciones</p>${li(x.ar.map(a => `<li><b>${esc(a[0])}</b>: ${esc(a[1])}</li>`))}`],
+      ["sello", "Sello y apoyo", `${f("Sello", esc(M.SELLO[x.f] ? acMay(M.SELLO[x.f]) : ""))}${f("Apoya", esc(x.ap))}${f("Posición", esc(acMay(M.APOYO[x.apo])))}${f("Intensidad", esc(acMay(x.i)))}${M.fuera(x) ? f("En la vinyasa básica", `no va de madre, porque es ${esc(M.fuera(x))}`) : f("En la vinyasa básica", "puede ser la madre")}`],
+      ["sistemas", "Sistemas del cuerpo", x.sis.length ? li(x.sis.map(s => `<li><b>${esc(s[0])}:</b> ${s[2]} ${acSello(s[1])}</li>`)) : ""],
+      ["energia", "Energía: chakras, mantra y mudra", `${x.en ? `<p>${esc(x.en[1])} ${acSello(x.en[0])}</p>` : ""}${f("Chakras", esc(x.tc.join(", ")))}${x.co.length ? f("Concentra", esc(x.co.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${x.ex.length ? f("Expande", esc(x.ex.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${f("Nadis", esc(x.na.map(a => a[0]).join(", ")))}${f("Prana", esc(x.pr.join(", ")))}${S ? `<p class="ac-et">Sinergia de ${esc(S.n)}</p>${f("Mantra", esc(`${S.bi} concentra, ${S.su} expande`))}${f("Mudra", esc(S.mu))}${f("Yantra y color", esc([S.ya, S.co].filter(Boolean).join(", ")))}` : ""}${acSello("m")}`],
+      ["cuidados", "Contraindicaciones y cuidados", `${x.cn.length ? li(x.cn.map(c => `<li>${esc(c[1])} ${acSello(c[0])}</li>`)) : ""}${f("Qué cuidar", x.cu)}`],
+      ["adaptada", "Opción adaptada", `<div class="ac-fig" style="height:170px; padding:.5rem">${acImg(x.ad.c, x.ad.n)}</div><p class="ac-dato"><b>${esc(x.ad.n)}</b></p><p>${x.ad.t}</p>`],
+      ["clase", "Armar una clase con esta asana", usos.length ? `<div class="ac-fichas">${usos.map((u, i) => `<button type="button" class="ac-b" onclick="acUsar(${i})">${N[u[0]]} ${esc(u[1].toLowerCase())}</button>`).join("")}</div>` : ""]
+    ].filter(p => p[2]);
+  }
+
+  /* se puede ir de una asana a otra: AC.camino guarda por dónde se vino */
+  window.acFichaAsana = function (id, volviendo) {
+    const x = AC.M.P[id];
+    if (!x) return;
+    if (!el("acAsana")) { AC.camino = []; document.body.insertAdjacentHTML("beforeend", `<div id="acAsana" class="ac-plena" role="dialog" aria-modal="true" aria-label="Ficha de la asana"></div>`); document.body.style.overflow = "hidden"; }
+    if (!volviendo && AC.camino[AC.camino.length - 1] !== id) AC.camino.push(id);
+    const abiertos = AC.abiertos = AC.abiertos || ["como"], P = acPuntos(x), v = el("acAsana"), todo = P.every(p => abiertos.includes(p[0]));
+    v.innerHTML = `<div class="g-cab">${AC.camino.length > 1 ? `<button type="button" onclick="acFichaAtras()">‹ Volver</button>` : ""}<p></p><button type="button" onclick="acCerrarAsana()">Cerrar</button></div>
+      <div class="g-cuerpo"><div class="ac"><div class="ac-fig ac-grande">${acImg(id, x.n)}</div>
+        <h2>${esc(x.n)}</h2>${acTieneSan(x) ? `<p class="ac-sans">${esc(x.s)}</p>${x.so ? `<p class="ac-nota">Tu manual no trae el nombre en sánscrito. Este lo usan otras escuelas.</p>` : ""}` : ""}
+        <p style="margin-top:.4rem">${x.q}</p><p class="ac-nota">${esc([acMay(AC.M.APOYO[x.apo]), "intensidad " + x.i, "sello de " + (AC.M.SELLO[x.f] || "")].join(" · ").replace(/de el /, "del "))}</p>
+        <button type="button" class="ac-b" id="acTodo" style="margin:.8rem 0 .5rem" onclick="acAbrirTodo()">${todo ? "Cerrar todo" : "Abrir todo"}</button>
+        ${P.map(p => `<details class="ac-punto" data-p="${p[0]}" ${abiertos.includes(p[0]) ? "open" : ""} ontoggle="acPunto('${p[0]}',this.open)"><summary><span>${p[1]}</span>${p[3] ? `<em>${p[3]}</em>` : ""}</summary><div>${p[2]}</div></details>`).join("")}
+      </div></div>`;
+    acCargarFigs(v);
+    v.querySelector(".g-cab button:last-child").focus({ preventScroll: true });
   };
+  window.acPunto = function (p, abierto) {
+    AC.abiertos = AC.abiertos.filter(x => x !== p).concat(abierto ? p : []);   // el que se deja abierto sigue abierto en la próxima asana
+    const L = [...document.querySelectorAll("#acAsana .ac-punto")];
+    if (el("acTodo")) el("acTodo").textContent = L.every(d => d.open) ? "Cerrar todo" : "Abrir todo";
+  };
+  window.acAbrirTodo = function () { const L = [...document.querySelectorAll("#acAsana .ac-punto")], abrir = !L.every(d => d.open); L.forEach(d => { d.open = abrir; }); };
+  window.acFichaAtras = function () { AC.camino.pop(); acFichaAsana(AC.camino[AC.camino.length - 1], true); };
+  window.acCerrarAsana = function () { if (el("acAsana")) { el("acAsana").remove(); if (!el("acGrande")) document.body.style.overflow = ""; } };
+
+  /* ---------- todas las asanas, para mirarlas sin armar una clase ---------- */
+
+  window.acVista = function (v) { AC.vista = v; acPintar(); window.scrollTo(0, 0); };
+  window.acApoyoLista = function (a) { AC.deApoyo = a; acPintar(); };
+  function acAsanasHTML() {
+    const M = AC.M, usa = [...new Set(Object.values(M.P).map(x => x.apo))];
+    return `<input type="search" id="acBuscar" autocomplete="off" aria-label="Buscar una asana" placeholder="Buscar en español o sánscrito" value="${esc(AC.buscar)}" oninput="acBuscarAsana(this.value)">
+      <div class="ac-fichas" style="margin:.7rem 0">${[""].concat(Object.keys(M.APOYO).filter(k => usa.includes(k))).map(k => `<button type="button" class="ac-b" aria-pressed="${(AC.deApoyo || "") === k}" onclick="acApoyoLista('${k}')">${k ? esc(acMay(M.APOYO[k])) : "Todas"}</button>`).join("")}</div><div id="acHallo">${acHalladas()}</div>`;
+  }
+  /* sin buscar: una tarjeta por asana (la principal). Buscando: también las variantes */
+  function acHalladas() {
+    const sin = x => acLimpio(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), p = sin(AC.buscar).split(/\s+/).filter(Boolean), T = Object.values(AC.M.P).filter(x => !AC.deApoyo || x.apo === AC.deApoyo), va = new Set();
+    const L = p.length ? T.filter(x => p.every(w => sin([x.n, x.s, x.m, x.ms].join(" ")).includes(w)))
+      : T.slice().sort((a, b) => (b.p ? 1 : 0) - (a.p ? 1 : 0)).filter(x => !va.has(x.k) && va.add(x.k)).sort((a, b) => acSinArt(a.n).localeCompare(acSinArt(b.n), "es"));
+    return `<p class="ac-nota" style="margin-bottom:.5rem" aria-live="polite">${L.length === 1 ? "1 postura" : L.length + (p.length ? " posturas" : " asanas. Las variantes están adentro de cada una")}</p>${L.length ? `<div class="ac-rejilla">${L.map(x => acMini(x)).join("")}</div>` : ""}`;
+  }
+  const acSinArt = t => t.replace(/^(El|La) /, "");
+  window.acBuscarAsana = function (t) { AC.buscar = t; el("acHallo").innerHTML = acHalladas(); acCargarFigs(el("acHallo")); };
 
   /* ---------- kriyas ---------- */
 
