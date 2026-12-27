@@ -39,6 +39,15 @@
     };
   }
 
+  /* ======================= secciones de láminas en movimiento =======================
+     Una línea por sección. El molde está en "secciones de láminas en movimiento: una por día".
+     clave: para el link interno y los me gusta · caja: id en la tienda · desde: el día de la primera de la lista
+     ver: subirlo cuando cambia lista.json */
+  const SECCIONES = [
+    /* ejemplo: { clave: "asana", caja: "anandaAsana", carpeta: "asana-vidya", emoji: "🧘", nombre: "Asana Vidya: la ciencia de la postura",
+       hoy: "La postura de hoy", que: "Posturas de yoga", desde: "2026-12-27", ver: 1 } */
+  ];
+
   /* ======================= capas: un solo enganche por función =======================
      Para funciones de index.html que varias partes de taller.js necesitan
      ampliar (cambiar de pestaña, catálogo del taller). En vez de envolver la
@@ -11585,7 +11594,7 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   function fotoDe(im, ancho) {
-    if (im && !im.idDrive && /^kriyas\//.test(String(im.url || ""))) return im.url;
+    if (im && !im.idDrive && /^(kriyas\/|[\w-]+\/[\w-]+\/\d+\.webp$)/.test(String(im.url || ""))) return im.url;
     const id = idDrive(im);
     return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + (ancho || 800) : "";
   }
@@ -12716,7 +12725,7 @@ Inhalá contando cuatro y sostené cuatro."
     /* la frase, la práctica y las láminas van antes del catálogo */
     const tabs = el("pubSec-stock");
     const catalogo = tabs && tabs.closest(".card-dark, .rounded-2xl");
-    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaMeditacion", "anandaReiki", "anandaPractica", "anandaKriya", "anandaClases"].map(el).filter(Boolean);
+    const piezas = ["anandaFrase", "anandaJyotish", "anandaCielo", "anandaRespiracion", "anandaMeditacion", "anandaReiki", "anandaPractica", "anandaKriya", "anandaClases"].concat(SECCIONES.map(s => s.caja)).map(el).filter(Boolean);
     if (catalogo && catalogo.parentElement) {
       piezas.forEach(p => {
         /* el botón de desplegar viaja con su caja */
@@ -12777,7 +12786,8 @@ Inhalá contando cuatro y sostené cuatro."
   }
 
   /* el Apps Script solo acepta frase, practica, kriya, clase y art: las respiraciones, Jyotish y
-     Gendai Reiki van como "practica:resp-…", "practica:jy-…" y "practica:reiki-…"; las meditaciones, "practica:med-…" */
+     Gendai Reiki van como "practica:resp-…", "practica:jy-…" y "practica:reiki-…"; las meditaciones, "practica:med-…";
+     las de SECCIONES, "practica:<clave>-…" */
   function claveDe(tipo) {
     try {
       if (tipo === "frase") { const f = fraseDelDia(); return f ? claveLimpia("frase", hashTexto(f.texto)) : ""; }
@@ -12787,6 +12797,8 @@ Inhalá contando cuatro y sostené cuatro."
       if (tipo === "respiracion") { const l = respDelDia(); return l ? claveLimpia("practica", "resp-" + jyClave(l.archivo)) : ""; }
       if (tipo === "meditacion") { const l = medDelDia(); return l ? claveLimpia("practica", "med-" + jyClave(l.archivo)) : ""; }
       if (tipo === "reiki") { const l = reikiDelDia(); return l ? claveLimpia("practica", "reiki-" + jyClave(l.archivo)) : ""; }
+      const sec = secDe(tipo), dia = sec && secDelDia(sec);
+      if (sec) return dia ? secClave(sec, dia) : "";
       if (tipo === "cielo") { const c = ciDelDia(); return c ? claveLimpia("practica", "cielo-" + localDateStr()) : ""; }
       if (tipo === "jyotish") { const l = jyLaminaDelDia(); return l ? claveLimpia("practica", "jy-" + jyClave(l.archivo)) : ""; }
     } catch (e) {}
@@ -12816,6 +12828,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   function ponerLikes() {
     const cajas = { frase: "anandaFrase", practica: "anandaPractica", kriya: "anandaKriya", clase: "anandaClases", jyotish: "anandaJyotish", cielo: "anandaCielo", respiracion: "anandaRespiracion", meditacion: "anandaMeditacion", reiki: "anandaReiki" };
+    SECCIONES.forEach(s => { cajas[s.clave] = s.caja; });
     Object.keys(cajas).forEach(tipo => {
       const caja = el(cajas[tipo]);
       if (!caja) return;
@@ -13796,6 +13809,7 @@ Inhalá contando cuatro y sostené cuatro."
     try { (respLista || []).forEach(x => pon(claveLimpia("practica", "resp-" + jyClave(x[0])), "Respiración", x[1])); } catch (e) {}
     try { (medLista || []).forEach(x => pon(claveLimpia("practica", "med-" + jyClave(x[0])), "Meditación", x[1])); } catch (e) {}
     try { (reikiLista || []).forEach(x => pon(claveLimpia("practica", "reiki-" + jyClave(x[0])), "Gendai Reiki", x[1])); } catch (e) {}
+    try { SECCIONES.forEach(s => secLista(s).forEach(x => pon(secClave(s, x), s.nombre.split(":")[0], x.titulo))); } catch (e) {}
     try { (jyLista || []).forEach(x => pon(claveLimpia("practica", "jy-" + jyClave(x[0])), "Jyotish", x[1])); } catch (e) {}
     try {
       if (!ciDatos) ciCargar();
@@ -13876,7 +13890,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaReporteLikes = async function () {
     abrirModal("Reporte de me gusta", `<div id="anandaLikesCuerpo" class="space-y-3"><p class="text-[11px] text-zinc-400">Cargando…</p></div>`,
       `<button onclick="anandaCerrarModalT()" class="flex-1 px-4 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Cerrar</button>`);
-    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar()]);   /* para saber el título de cada lámina */
+    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar(), ...SECCIONES.map(secCargar)]);   /* para saber el título de cada lámina */
     let r = null;
     try {
       if (typeof adminToken !== "undefined" && adminToken) r = await gas("obtenerReporteLikes", adminToken);
@@ -16198,6 +16212,152 @@ Inhalá contando cuatro y sostené cuatro."
   alPintarTienda("meditación", () => cajaMeditacion());
 
 
+  /* ======================= secciones de láminas en movimiento: una por día =======================
+     Asana Vidya y las que se sumen, todas con el mismo molde (la lista SECCIONES está al principio
+     de este archivo). Cada carpeta trae:
+       lista.json          [{id, titulo, sub, tipo, tema, para, n, texto}] en el orden de los días
+                           (nunca dos seguidas del mismo tema; una nueva va al final)
+       <id>/01.webp…       n láminas de 1080x1350
+       video/<id>.mp4      la presentación en movimiento, vertical y sin sonido
+     El cliente ve solo la de hoy; en el Taller están todas, con buscador. Sin lista, no aparece nada. */
+
+  const secListas = {}, secPidiendo = {}, secArchivos = {};
+
+  function secCargar(s) {
+    if (secListas[s.clave]) return Promise.resolve(secListas[s.clave]);
+    if (!secPidiendo[s.clave]) {
+      secPidiendo[s.clave] = fetch(s.carpeta + "/lista.json?v=" + (s.ver || 1))
+        .then(r => (r.ok ? r.json() : []))
+        .then(L => (secListas[s.clave] = Array.isArray(L) ? L.filter(x => x && x.id && x.n) : []))
+        .catch(() => { secPidiendo[s.clave] = null; return []; });
+    }
+    return secPidiendo[s.clave];
+  }
+
+  const secDe = clave => SECCIONES.find(s => s.clave === clave);
+  const secLista = s => secListas[s.clave] || [];
+
+  function secDelDia(s, fecha) {
+    const total = secLista(s).length;
+    if (!total) return null;
+    const dia = f => { const p = String(f).slice(0, 10).split("-").map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const dias = Math.round((dia(fecha || localDateStr()) - dia(s.desde)) / 86400000);
+    return isFinite(dias) ? secLista(s)[((dias % total) + total) % total] : null;
+  }
+
+  /* sin id: la de hoy */
+  function secUna(clave, id) {
+    const s = secDe(clave);
+    const x = s && (id ? secLista(s).find(y => y.id === id) : secDelDia(s));
+    return x ? { s, x } : null;
+  }
+
+  const secClave = (s, x) => claveLimpia("practica", s.clave + "-" + x.id);
+  const secVideo = (s, x) => s.carpeta + "/video/" + x.id + ".mp4";
+  const secLaminas = (s, x) => Array.from({ length: x.n }, (_, i) => s.carpeta + "/" + x.id + "/" + String(i + 1).padStart(2, "0") + ".webp");
+  const secCarrusel = (s, x) => carruselHTML(secLaminas(s, x).map(url => ({ url })), x.titulo, true);
+  const secTexto = (s, x) => x.titulo + (x.sub ? " · " + x.sub : "") + "\n" + (x.para || "") + "\n\n" + s.nombre + "\nYoga Ananda · Instagram: " + IG_YOGA_URL;
+
+  function secBotones(s, x) {
+    return `
+      <button type="button" onclick="anandaSeccionVideo('${esc(s.clave)}','${esc(x.id)}')" class="w-full mt-2.5 px-3 py-2 rounded-xl ananda-gradient text-white text-sm font-bold" style="min-height:44px">▶ Ver en movimiento</button>`;
+  }
+
+  window.anandaSeccionVer = function (clave, id) {
+    const l = secUna(clave, id);
+    if (!l) return;
+    abrirModal(l.x.titulo, secCarrusel(l.s, l.x) + secBotones(l.s, l.x), `
+      <button onclick="anandaSeccionCompartir('${esc(clave)}','${esc(l.x.id)}')" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-xs font-bold">Compartir</button>
+      <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  window.anandaSeccionVideo = function (clave, id) {
+    const l = secUna(clave, id);
+    if (!l) return;
+    abrirModal(l.x.titulo, `
+      <video src="${esc(secVideo(l.s, l.x))}" controls autoplay muted playsinline preload="metadata" class="mx-auto block rounded-xl"
+        style="max-width:100%;max-height:72vh;aspect-ratio:9/16"></video>`, `
+      <button onclick="anandaSeccionCompartir('${esc(clave)}','${esc(l.x.id)}')" class="flex-1 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Compartir presentación</button>
+      <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+  };
+
+  /* los archivos se preparan al abrir la ventana: el celular solo deja compartir justo después del toque */
+  function secPreparar(l) {
+    const k = l.s.clave + "/" + l.x.id;
+    if (secArchivos[k]) return secArchivos[k];
+    const a = secArchivos[k] = { video: null, laminas: null };
+    const avisar = () => {
+      const t = el("secCompEstado");
+      if (t && t.dataset.k === k) t.textContent = a.video && a.laminas ? "Listo para compartir." : a.video ? "Video listo. Preparando las láminas…" : "Preparando los archivos…";
+    };
+    a.pv = fetch(secVideo(l.s, l.x)).then(r => (r.ok ? r.blob() : null))
+      .then(b => { if (b && b.size > 500) a.video = [new File([b], l.x.id + ".mp4", { type: "video/mp4" })]; avisar(); }).catch(() => {});
+    a.pl = Promise.all(secLaminas(l.s, l.x).map((u, i) => jyPrepararPng(u).then(b => new File([b], l.x.id + "-" + (i + 1) + ".png", { type: "image/png" }))))
+      .then(L => { a.laminas = L; avisar(); }).catch(() => {});
+    Promise.all([a.pv, a.pl]).then(() => { if (!a.video || !a.laminas) delete secArchivos[k]; });
+    return a;
+  }
+
+  window.anandaSeccionCompartir = function (clave, id) {
+    const l = secUna(clave, id);
+    if (!l) return;
+    const boton = "w-full px-4 py-3 rounded-xl text-sm font-bold text-left";
+    const va = que => `anandaSeccionMandar('${esc(clave)}','${esc(l.x.id)}','${que}')`;
+    abrirModal("Compartir: " + l.x.titulo, `
+      <p id="secCompEstado" data-k="${esc(clave + "/" + l.x.id)}" class="text-[11px] text-zinc-400">Preparando los archivos…</p>
+      <div class="space-y-2">
+        <button onclick="${va("video")}" class="${boton} ananda-gradient text-white">🎬 Presentación en movimiento (un solo video)</button>
+        <button onclick="${va("laminas")}" class="${boton} bg-emerald-800/80 hover:bg-emerald-700 text-emerald-50">🖼️ Las ${l.x.n} láminas</button>
+      </div>
+      <p class="text-[10px] text-zinc-500">En el celular se abre el menú de compartir. En la computadora se bajan los archivos y se copia el texto.</p>`,
+      `<button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
+    const a = secPreparar(l);
+    if (a.video && a.laminas) el("secCompEstado").textContent = "Listo para compartir.";
+  };
+
+  window.anandaSeccionMandar = async function (clave, id, que) {
+    const l = secUna(clave, id);
+    if (!l) return;
+    const files = secPreparar(l)[que], txt = secTexto(l.s, l.x);
+    if (!files) return aviso("Preparando… tocá de nuevo en un segundito.", "⏳");
+    const copiado = await copiarIG(txt);
+    if (await mandarArchivos(files, txt)) return;
+    files.forEach((f, i) => setTimeout(() => bajarArchivo(f, f.name), i * 350));
+    aviso((que === "video" ? "Video bajado" : files.length + " láminas bajadas") + (copiado ? " y texto copiado" : ""), "🪷");
+  };
+
+  function cajaSeccion(s) {
+    const sec = el("publicStoreView");
+    if (!sec) return;
+    if (!secListas[s.clave]) { secCargar(s).then(L => { if (L.length) cajaSeccion(s); }); return; }
+    const x = secDelDia(s), ya = el(s.caja);
+    if (!x) { if (ya) ya.remove(); return; }
+    if (ya && ya.dataset.i === x.id) return;
+    const html = `
+      <div id="${esc(s.caja)}" data-i="${esc(x.id)}" class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-indigo-950/60 via-zinc-900/80 to-zinc-950 border border-indigo-800/40">
+        <p class="text-indigo-200/90 font-bold" style="font-size:.95rem; line-height:1.3; min-height:46px; padding-right:5rem; margin-bottom:.6rem">${esc(s.emoji + " " + s.nombre)}<br><span class="text-zinc-300" style="font-size:.8rem; font-weight:400">${esc(s.hoy)}</span></p>
+        <div class="mx-auto w-full max-w-[420px]">
+          ${secCarrusel(s, x)}
+          ${secBotones(s, x)}
+          <div class="text-center mt-2.5">
+            <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(x.titulo)}</p>
+            <p class="text-[11px] text-zinc-300 mt-0.5">${esc([x.sub, x.para].filter(Boolean).join(" · "))}</p>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Mirá primero los cuidados · Mañana hay otra</p>
+          </div>
+          <div class="flex gap-2 mt-2.5">
+            <button onclick="anandaSeccionCompartir('${esc(s.clave)}')" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-[11px] font-bold hover:bg-emerald-900/70">Compartir</button>
+          </div>
+          <button onclick="anandaBiblioteca('${esc(s.clave)}')" class="block w-full rounded-xl border border-indigo-800/50 text-zinc-100 font-bold" style="background:#6a1fa8; min-height:48px !important; margin-top:.6rem; font-size:.9rem !important">Ver todas</button>
+        </div>
+      </div>`;
+    if (ya) ya.outerHTML = html; else sec.insertAdjacentHTML("beforeend", html);
+    try { ordenCliente(); } catch (e) {}
+    try { ponerLikes(); traerLikes(); } catch (e) {}
+  }
+
+  alPintarTienda("secciones", () => SECCIONES.forEach(cajaSeccion));
+
+
   /* ======================= tienda: pestañas «Catálogos» y «Yoga, Gendai Reiki y Jyotish» =======================
      El cliente entra al catálogo solo. Todo lo de yoga, reiki y Jyotish vive en la otra
      pestaña: la técnica del día y debajo todo lo demás de hoy, ya desplegado y en el orden
@@ -16212,6 +16372,7 @@ Inhalá contando cuatro y sostené cuatro."
     { clave: "reiki", caja: "anandaReiki", nombre: "🤲 Gendai Reiki de hoy", dato: () => (reikiDelDia() || {}).titulo },
     { clave: "practica", caja: "anandaPractica", nombre: "🧘 Práctica del día", dato: () => (practicaDelDia() || {}).titulo },
     { clave: "kriya", caja: "anandaKriya", nombre: "🪷 Kriya del día", dato: () => (kriyaAMostrar() || {}).titulo },
+    ...SECCIONES.map(s => ({ clave: s.clave, caja: s.caja, nombre: s.emoji + " " + s.nombre, dato: () => (secDelDia(s) || {}).titulo })),
     { clave: "clase", caja: "anandaClases", nombre: "🖼️ Práctica ilustrativa", dato: () => (claseAMostrar() || {}).titulo },
     { clave: "jyotish", caja: "anandaJyotish", nombre: "☀️ Jyotish del día", dato: () => (jyLaminaDelDia() || {}).titulo },
     { clave: "cielo", caja: "anandaCielo", nombre: "🌙 El cielo de hoy", dato: () => { const c = ciDelDia(); return c ? "Luna en " + CI_SIGNOS[c.P[1].signo][0] + (c.naks[0] ? " · nakshatra " + c.naks[0] : "") : ""; } },
@@ -16347,6 +16508,10 @@ Inhalá contando cuatro y sostené cuatro."
       dato: tipoClase(c.nombre).et + (c.visible === false ? " · oculta" : ""), acciones: accionesLamina(c, i, anandaClaseCompartir, anandaClaseVer, anandaClaseBorrar),
       texto: c.texto, img: esFoto(c) ? fotoDe(imagenesDe(c)[0] || {}, 200) : "", icono: tipoClase(c.nombre).ico,
       abrir: () => (esFoto(c) ? anandaClaseVerGrande(c.id) : window.open(c.url, "_blank", "noopener")) })) },
+    ...Object.fromEntries(SECCIONES.map(s => [s.clave, { nombre: s.emoji + " " + s.nombre, que: s.que, items: () => secLista(s).map(x => ({ titulo: x.titulo,
+      grupo: x.tema || "Otras", dato: [x.sub, x.tipo].filter(Boolean).join(" · "), texto: [x.tema, x.para, x.texto].join(" "), img: secLaminas(s, x)[0],
+      acciones: enTaller() ? [["Ver en movimiento", () => anandaSeccionVideo(s.clave, x.id)], ["Compartir", () => anandaSeccionCompartir(s.clave, x.id)]] : [],
+      abrir: () => anandaSeccionVer(s.clave, x.id) })) }])),
     frases: { nombre: "💬 Frases", soloTaller: true, items: () => frasesLista().map(f => ({ titulo: f.texto || "(vacía)", grupo: f.autor || "Sin autor",
       dato: [f.autor, f.obra].filter(Boolean).join(" · ") || "Sin autor ni obra", icono: "💬", abrir: () => anandaFraseEditar(f.id),
       acciones: [["Editar", () => anandaFraseEditar(f.id)], ["Borrar", siConfirma("frase-" + f.id, "la frase", () => anandaFraseBorrar(f.id))]] })) }
@@ -16374,7 +16539,7 @@ Inhalá contando cuatro y sostené cuatro."
 
   window.anandaBiblioteca = async function (tema) {
     if (!enTaller()) return;      /* pedido del 26/12/2026: el cliente no entra a todas, solo a la de hoy */
-    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar()]);
+    await Promise.all([jyCargar(), respCargar(), medCargar(), reikiCargar(), ...SECCIONES.map(secCargar)]);
     const todo = tema === "todo";
     bibTema = tema;
     bibCargar();
@@ -17477,14 +17642,14 @@ Inhalá contando cuatro y sostené cuatro."
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(arrancar, 900));
   else setTimeout(arrancar, 900);
 
-  if (SOLO_TIENDA) window.anandaTaller = { fraseDelDia, practicaDelDia, kriyas, kriyasVisibles, kriyaDelDia, clasesVisibles, claseDelDia, respDelDia, medDelDia, KRIYAS_SERIE };
+  if (SOLO_TIENDA) window.anandaTaller = { fraseDelDia, practicaDelDia, kriyas, kriyasVisibles, kriyaDelDia, clasesVisibles, claseDelDia, respDelDia, medDelDia, SECCIONES, secDelDia, KRIYAS_SERIE };
   else window.anandaTaller = { costoUnit, costoHoy, inventario, resumenMes, clientes, completarCostos, articulosSinCosto, totalConDesc, pintarVentas, vendedores, resumenVendedores, qrMatriz, qrSVG, textoArticulo, paramsBobina, resumenEnvios, modoEntrega, entregaHabitual, armarRespaldo, diasSinRespaldo, pendientes, buscarTodo, presus, totalPresu, textoPresu, tdDe, tdDeBase, paletaHueForge, materialDe, textoCatalogo, recetaEfectiva, recetaDe, insuDe, costoReceta, consumos, aplicarConsumo, nuevaVenta, resumenVenta, ventaDe, listaCompras, textoCompras, comprometido, colaImpresion, textoCola, horasTexto, articulosEtiqueta, filamentosCalc, recetaCalc, rolActual, coloresArt, coloresOfrecidos, sumaColores, textoColores, fraseDelDia, FRASES, practicas, practicasBase, practicaDelDia, textoPractica, practicaOn, minutosTexto, pintarYoga, frasesLista, frasesBase, textoFrase, CITAS, sorteoDelDia, barajada, arranqueVuelta, codigoTOTP, claveTOTP, base32aBytes, codeGsSeguro, probarCandado, estadoDobleFactor, escalaLetra, ESCALAS, leerMensajeWA, buscarArt, rendimiento, fallas, resumenFallas, costoFalla, textoPosteo, textoRinde, IG_YOGA, cuentaPosteo, marcaPosteo, tieneCuerpo, cuerpoConGracias, textoWA, PRACTICAS_WA, IG_PROFE, esDeProfe, NOMBRE_PROFE,
     textoParaBuscadores, textoPosteoArt, dibujarPosteoArt, plataArt,
     zonasEnvio, cuentasCarrito, linkMP, recargoTarjeta, ELEC,
     clases, clasesVisibles, tipoClase, pesoLindo, claseDelDia, esFoto, idDrive, fotoClase,
     armarZip, crc32, ARCHIVOS_APP,
     nivelBobina, bobinasDe, bobinasTexto, sugeridos, claveBob, gastoBobina,
-    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, respDelDia, medDelDia, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
+    kriyas, kriyasVisibles, kriyaDelDia, reponerHombros, respDelDia, medDelDia, SECCIONES, secDelDia, KRIYAS_SERIE, KD_ZONAS, fotoKriya, textoKriyaWA, vistaClienteHTML,
     traerYogaPublico, aplicarYogaPublico, leerYogaGuardado, YOGA_CACHE,
     imagenesDe, fotoDe, carruselHTML, ordenNatural };
 })();
