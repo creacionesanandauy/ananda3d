@@ -17630,13 +17630,15 @@ Inhalá contando cuatro y sostené cuatro."
     /* las posturas de descanso (la paz y el cocodrilo acostado) no van de madre ni de contra: no trabajan nada, son para descansar */
     const descanso = x => x.k === "paz" || x.k === "coc" && x.f === "paz";
     const TODAS = Object.values(P), DE_CLASE = TODAS.filter(x => !descanso(x)), DE_TANDA = TODAS.filter(x => !descanso(x) || x.E.length);
+    /* de riesgo para el cuello (el mentón al piso): no se sugiere nunca sola. Se ve en «Ver las asanas» y se usa solo si se elige a mano desde su ficha */
+    const riesgo = x => x.k === "men", callada = (x, p) => riesgo(x) && !(p && riesgo(p));
     /* el motivo que ya trae el compendio para ese enlace; si no está o no lo confirma, vale el que se dedujo acá */
     const motivo = (p, tipo, id, pq) => { const e = p.enb && p.enb[tipo] && p.enb[tipo][id]; return e && e[0] && e[1] ? [e[1]] : pq; };
     /* por qué el manual no la usa de madre en la vinyasa básica ("" si la usa) */
     const fuera = x => x.lat ? "lateralización" : x.rot ? "rotación" : x.f === "baston" ? "figura a 90°" : x.f === "paz" && !x.col ? "figura neutra" : "";
     const choca = (x, cui) => (cui || []).map(k => CUIDADOS[k]).filter(Boolean)
       .map(c => { const r = x.cn.find(y => c[1].test(y[1])); return r ? [c[0], r[1]] : null; }).filter(Boolean);
-    const invertida = x => ["vela", "arado", "paro_cabeza", "paro_manos", "escorpion", "perro", "delfin", "ciguena"].includes(x.k) && !["esc_piso", "delfin_plano"].includes(x.id);
+    const invertida = x => ["vela", "arado", "paro_cabeza", "paro_manos", "escorpion", "perro", "delfin", "ciguena", "plu", "men"].includes(x.k) && !["esc_piso", "delfin_plano"].includes(x.id);
 
     /* cuánto sirve una postura para el objetivo: 0 = no sirve. lado 1 = concentra (tonifica), -1 = expande (elonga) */
     function sirve(x, cfg, lado) {
@@ -17661,7 +17663,7 @@ Inhalá contando cuatro y sostené cuatro."
       const s = sentido(cfg), max = NIVEL[cfg.max] || 3;
       return DE_CLASE.map(x => {
         let v = sirve(x, cfg, s);
-        if (!v || (cfg.sello && x.f !== cfg.sello) || (cfg.apoyo && x.apo !== cfg.apoyo) || x.niv > max) return null;
+        if (!v || callada(x) || (cfg.sello && x.f !== cfg.sello) || (cfg.apoyo && x.apo !== cfg.apoyo) || x.niv > max) return null;
         if (cfg.obj === "sistemas" && !(s > 0 ? x.T : x.E).length) return null;
         const fb = fuera(x), ch = choca(x, cfg.cuidar);
         v += (x.p ? 3 : 0) + (x.niv === 2 ? 1.5 : x.niv === 3 ? .5 : 0) - (fb && cfg.obj !== "equilibrio" ? 4 : 0) - ch.length * 3 + (x.o === "n" ? 1 : 0)
@@ -17673,9 +17675,9 @@ Inhalá contando cuatro y sostené cuatro."
     /* la contra: lo contrario en los mismos músculos o en la misma articulación, sin saltar de apoyo si se puede */
     function contras(m, cfg) {
       const s = sentido(cfg), max = NIVEL[cfg.max] || 3, musc = s > 0 ? m.T : m.E, enl = (m.enl && m.enl.contra) || [], ficha = m.fc || [];
-      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && DE_CLASE.some(x => x.id !== m.id && x.niv <= max && !(x.k === m.k && x.col === m.col) && sirve(x, cfg, -s));
+      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && DE_CLASE.some(x => x.id !== m.id && !callada(x) && x.niv <= max && !(x.k === m.k && x.col === m.col) && sirve(x, cfg, -s));
       return DE_CLASE.map(x => {
-        if (x.id === m.id || x.k === m.k && x.col === m.col || x.niv > max) return null;
+        if (x.id === m.id || callada(x) || x.k === m.k && x.col === m.col || x.niv > max) return null;
         const j = comun(musc, s > 0 ? x.E : x.T), g = sirve(x, cfg, -s), opuesta = m.col && x.col === -m.col, e = enl.indexOf(x.id);
         if (cfg.obj === "equilibrio" && x.eq) return null;
         if (hay ? !g : !j.length && !opuesta) return null;
@@ -17699,7 +17701,7 @@ Inhalá contando cuatro y sostené cuatro."
       const enl = (p.enl && p.enl.comp) || [];
       return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
-        if (x.id === p.id || x.apo !== p.apo || !(x.lat || x.rot || x.asim) || p.col && x.col === -p.col || x.niv > (NIVEL[cfg.max] || 3)) return null;
+        if (x.id === p.id || callada(x, p) || x.apo !== p.apo || !(x.lat || x.rot || x.asim) || p.col && x.col === -p.col || x.niv > (NIVEL[cfg.max] || 3)) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
         const v = (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.lat ? 5 : x.rot ? 2 : 1) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) + (sirve(x, cfg, lado) ? 2 : 0) - Math.max(0, x.niv - p.niv) * 2.5 - choca(x, cfg.cuidar).length * 1.5 - (deCostado(x) !== deCostado(p) ? 6 : 0) + (e >= 0 ? 20 - e : 0);
         return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "comp", x.id, [x.lat ? "lleva la postura hacia un costado" : x.rot ? "suma rotación" : "trabaja un lado por vez"]).concat(x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
@@ -17709,7 +17711,7 @@ Inhalá contando cuatro y sostené cuatro."
       const enl = (p.enl && p.enl.prep) || [];
       return DE_TANDA.map(x => {
         const e = enl.indexOf(x.id);
-        if (x.id === p.id || x.id === sin || x.apo !== p.apo || (x.lat || x.rot) && !(p.lat || p.rot) && e < 0 || p.col && x.col === -p.col || x.niv > p.niv) return null;
+        if (x.id === p.id || callada(x, p) || x.id === sin || x.apo !== p.apo || (x.lat || x.rot) && !(p.lat || p.rot) && e < 0 || p.col && x.col === -p.col || x.niv > p.niv) return null;
         const j = comun(lado > 0 ? p.T : p.E, lado > 0 ? x.T : x.E);
         const v = (x.niv < p.niv ? 5 : 0) + (x.f === p.f ? 6 : 0) + (x.k === p.k ? 4 : 0) + (x.col === p.col ? 2 : 0) + Math.min(j.length, 3) * 1.2 + (sirve(x, cfg, lado) ? 2 : 0) - (x.asim ? 2 : 0) - choca(x, cfg.cuidar).length * 1.5 - (deCostado(x) !== deCostado(p) ? 6 : 0) + (e >= 0 ? 20 - e : 0);
         return { x, v, ch: choca(x, cfg.cuidar), org: e >= 0 ? p.enl.m : "m", pq: motivo(p, "prep", x.id, []).concat(x.niv < p.niv ? "más suave que la que prepara" : "misma intensidad: hacela con menos recorrido", x.f === p.f ? "mismo sello" : "otro sello, mismo apoyo") };
@@ -17775,6 +17777,7 @@ Inhalá contando cuatro y sostené cuatro."
         [libre(ti), libre(ti) ? "Intermedia: neutra, no comparte sello" : "Intermedia: comparte figura con una de las tandas"]
       ];
       if (m.dobla && !c.dobla) reglas.push([false, "Rodillas: la madre las lleva flexionadas y la contra no"]);
+      if ([m, c].some(riesgo)) reglas.push([false, "Riesgo para el cuello: solo con un profesor al lado y con años de práctica"]);
       return { cfg, m, c, tm, tc, primera, segunda, inter: INTER[ti.p.apo], infoContra: info, chMadre: choca(m, cfg.cuidar), ch: sinergia, chOrg, kr, reglas, t: tiempos(cfg.min, cfg.obj === "pranica"), madrePrimero: s > 0 };
     }
 
