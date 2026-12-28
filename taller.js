@@ -18049,7 +18049,7 @@ Inhalá contando cuatro y sostené cuatro."
       .ac .ac-m[aria-pressed="true"] { border-color:#c084fc; background:#3b0764; }
       .ac-fig { background:#f6e9f4; border-radius:.8rem; display:flex; align-items:center; justify-content:center; gap:4%; overflow:hidden; }
       .ac-fig img { max-width:100%; max-height:100%; object-fit:contain; min-width:0; }
-      .ac-fig img:not([src]) { visibility:hidden; }
+      .ac-fig img:not([src]) { visibility:hidden; } .ac .ac-tarj .ac-fig > img { width:100%; height:100%; }
       .ac-fig img.ac-esp { transform:scaleX(-1); }
       .ac .ac-m .ac-fig { flex:none; width:100%; height:112px; padding:.3rem; }
       .ac .ac-m b { display:block; font-size:.92rem; line-height:1.25; margin-top:.4rem; }
@@ -18171,7 +18171,8 @@ Inhalá contando cuatro y sostené cuatro."
         #acHoja h1 { font-size:18pt; font-weight:800; } #acHoja h2 { font-size:13pt; font-weight:800; color:#6a1fa8; border-bottom:1px solid #6a1fa8; margin:5mm 0 2mm; break-after:avoid; }
         #acHoja .h-p { display:grid; grid-template-columns:38mm 1fr; gap:4mm; break-inside:avoid; margin-bottom:3mm; }
         #acHoja .h-p .ac-fig { height:28mm; background:#fff; border:1px solid #ddd; } #acHoja .ac-fig img { max-height:26mm; }
-        #acHoja .h-p .ac-fig.ac-figkr { height:auto; } #acHoja .ac-kr { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+        #acHoja .h-p .ac-fig.ac-figkr { height:auto; }
+        #acHoja .h-tira { display:grid; grid-template-columns:1fr 1fr; gap:1mm; align-content:start; } #acHoja .h-p .h-tira .ac-fig { height:19mm; } #acHoja .ac-kr { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
         #acHoja .h-des .ac-paso { display:grid; grid-template-columns:38mm 1fr; gap:4mm; break-inside:avoid; margin:2mm 0; } #acHoja .h-des .ac-paso.ac-sola { display:block; } #acHoja .h-des .ac-fig { height:28mm; background:#fff; border:1px solid #ddd; } #acHoja .ac-n, #acHoja .ac-et, #acHoja .ac-rol { font-weight:700; } #acHoja .h-des li { margin-left:5mm; list-style:disc; } #acHoja .ac-tabla { width:100%; border-collapse:collapse; } #acHoja .ac-tabla th, #acHoja .ac-tabla td { border:1px solid #ccc; padding:1.5mm 2mm; text-align:left; vertical-align:top; } #acHoja .ac-tabla th { width:42mm; }
         #acHoja .h-r { font-size:9pt; font-weight:700; color:#6a1fa8; } #acHoja .h-n { font-weight:800; } #acHoja .h-s { font-size:9.5pt; }
         @page { size:A4; margin:12mm; }
@@ -18434,7 +18435,7 @@ Inhalá contando cuatro y sostené cuatro."
   const acPartesDe = () => acConTextos(acEsCiclo() ? AC.ci.des : acDesarrollo(AC.clase));
   const acMinutos = () => acEsCiclo() ? AC.ci.min : AC.cfg.min;
   const acFigsHTML = p => p.dib ? `<div class="ac-fig ac-dib">${p.dib}</div>` : p.kr ? `<div class="ac-fig ac-figkr"><div class="ac-kr" role="img" aria-label="${esc(p.n)}" style="background-image:url('kriyas/carrusel/${esc((SERIE_CARRUSEL[p.kr] || [""])[0])}/01.jpg')"></div></div>`
-    : p.tira ? `<div class="ac-tira9">${p.tira.map(i => acImg(i, "")).join("")}</div>`
+    : p.tira ? `<div class="ac-tira9"${p.tira.length < 9 ? ` style="grid-template-columns:repeat(${p.tira.length > 4 ? Math.ceil(p.tira.length / 2) : p.tira.length},1fr)"` : ""}>${p.tira.map(i => acImg(i, "")).join("")}</div>`
     : p.figs.length ? `<div class="ac-fig">${p.figs.map(f => f[0] === "=" ? acImg(f.slice(1), "el otro lado", true) : acImg(f, p.n)).join("")}</div>` : "";
 
   function acPasoHTML(p, i) {
@@ -18626,6 +18627,8 @@ Inhalá contando cuatro y sostené cuatro."
   const acPlano = h => acEntidades(acLimpio(h.replace(/<button.*?<\/button>|<svg.*?<\/svg>/gs, "").replace(/<br>/g, "\n").replace(/<li>/g, "\n• ").replace(/<\/th>/g, ": ").replace(/<\/td>(?=<td)/g, ": ").replace(/<\/(p|tr|ul|h2|div)>/g, "\n"))).replace(/\n\s*\n/g, "\n").trim();
   const acDeHTML = (h, salto) => acEntidades(String(h || "").replace(/<br>/g, salto || "\n").replace(/<[^>]+>/g, ""));
   const acTextoDe = (p, salto) => p.x || p.html ? acDeHTML(p.tx, salto) : String(p.tx || "");
+  /* la atención, la mantención y la salida, para el texto y el papel */
+  const acAlgoMas = p => (p.fin ? [["Mantención", `${p.t}. La atención en ${acDeHTML(p.at, " ")}`], ...p.fin] : p.at ? [["Atención", acDeHTML(p.at, " ")]] : []);
   /* de lo que él escribe a la pantalla, con el inhalo y el exhalo en su color */
   const acAHTML = t => esc(t.trim()).replace(/\b(inhalo|exhalo)\b/gi, m => `<b class="${m[0].toLowerCase()}">${m}</b>`).replace(/\n/g, "<br>");
 
@@ -18666,7 +18669,7 @@ Inhalá contando cuatro y sostené cuatro."
     });
     /* los minutos de cada fase van en su primer paso, y la vinyasa se numera de nuevo */
     let fase = "", n = 0;
-    L.forEach(p => { p.min = p.fase !== fase ? min[p.fase] || 0 : 0; fase = p.fase; if (ciclo) p.nro = /^La vinyasa/.test(p.fase) ? ++n : 0; });
+    L.forEach(p => { p.min = p.fase !== fase ? min[p.fase] || 0 : 0; fase = p.fase; if (ciclo) p.nro = AC.ci.x.vid || /^La vinyasa/.test(p.fase) ? ++n : 0; });
     return L;
   }
 
@@ -18780,6 +18783,7 @@ Inhalá contando cuatro y sostené cuatro."
   const acTipoClase = () => {
     if (!acEsCiclo()) return AC_TIPO[AC.cfg.obj];
     const x = AC.ci.x, t = x.t.toLowerCase();
+    if (x.vid) return /chakra|kundalini|astros/i.test(x.z) ? "pran" : /digestivo|desintox/i.test(x.z) ? "sis" : "art";
     return /pránic|integración|cierre/.test(t) ? "pran" : x.c === 3 ? "sis" : /^articular/.test(t) ? "art" : /tonific/.test(t) ? "ton" : "elo";
   };
   const acRolTiempo = p => p.kr || /riya/.test(p.fase) && !/amayama/.test(p.fase + p.rol) ? /articular|entrada/i.test(p.fase + p.rol) ? "kart" : "kmus"
@@ -18802,13 +18806,13 @@ Inhalá contando cuatro y sostené cuatro."
     return r;
   }
   function acTiemposHTML() {
-    const t = acTipoClase(), N = acMinutos(), T = AC.D.tie, m = T.m.fase[t], c = T.c.fase[t] || {}, r = acReparto(N), corta = r.vin < 15, van = new Set(AC.pasos.map(acRolTiempo));
+    const t = acTipoClase(), N = acMinutos(), T = AC.D.tie, m = T.m.fase[t], c = T.c.fase[t] || {}, r = N ? acReparto(N) : {}, corta = N && r.vin < 15, van = new Set(AC.pasos.map(acRolTiempo));
     const FASE = [["samayama", "Samayama"], ["art", "Kriyas articulares"], ["musc", t === "pran" ? "Kriya pránica" : "Kriyas musculares o del sistema"], ["vin", "Vinyasa"], ["compe", "Compensatoria"], ["sama", "Sama, la relajación"], ["dhyana", "Dhyana, la meditación"]];
     const ROL = [["prep", "Preparatorias"], ["comp", "Complementarias"], ["prk", "Pranakriyasanas"], ["madre", "Postura madre"], ["inter", "Intermedia"], ["contra", "Contrapostura"], ["compe", "Compensatoria"], ["kart", "Cada kriya articular"], ["kmus", "Cada kriya muscular o del sistema"], ["enlace", "Enlaces"]];
     const fila = (n, L) => `<tr><th scope="row">${n}</th><td>${L.filter(Boolean).join("<br>")}</td></tr>`, usa = L => L.map(q => typeof q[0] === "number" ? q[0] + " min" : q[0]).join(", ");
-    return `<p>Tu clase dura <b>${N} minutos</b>. ${m ? "Los manuales dan los minutos para una clase de 70" : "Los manuales no reparten los minutos de una clase por sistemas: van los de tus clases del ciclo 3"}. «Tus clases» es lo que más se repite en tus ${T.c.n[t]} clases ${AC_TIPO_N[t]} de los ciclos.</p>
+    return `<p>${N ? `Tu clase dura <b>${N} minutos</b>.` : `${AC.ci.x.audio ? "La grabación" : "El video"} no dice cuánto dura la clase. Si le ponés los minutos al guardarla, acá aparece cuánto darle a cada parte.`} ${m ? "Los manuales dan los minutos para una clase de 70" : "Los manuales no reparten los minutos de una clase por sistemas: van los de tus clases del ciclo 3"}. «Tus clases» es lo que más se repite en tus ${T.c.n[t]} clases ${AC_TIPO_N[t]} de los ciclos.</p>
       ${corta ? `<p class="ac-alerta">En ${N} minutos no entran todas las partes con la relajación completa. Conviene una clase más larga o sacar kriyas.</p>` : ""}
-      <p class="ac-et" style="margin-top:.8rem">Cada parte de la clase</p><table class="ac-tabla ac-tiempos">${FASE.map(([k, n]) => (m && m[k] || c[k] || r[k]) ? fila(n, [!corta && r[k] ? `<b>Para la tuya: ${r[k]} min</b>` : "", m && m[k] ? `Manuales: ${m[k]} min` : "", c[k] && c[k][0] >= 20 ? `Tus clases: ${usa(c[k][1].slice(0, 2))}` : ""]) : "").join("")}</table>
+      <p class="ac-et" style="margin-top:.8rem">Cada parte de la clase</p><table class="ac-tabla ac-tiempos">${FASE.map(([k, n]) => (m && m[k] || c[k] && (N || c[k][0] >= 20) || r[k]) ? fila(n, [!corta && r[k] ? `<b>Para la tuya: ${r[k]} min</b>` : "", m && m[k] ? `Manuales: ${m[k]} min` : "", c[k] && c[k][0] >= 20 ? `Tus clases: ${usa(c[k][1].slice(0, 2))}` : ""]) : "").join("")}</table>
       <p class="ac-et" style="margin-top:.8rem">Cada postura y cada kriya</p><table class="ac-tabla ac-tiempos">${ROL.filter(([k]) => van.has(k)).map(([k, n]) => fila(n, [acManual(k) ? `Manuales: ${esc(acManual(k))}` : "", acEnClases(k)[1].length ? `Tus clases: ${esc(usa(acEnClases(k)[1]))}` : ""])).join("")}</table>
       ${acLi(T.m.notas.map(esc))}<p class="ac-nota">En «Editar», dentro de cada paso, tocás el tiempo sugerido y queda puesto.</p>`;
   }
@@ -18819,15 +18823,32 @@ Inhalá contando cuatro y sostené cuatro."
      Se leen de las mismas láminas de la base de conocimiento (base/c/): el texto y los dibujos son los de siempre.
      AC.D.cic dice qué asana de la base es cada dibujo; con ~ es parecida. Lo que él cambia se guarda aparte. */
 
-  const acCicNombre = x => `Ciclo ${x.c} · Clase ${x.n}: ${x.t}`;
+  const acCicNombre = x => x.vid ? `Clase de los videos ${x.n}: ${x.t}` : `Ciclo ${x.c} · Clase ${x.n}: ${x.t}`;
   const acSinCuenta = t => t.replace(/\s*\(\d+ de \d+\)$/, "");
+
+  /* las 38 clases de los videos: ya vienen en pasos (videos.bin, lo arma armar.py). Se bajan recién acá */
+  async function acVideos() {
+    await acDatos();
+    if (!AC.videos) AC.videos = await bcAbrir("a/videos.bin", AC.D.v.videos, AC.llave, true);
+    return AC.videos;
+  }
+  const acClaseDe = a => BC.indice.clases.find(y => y.a === a) || (AC.videos || []).find(y => y.a === a);
+  /* una clase original, en pasos y partes */
+  async function acOriginal(a) {
+    if (a.indexOf("v/") === 0) { const x = (await acVideos()).find(y => y.a === a); return x && { x, base: x.base, des: x.des, min: 0 }; }
+    const x = BC.indice.clases.find(y => y.a === a);
+    if (!x) return null;
+    const d = await bcAbrir(x.a, x.v, bcLlave(), true);
+    return Object.assign({ x, d }, acLeerCiclo(d));
+  }
 
   function acCiclosHTML() {
     if (!BC.indice) { bcIndice(bcLlave()).then(() => { if (AC.vista === "ciclos") acPintar(); }).catch(() => { const h = el("acHallo"); if (h) h.innerHTML = `<p>No se pudieron abrir las clases. Fijate si tenés internet.</p><button type="button" class="ac-b" style="margin-top:.8rem" onclick="acPintar()">Probar de nuevo</button>`; }); return `<div id="acHallo"><p>Abriendo las clases…</p></div>`; }
     const c = AC.ciclo || 1;
-    return `<p class="ac-baja">${c === 4 ? "Las clases que creás y tus versiones de las de los ciclos. Se abren desde cualquier aparato tuyo." : "Las clases del ciclo, desarrolladas como las que creás acá. Si cambiás algo, guardala: tu versión va a «Clases varias»."}</p>
+    if (c === 4 && !AC.videos && !AC.sinVideos) acVideos().catch(e => { console.warn("videos:", e); AC.sinVideos = 1; }).then(() => { if (AC.vista === "ciclos" && AC.ciclo === 4) acPintar(); });
+    return `<p class="ac-baja">${c === 4 ? "Las clases que guardás y las que salieron de los videos. Si cambiás una de los videos, se guarda tu versión aparte." : "Las clases del ciclo, desarrolladas como las que creás acá. Si cambiás algo, guardala: tu versión va a «Clases varias»."}</p>
       <div class="ac-fichas" style="margin:.7rem 0">${[1, 2, 3].map(k => `<button type="button" class="ac-b" aria-pressed="${k === c}" onclick="acCicloLista(${k})">Ciclo ${k}</button>`).join("")}<button type="button" class="ac-b" aria-pressed="${c === 4}" onclick="acCicloLista(4)">Clases varias${(AC.lista || []).length ? ` (${AC.lista.length})` : ""}</button></div>
-      ${acColoresHTML()}<input type="search" autocomplete="off" aria-label="Buscar una clase" placeholder="Buscar: hombros, digestivo, pránica, 23" value="${esc(AC.buscaCi || "")}" oninput="acBuscarCiclo(this.value)">
+      ${acColoresHTML()}<input type="search" autocomplete="off" aria-label="Buscar una clase" placeholder="Buscar: ${c === 4 ? "hígado, bastón, luna, 23" : "hombros, digestivo, pránica, 23"}" value="${esc(AC.buscaCi || "")}" oninput="acBuscarCiclo(this.value)">
       <div id="acHallo" style="margin-top:.8rem">${acCiclosLista()}</div>`;
   }
   function acCiclosLista() {
@@ -18844,12 +18865,13 @@ Inhalá contando cuatro y sostené cuatro."
   /* un color por tipo de clase; el nombre va siempre escrito, así no depende solo del color */
   const AC_COLORES = [["pran", "Pránica", "#c084fc", /pránic/i], ["int", "Integración", "#fde68a", /integración|cierre/i], ["ton", "Tonificación", "#fb923c", /tonific/i], ["con", "Concentrar", "#fb923c", /concentrar/i], ["elo", "Elongación", "#2dd4bf", /elongaci/i], ["dre", "Drenar y abrir", "#2dd4bf", /drenar|abrir/i], ["giro", "Extensión y torsión", "#f472b6", /giro|rotación|torsión/i], ["exp", "Exprimir y soltar", "#f472b6", /exprimir/i], ["ext", "Extensión", "#facc15", /extensi/i], ["fle", "Flexión", "#60a5fa", /flexi/i], ["bom", "Bombeo", "#60a5fa", /bombeo/i], ["equ", "Equilibrio", "#a3e635", /equilibrio/i]];
   const acColorDe = t => AC_COLORES.find(c => c[3].test(t)) || AC_COLORES[1];
-  const acColor = x => acColorDe(x.t);
-  const acColorGuardada = x => { const y = x.cic && BC.indice.clases.find(q => q.a === x.cic); return y ? acColor(y) : acColorDe({ pranica: "pránica", tonificar: "tonificación", elongar: "elongación", flexion: "flexión", extension: "extensión", equilibrio: "equilibrio" }[x.cfg.obj] || (x.cfg.modo === "abrir" ? "abrir" : "concentrar")); };
+  const AC_GRUPOS = [["v1", "Sistema digestivo", "#60a5fa"], ["v2", "Recetas de energía", "#fb923c"], ["v3", "Desintoxicación", "#2dd4bf"], ["v4", "Yoga para deportistas", "#a3e635"], ["v5", "Kundalini", "#f472b6"], ["v6", "Los astros", "#facc15"], ["v7", "Con elementos", "#fde68a"], ["v8", "Clases de chakras", "#c084fc"]];
+  const acColor = x => x.vid ? AC_GRUPOS.find(c => x.z.indexOf(c[1]) === 0) || AC_GRUPOS[7] : acColorDe(x.t);
+  const acColorGuardada = x => { const y = x.cic && acClaseDe(x.cic); return y ? acColor(y) : acColorDe({ pranica: "pránica", tonificar: "tonificación", elongar: "elongación", flexion: "flexión", extension: "extensión", equilibrio: "equilibrio" }[x.cfg.obj] || (x.cfg.modo === "abrir" ? "abrir" : "concentrar")); };
   const acColoresHTML = () => {
-    if (AC.ciclo === 4) return "";
-    const hay = new Set(BC.indice.clases.filter(x => x.c === (AC.ciclo || 1)).map(x => acColor(x)[0]));
-    return `<div class="ac-colores" role="group" aria-label="Filtrar por tipo de clase">${AC_COLORES.filter(c => hay.has(c[0])).map(c => `<button type="button" style="--c:${c[2]}" aria-pressed="${AC.color === c[0]}" onclick="acFiltrarColor('${c[0]}')">${esc(c[1])}</button>`).join("")}</div>`;
+    const hay = new Set((AC.ciclo === 4 ? AC.videos || [] : BC.indice.clases.filter(x => x.c === (AC.ciclo || 1))).map(x => acColor(x)[0]));
+    if (!hay.size) return "";
+    return `<div class="ac-colores" role="group" aria-label="Filtrar por tipo de clase">${(AC.ciclo === 4 ? AC_GRUPOS : AC_COLORES).filter(c => hay.has(c[0])).map(c => `<button type="button" style="--c:${c[2]}" aria-pressed="${AC.color === c[0]}" onclick="acFiltrarColor('${c[0]}')">${esc(c[1])}</button>`).join("")}</div>`;
   };
   window.acFiltrarColor = c => { AC.color = AC.color === c ? "" : c; acRepintar(); };
   /* la tarjeta baja su clase recién al abrirse */
@@ -18858,9 +18880,9 @@ Inhalá contando cuatro y sostené cuatro."
     if (!e.open || caja.firstChild) return;
     caja.innerHTML = `<p class="ac-nota">Abriendo…</p>`;
     try {
-      const x = BC.indice.clases.find(y => y.a === a), d = await bcAbrir(x.a, x.v, bcLlave(), true), { base, des, min } = acLeerCiclo(d), ob = des.find(p => p.id === "cobj");
-      caja.innerHTML = `<p class="ac-nota">${min} minutos · Contrapostura: ${esc(AC.D.tar[a][1])}</p><div class="ac-des">${ob ? ob.h : ""}</div>
-        ${acPartes(base).map(v => `<p class="ac-et" style="margin-top:.7rem">${esc(v.f)}</p>${v.L.map(([p]) => `<div class="ac-ren"><span class="ac-fig ac-dib">${p.dib}</span><span><b>${esc(p.n)}</b><small>${esc(p.rol === v.f ? "" : p.rol)}${p.t ? (p.rol === v.f ? "" : " · ") + esc(p.t) : ""}</small></span></div>`).join("")}`).join("")}
+      const { x, base, des, min } = await acOriginal(a), ob = des.find(p => p.id === "cobj"), contra = x.vid ? x.contra : AC.D.tar[a][1];
+      caja.innerHTML = `<p class="ac-nota">${[min ? min + " minutos" : "", contra ? "Contrapostura: " + esc(contra) : ""].filter(Boolean).join(" · ")}</p><div class="ac-des">${ob ? ob.h : ""}</div>
+        ${acPartes(base).map(v => `<p class="ac-et" style="margin-top:.7rem">${esc(v.f)}</p>${v.L.map(([p]) => `<div class="ac-ren"><span class="ac-fig ${p.dib ? "ac-dib" : ""}">${p.dib || acImg((p.tira || p.figs)[0], "")}</span><span><b>${esc(p.n)}</b><small>${esc(p.rol === v.f ? "" : p.rol)}${p.t ? (p.rol === v.f ? "" : " · ") + esc(p.t) : ""}</small></span></div>`).join("")}`).join("")}
         <div class="ac-acc" style="margin-top:.8rem"><button type="button" class="ac-b ac-fuerte" onclick="acCiclo('${esc(a)}')">Abrir completa y editar</button><button type="button" class="ac-b" onclick="acCiclo('${esc(a)}').then(acPresentar)">▶ Dar la clase</button></div>`;
       acCargarFigs(caja);
     } catch (z) { console.warn("tarjeta:", z); caja.innerHTML = `<p class="ac-nota">No se pudo abrir. Cerrala y tocala de nuevo cuando tengas internet.</p>`; setTimeout(() => { if (!e.open) caja.innerHTML = ""; }, 0); e.addEventListener("toggle", () => { caja.innerHTML = ""; }, { once: true }); }
@@ -18868,10 +18890,22 @@ Inhalá contando cuatro y sostené cuatro."
   /* las guardadas: las que él crea y sus versiones de las de los ciclos */
   function acVariasLista(p, sin) {
     if (AC.trabada) return `<p class="ac-nota">Hay clases guardadas que esta llave no abre. No se tocan.</p>`;
-    const de = x => { const y = x.cic && BC.indice.clases.find(q => q.a === x.cic); return y ? `Tu versión de la clase ${y.n} del ciclo ${y.c}` : "Creada por vos"; };
+    const de = x => { const y = x.cic && BC.indice.clases.find(q => q.a === x.cic); return x.cic && x.cic[0] === "v" ? `Tu versión de la clase ${Number(x.cic.slice(2))} de los videos` : y ? `Tu versión de la clase ${y.n} del ciclo ${y.c}` : "Creada por vos"; };
     const L = (AC.lista || []).filter(x => p.every(w => sin(x.n + " " + de(x)).includes(w)));
-    return L.map(x => acFilaGuardada(x, de(x) + " · ")).join("") || ((AC.lista || []).length ? `<p class="ac-nota">Ninguna clase guardada tiene eso.</p>` : `<p>Todavía no guardaste ninguna. Creá una clase o abrí una de los ciclos, cambiale lo que quieras y tocá «Guardar».</p><button type="button" class="ac-b ac-fuerte" style="margin-top:.8rem" onclick="acNueva()">Crear una clase</button>`);
+    const guardadas = L.map(x => acFilaGuardada(x, de(x) + " · ")).join("") || ((AC.lista || []).length ? `<p class="ac-nota">Ninguna clase guardada tiene eso.</p>` : `<p>Todavía no guardaste ninguna. Creá una clase o abrí una de los ciclos o de los videos, cambiale lo que quieras y tocá «Guardar».</p><button type="button" class="ac-b ac-fuerte" style="margin-top:.8rem" onclick="acNueva()">Crear una clase</button>`);
+    return (AC.color ? "" : `<p class="ac-et">Guardadas por vos</p>${guardadas}`) + acVideosLista(p, sin);
   }
+  function acVideosLista(p, sin) {
+    if (!AC.videos) return `<p class="ac-et" style="margin-top:1.4rem">De los videos</p><p class="ac-nota">${AC.sinVideos ? "No se pudieron abrir. Fijate si tenés internet." : "Abriendo las clases de los videos…"}</p>${AC.sinVideos ? `<button type="button" class="ac-b" onclick="acVideosOtraVez()">Probar de nuevo</button>` : ""}`;
+    const L = AC.videos.filter(x => (!AC.color || acColor(x)[0] === AC.color) && p.every(w => /^\d+$/.test(w) ? x.n === Number(w) : sin([x.t, x.z, x.s, x.o, x.contra, ...x.base.map(q => q.n)].join(" ")).includes(w)));
+    let grupo = "";
+    return `<p class="ac-et" style="margin-top:1.4rem">De los videos (${L.length})</p>` + L.map((x, i) => {
+      const t = x.z !== grupo ? `${i ? "</div>" : ""}<p class="ac-et" style="margin-top:1rem">${esc(x.z)}</p><div class="ac-tarjs">` : "", c = acColor(x);
+      grupo = x.z;
+      return `${t}<details class="ac-tarj" style="--c:${c[2]}" data-a="${esc(x.a)}" ontoggle="acTarjeta(this)"><summary><span class="ac-fig">${acImg(x.cara, "")}</span><span class="ac-tj"><em>${x.n}${x.audio ? " · Solo audio" : ""}</em><b>${esc(x.t)}</b><small>${esc(x.s)}${x.o ? ` <b>${esc(x.o)}.</b>` : ""}</small></span></summary><div class="ac-tarj-c"></div></details>`;
+    }).join("") + (L.length ? "</div>" : `<p class="ac-nota">Ninguna clase de los videos tiene eso.</p>`);
+  }
+  window.acVideosOtraVez = () => { AC.sinVideos = 0; acPintar(); };
   window.acCicloLista = c => { AC.ciclo = c; AC.color = ""; acPintar(); };
   window.acBuscarCiclo = t => { AC.buscaCi = t; el("acHallo").innerHTML = acCiclosLista(); acCargarFigs(el("acHallo")); };
 
@@ -18880,10 +18914,9 @@ Inhalá contando cuatro y sostené cuatro."
     try {
       await acDatos();
       await bcIndice(bcLlave());
-      const x = BC.indice.clases.find(y => y.a === a);
+      const o = await acOriginal(a), x = o && o.x;
       if (!x) return;
-      const d = await bcAbrir(x.a, x.v, bcLlave(), true);
-      AC.ci = Object.assign({ x, d, cam: guardada ? Object.assign({}, guardada.cam) : {}, id: guardada ? guardada.id : "", nombre: guardada ? guardada.n : "" }, acLeerCiclo(d), guardada ? { ed: guardada.ed ? JSON.parse(JSON.stringify(guardada.ed)) : null, min: guardada.cfg.min } : {});
+      AC.ci = Object.assign({ cam: guardada ? Object.assign({}, guardada.cam) : {}, id: guardada ? guardada.id : "", nombre: guardada ? guardada.n : "" }, o, guardada ? { ed: guardada.ed ? JSON.parse(JSON.stringify(guardada.ed)) : null, min: guardada.cfg.min || 0 } : {});
       AC.ciclo = x.c; AC.vista = "ciclo"; AC.partesCi = null;
       if (!AC.lista) await acLeer();
       acPintar(); window.scrollTo(0, 0);
@@ -18927,7 +18960,7 @@ Inhalá contando cuatro y sostené cuatro."
     return B.map((p, i) => {
       const par = /^Complementaria izquierda/.test(p.rol) && B[i - 1] && /^Complementaria derecha/.test(B[i - 1].rol) && ci.cam[B[i - 1].ci], q = ci.cam[p.ci] || par;
       if (!q) return Object.assign({}, p, p.cual ? { x: M.P[p.cual] } : {});
-      const o = { nota: "Cambiada por vos. En la clase original: " + p.n + ".", cambiada: 1, dib: "", sin: p.sin };
+      const o = { nota: "Cambiada por vos. En la clase original: " + p.n + ".", cambiada: 1, dib: "", tira: null, figs: [], at: "", sin: p.sin };
       if (q.slice(0, 2) === "k:") { const k = KRIYAS_SERIE.find(z => z.id === q.slice(2)); return k ? Object.assign({}, p, o, { kr: k.id, n: k.titulo, tx: "", sin: [], t: "7 o 9 repeticiones" }) : p; }
       const x = M.P[q];
       if (!x) return p;
@@ -18944,16 +18977,16 @@ Inhalá contando cuatro y sostené cuatro."
     const ci = AC.ci, x = ci.x;
     AC.pasos = acEditados(acCicPasos());
     const des = acPartesDe().concat(acParteTiempos());
-    const abierta = (id, si) => (AC.partesCi || (AC.partesCi = ["cobj"].concat(acPartes(AC.pasos).map(v => v.f).filter(f => /^La vinyasa/.test(f))))).includes(id);
-    const heroe = (r, et) => { const p = AC.pasos.find(q => q.rol === r); return p ? `<button type="button" class="ac-heroe" onclick="${p.x ? `acFichaAsana('${p.x.id}')` : `acIrAlPaso('${p.k}')`}"><span class="ac-fig ${p.dib ? "ac-dib" : ""}">${p.dib || acImg(p.figs[0], p.n)}</span><span><small>${et}</small><b>${esc(p.n)}</b><u>${p.x ? p.cerca ? "Ver ficha parecida" : "Ver ficha" : "Ver el paso"}</u></span></button>` : ""; };
+    const abierta = (id, si) => (AC.partesCi || (AC.partesCi = ["cobj"].concat(acPartes(AC.pasos).map(v => v.f).filter(f => x.vid ? !/^(Kriya|Técnicas|Cierre)/.test(f) : /^La vinyasa/.test(f))))).includes(id);
+    const heroe = (r, et) => { const p = AC.pasos.find(q => q.rol === r); return p ? `<button type="button" class="ac-heroe" onclick="${p.x ? `acFichaAsana('${p.x.id}')` : `acIrAlPaso('${p.k}')`}"><span class="ac-fig ${p.dib ? "ac-dib" : ""}">${p.dib || acImg((p.tira || p.figs)[0], p.n)}</span><span><small>${et}</small><b>${esc(p.n)}</b><u>${p.x ? p.cerca ? "Ver ficha parecida" : "Ver ficha" : "Ver el paso"}</u></span></button>` : ""; };
     const caja = d => `<details class="ac-parte" ${abierta(d.id) ? "open" : ""} ontoggle="acParteCi('${d.id}',this.open)"><summary><span>${esc(d.t)}</span></summary><div class="ac-des">${d.h}${acBotonParte(d)}</div></details>`;
-    const i = BC.indice.clases.indexOf(x), ir = (k, t) => { const y = BC.indice.clases[k]; return y && y.c === x.c ? `<button type="button" class="ac-b" onclick="acCiclo('${esc(y.a)}')">${t}</button>` : "<span></span>"; };
+    const todas = x.vid ? AC.videos : BC.indice.clases, i = todas.indexOf(x), ir = (k, t) => { const y = todas[k]; return y && y.c === x.c ? `<button type="button" class="ac-b" onclick="acCiclo('${esc(y.a)}')">${t}</button>` : "<span></span>"; };
     return `<div class="ac-cic"><button type="button" class="ac-b" style="margin-bottom:.8rem" onclick="acVista('ciclos')">‹ Todas las clases</button>
-      <div class="ac-cab"><b>${esc(acNombre())}</b><p>${esc(x.z)} · ${ci.min} min</p><div class="ac-par">${heroe("Postura madre", "Postura madre")}${heroe("Contrapostura", "Contrapostura")}</div>${acCambiosHTML()}</div>
+      <div class="ac-cab"><b>${esc(acNombre())}</b><p>${esc(x.z)}${ci.min ? ` · ${ci.min} min` : ""}</p><div class="ac-par">${heroe("Postura madre", "Postura madre")}${heroe("Contrapostura", "Contrapostura")}</div>${acCambiosHTML()}</div>
       ${des.filter(d => d.antes).map(caja).join("")}<p class="ac-et" style="margin-top:1.2rem">La secuencia</p>
       ${acPartes(AC.pasos).map(v => `<details class="ac-parte" ${abierta(v.f) ? "open" : ""} ontoggle="acParteCi('${esc(v.f)}',this.open)"><summary><span>${esc(v.f)}<small>${v.L.length === 1 ? "1 paso" : v.L.length + " pasos"}</small></span></summary>${v.L.map(([p, k]) => `<div data-paso="${esc(p.k)}">${acPasoHTML(p, k)}</div>`).join("")}${acBotonSumar(v)}</details>`).join("")}${acQuitados()}
       <p class="ac-et" style="margin-top:1.2rem">Para dar la clase completa</p>${des.filter(d => !d.antes).map(caja).join("")}
-      <div class="ac-dos" style="margin-top:1rem">${ir(i - 1, "‹ Clase anterior")}${ir(i + 1, "Clase siguiente ›")}<button type="button" class="ac-b" style="grid-column:1/-1" onclick="anandaBaseClase(${i})">Ver sus láminas</button></div>
+      <div class="ac-dos" style="margin-top:1rem">${ir(i - 1, "‹ Clase anterior")}${ir(i + 1, "Clase siguiente ›")}${x.vid ? "" : `<button type="button" class="ac-b" style="grid-column:1/-1" onclick="anandaBaseClase(${i})">Ver sus láminas</button>`}</div>
       <div class="ac-barra"><button type="button" class="ac-b ac-fuerte" onclick="acPresentar()">▶ Dar la clase</button><button type="button" class="ac-b" onclick="acGuardar()">Guardar</button><button type="button" class="ac-b" onclick="acOtras()">Más</button></div></div>`;
   }
   window.acParteCi = (f, si) => { AC.partesCi = AC.partesCi.filter(x => x !== f).concat(si ? f : []); };
@@ -18983,7 +19016,7 @@ Inhalá contando cuatro y sostené cuatro."
     const p = AC.pasos.find(q => q.ci === i);
     if (!p) return;
     const pie = `<button type="button" onclick="anandaCerrarModalT()" class="flex-1 px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm">Cerrar</button>`;
-    if (!p.vin) {
+    if (!p.vin && (!AC.ci.x.vid || /^Kriya/.test(p.fase))) {
       return abrirModal("Cambiar esta kriya", `<div class="ac" style="max-height:66vh; overflow-y:auto">${AC.D.kr.map(k => ({ k, t: (KRIYAS_SERIE.find(z => z.id === k.id) || {}).titulo })).filter(o => o.t).sort((a, b) => a.t.localeCompare(b.t, "es")).map(o => `<button type="button" class="ac-b" style="width:100%; text-align:left; margin-bottom:.4rem" onclick="acCicPoner(${i},'k:${o.k.id}')">${esc(o.t)}<small class="ac-nota" style="font-weight:400">${esc(acMay(AC.M.APOYO[o.k.apo]))} · ${esc([...o.k.a, ...o.k.m, ...o.k.s].join(", "))}</small></button>`).join("")}</div>`, pie);
     }
     const L = acCicOpciones(p);
@@ -19027,10 +19060,10 @@ Inhalá contando cuatro y sostené cuatro."
     let fase = "";
     const des = acPartesDe(), plano = acPlano;
     const parte = d => `\n*${d.t}*\n${plano(d.h)}\n`;
-    return `*${acNombre()}* (${acMinutos()} min)\n` + des.filter(d => d.antes).map(parte).join("") + AC.pasos.map(p => {
+    return `*${acNombre()}*${acMinutos() ? ` (${acMinutos()} min)` : ""}\n` + des.filter(d => d.antes).map(parte).join("") + AC.pasos.map(p => {
       const t = p.fase !== fase ? `\n*${p.fase}*${p.min ? ` (${p.min} min)` : ""}\n` : "";
       fase = p.fase;
-      return `${t}• ${p.rol}: ${p.n}${p.t ? ` (${p.t})` : ""}. ${acTextoDe(p, " ")}${acGuia(p.x) ? "\n  Advertencia: " + acGuia(p.x) : ""}${p.sin.length ? "\n  " + p.sin.map(s => `${s[0]}: ${s[1]}`).join("\n  ") : ""}`;
+      return `${t}• ${p.rol}: ${p.n}${p.t ? ` (${p.t})` : ""}. ${acTextoDe(p, " ")}${acAlgoMas(p).map(z => `\n  ${z[0]}: ${z[1]}`).join("")}${acGuia(p.x) ? "\n  Advertencia: " + acGuia(p.x) : ""}${p.sin.length ? "\n  " + p.sin.map(s => `${s[0]}: ${s[1]}`).join("\n  ") : ""}`;
     }).join("\n") + "\n" + des.filter(d => !d.antes).map(parte).join("");
   }
   window.acOtras = function () {
@@ -19047,10 +19080,10 @@ Inhalá contando cuatro y sostené cuatro."
     if (el("acHoja")) el("acHoja").remove();
     let fase = "";
     const des = acPartesDe(), parte = d => `<h2>${esc(d.t)}</h2><div class="h-des">${d.h.replace(/<button.*?<\/button>/g, "")}</div>`;
-    document.body.insertAdjacentHTML("beforeend", `<div id="acHoja"><h1>${esc(acNombre())}</h1><p>${acMinutos()} minutos · ${esc(acEsCiclo() ? AC.ci.x.z : AC.clase.ch.n)}</p>${des.filter(d => d.antes).map(parte).join("")}${AC.pasos.map(p => {
+    document.body.insertAdjacentHTML("beforeend", `<div id="acHoja"><h1>${esc(acNombre())}</h1><p>${acMinutos() ? acMinutos() + " minutos · " : ""}${esc(acEsCiclo() ? AC.ci.x.z : AC.clase.ch.n)}</p>${des.filter(d => d.antes).map(parte).join("")}${AC.pasos.map(p => {
       const t = p.fase !== fase ? `<h2>${esc(p.fase)}${p.min ? ` · ${p.min} min` : ""}</h2>` : "";
       fase = p.fase;
-      return `${t}<div class="h-p">${p.tira ? `<div class="ac-fig">${acImg(p.tira[4], "")}</div>` : acFigsHTML(p) || "<div></div>"}<div><p class="h-r">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="h-n">${esc(p.n)}</p><p>${esc(acTextoDe(p, " "))}</p>${acGuia(p.x) ? `<p class="h-s"><b>Advertencia:</b> ${acGuia(p.x)}</p>` : ""}<p class="h-s">${p.sin.map(s => `<b>${esc(s[0])}:</b> ${esc(s[1])}`).join(" · ")}</p></div></div>`;
+      return `${t}<div class="h-p">${p.tira ? p.tira.length < 9 ? `<div class="h-tira">${p.tira.map(i => `<div class="ac-fig">${acImg(i, "")}</div>`).join("")}</div>` : `<div class="ac-fig">${acImg(p.tira[4], "")}</div>` : acFigsHTML(p) || "<div></div>"}<div><p class="h-r">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="h-n">${esc(p.n)}</p><p>${esc(acTextoDe(p, " "))}</p>${acAlgoMas(p).map(z => `<p class="h-s"><b>${esc(z[0])}:</b> ${esc(z[1])}</p>`).join("")}${acGuia(p.x) ? `<p class="h-s"><b>Advertencia:</b> ${acGuia(p.x)}</p>` : ""}<p class="h-s">${p.sin.map(s => `<b>${esc(s[0])}:</b> ${esc(s[1])}`).join(" · ")}</p></div></div>`;
     }).join("")}${des.filter(d => !d.antes).map(parte).join("")}</div>`);
     const hoja = el("acHoja");
     await Promise.all([...hoja.querySelectorAll(".ac-dib")].map(acDibujo));
@@ -19083,7 +19116,7 @@ Inhalá contando cuatro y sostené cuatro."
     AC.lista = L;
     persistState();
   }
-  const acFilaGuardada = (x, de) => `<div class="ac-fila" ${de && BC.indice ? `style="border-left:5px solid ${acColorGuardada(x)[2]}"` : ""}><button type="button" onclick="acAbrir('${esc(x.id)}')"><b>${esc(x.n)}</b><small class="ac-nota">${esc(de)}${esc(x.f.split("-").reverse().join("/"))} · ${x.cfg.min} min</small></button><button type="button" class="ac-b" onclick="acBorrar('${esc(x.id)}')" aria-label="Borrar ${esc(x.n)}">Borrar</button></div>`;
+  const acFilaGuardada = (x, de) => `<div class="ac-fila" ${de && BC.indice ? `style="border-left:5px solid ${acColorGuardada(x)[2]}"` : ""}><button type="button" onclick="acAbrir('${esc(x.id)}')"><b>${esc(x.n)}</b><small class="ac-nota">${esc(de)}${esc(x.f.split("-").reverse().join("/"))}${x.cfg.min ? ` · ${x.cfg.min} min` : ""}</small></button><button type="button" class="ac-b" onclick="acBorrar('${esc(x.id)}')" aria-label="Borrar ${esc(x.n)}">Borrar</button></div>`;
   window.acVarias = () => { AC.ciclo = 4; AC.buscaCi = ""; acVista("ciclos"); };
   function acGuardadasHTML() {
     const L = AC.lista || [];
@@ -19092,7 +19125,7 @@ Inhalá contando cuatro y sostené cuatro."
   }
   window.acGuardar = function () {
     if (!AC.clase && !acEsCiclo()) return;
-    abrirModal("Guardar la clase", `<div class="ac"><label class="ac-et" for="acNombre" style="display:block">Nombre</label><input type="text" id="acNombre" maxlength="90" value="${esc(acNombre())}">${acEsCiclo() ? `<label class="ac-et" for="acMin" style="display:block; margin-top:.7rem">Duración, en minutos</label><input type="text" inputmode="numeric" id="acMin" maxlength="3" value="${AC.ci.min}">` : ""}</div>`,
+    abrirModal("Guardar la clase", `<div class="ac"><label class="ac-et" for="acNombre" style="display:block">Nombre</label><input type="text" id="acNombre" maxlength="90" value="${esc(acNombre())}">${acEsCiclo() ? `<label class="ac-et" for="acMin" style="display:block; margin-top:.7rem">Duración, en minutos</label><input type="text" inputmode="numeric" id="acMin" maxlength="3" value="${AC.ci.min || ""}" ${AC.ci.min ? "" : `placeholder="Podés dejarlo vacío"`}>` : ""}</div>`,
       `${(acEsCiclo() ? AC.ci.id : AC.id) ? `<button type="button" onclick="acGuardarYa(true)" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-100 text-sm">Guardar como otra</button>` : ""}<button type="button" onclick="acGuardarYa()" class="flex-1 px-3 py-2 rounded-xl ananda-gradient text-white text-sm font-bold">Guardar</button><button type="button" onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm">Cancelar</button>`);
   };
   window.acGuardarYa = async function (otra) {
@@ -19108,7 +19141,7 @@ Inhalá contando cuatro y sostené cuatro."
       await acEscribir(L);
       ci.id = x.id; ci.nombre = nombre; ci.sucio = 0;
       cerrarModalT(); acRepintar();
-      return aviso("Guardada en «Clases varias». La original del ciclo queda igual.", "🪷");
+      return aviso("Guardada en «Clases varias». La original queda igual.", "🪷");
     }
     const id = o => o && o.x.id, fijo = { madre: c.m.id, contra: c.c.id, pm: id(c.tm.prep), cm: id(c.tm.comp), pc: id(c.tc.prep), cc: id(c.tc.comp), kr: c.kr.map(k => k.id) };
     const x = { id: !otra && AC.id || "c" + Date.now().toString(36), n: nombre, f: localDateStr(), cfg: Object.assign({}, AC.cfg, { ch: c.ch.n }), fijo, fr: AC.frase, ed }, i = L.findIndex(y => y.id === x.id);
