@@ -45,7 +45,7 @@
      ver: subirlo cuando cambia lista.json · sinVideo: true si la carpeta todavía no trae video/ */
   const SECCIONES = [
     { clave: "asana", caja: "anandaAsana", carpeta: "asana-vidya", emoji: "🧘", nombre: "Asana Vidya: la ciencia de la postura",
-      hoy: "La práctica de hoy", que: "Asanas (posturas) y vinyasas", desde: "2026-12-27", ver: 9 },
+      hoy: "La práctica de hoy", que: "Asanas (posturas) y vinyasas", desde: "2026-12-27", ver: 10 },
     { clave: "ninos", caja: "anandaNinos", carpeta: "yoga-ninos", emoji: "🌈", nombre: "Yoga para niños: jugar, respirar y descansar",
       hoy: "La aventura de hoy, para hacer con un adulto cerca", que: "Aventuras de yoga para niños", desde: "2026-12-26", ver: 1 },
     { clave: "terapeutico", caja: "anandaTerapeutico", carpeta: "yoga-terapeutico", emoji: "🌿", nombre: "Yoga terapéutico: movimiento suave",
@@ -16225,6 +16225,7 @@ Inhalá contando cuatro y sostené cuatro."
        <id>/01.webp…       n láminas de 1080x1350
        video/<id>.mp4      la presentación en movimiento, vertical y sin sonido
      Con "video": false en la lista, esa lámina todavía no ofrece el movimiento.
+     Con "guia": true (invertidas y de riesgo), avisa que se hace con un maestro o profesor.
      El cliente ve solo la de hoy; en el Taller están todas, con buscador. Sin lista, no aparece nada. */
 
   const secListas = {}, secPidiendo = {}, secArchivos = {};
@@ -16262,7 +16263,9 @@ Inhalá contando cuatro y sostené cuatro."
   const secVideo = (s, x) => s.carpeta + "/video/" + x.id + ".mp4";
   const secLaminas = (s, x) => Array.from({ length: x.n }, (_, i) => s.carpeta + "/" + x.id + "/" + String(i + 1).padStart(2, "0") + ".webp");
   const secCarrusel = (s, x) => carruselHTML(secLaminas(s, x).map(url => ({ url })), x.titulo, true);
-  const secTexto = (s, x) => x.titulo + (x.sub ? " · " + x.sub : "") + "\n" + (x.para || "") + "\n\n" + s.nombre + "\nYoga Ananda · Instagram: " + IG_YOGA_URL;
+  const SEC_GUIA = "Hacer siempre con la guía de un maestro o profesor.";
+  const secGuia = x => (x.guia ? `<p class="rounded-xl text-xs font-bold text-center px-3 py-2 mt-2.5" style="background:#4a0d1c;border:1px solid #a3123f;color:#ffe1e9">⚠️ ${SEC_GUIA}</p>` : "");
+  const secTexto = (s, x) => x.titulo + (x.sub ? " · " + x.sub : "") + "\n" + (x.para || "") + (x.guia ? "\n⚠️ " + SEC_GUIA : "") + "\n\n" + s.nombre + "\nYoga Ananda · Instagram: " + IG_YOGA_URL;
 
   const secTieneVideo = (s, x) => !s.sinVideo && x.video !== false;
 
@@ -16274,7 +16277,7 @@ Inhalá contando cuatro y sostené cuatro."
   window.anandaSeccionVer = function (clave, id) {
     const l = secUna(clave, id);
     if (!l) return;
-    abrirModal(l.x.titulo, secCarrusel(l.s, l.x) + secBotones(l.s, l.x), `
+    abrirModal(l.x.titulo, secCarrusel(l.s, l.x) + secGuia(l.x) + secBotones(l.s, l.x), `
       <button onclick="anandaSeccionCompartir('${esc(clave)}','${esc(l.x.id)}')" class="flex-1 px-3 py-2 rounded-xl bg-emerald-900/40 border border-emerald-700/60 text-emerald-200 text-xs font-bold">Compartir</button>
       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
@@ -16284,7 +16287,7 @@ Inhalá contando cuatro y sostené cuatro."
     if (!l) return;
     abrirModal(l.x.titulo, `
       <video src="${esc(secVideo(l.s, l.x))}" controls autoplay muted playsinline preload="metadata" class="mx-auto block rounded-xl"
-        style="max-width:100%;max-height:72vh;aspect-ratio:9/16"></video>`, `
+        style="max-width:100%;max-height:72vh;aspect-ratio:9/16"></video>${secGuia(l.x)}`, `
       <button onclick="anandaSeccionCompartir('${esc(clave)}','${esc(l.x.id)}')" class="flex-1 px-3 py-2 rounded-xl ananda-gradient text-white text-xs font-bold">Compartir presentación</button>
       <button onclick="anandaCerrarModalT()" class="px-3 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs">Cerrar</button>`);
   };
@@ -16346,6 +16349,7 @@ Inhalá contando cuatro y sostené cuatro."
         <p class="text-indigo-200/90 font-bold" style="font-size:.95rem; line-height:1.3; min-height:46px; padding-right:5rem; margin-bottom:.6rem">${esc(s.emoji + " " + s.nombre)}<br><span class="text-zinc-300" style="font-size:.8rem; font-weight:400">${esc(s.hoy)}</span></p>
         <div class="mx-auto w-full max-w-[420px]">
           ${secCarrusel(s, x)}
+          ${secGuia(x)}
           ${secBotones(s, x)}
           <div class="text-center mt-2.5">
             <p class="text-sm text-zinc-100 font-bold leading-snug">${esc(x.titulo)}</p>
