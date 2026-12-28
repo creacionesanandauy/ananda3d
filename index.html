@@ -955,7 +955,18 @@
       return _libs[src];
     }
 
-    function safeIcons() { try { if (typeof lucide !== "undefined") lucide.createIcons(); } catch (e) {} }
+    // Solo los íconos sin dibujar: lucide deja data-lucide en los ya hechos y, si no, los rehace todos cada vez (trababa el celular).
+    function safeIcons() {
+      try {
+        if (typeof lucide === "undefined") return;
+        const faltan = [...document.querySelectorAll("i[data-lucide]")];
+        if (!faltan.length) return;
+        const cajas = new Set(faltan.map(i => i.parentNode));
+        faltan.forEach(i => i.setAttribute("data-icono", i.getAttribute("data-lucide")));
+        lucide.createIcons({ nameAttr: "data-icono" });
+        cajas.forEach(c => [...c.children].forEach(i => i.removeAttribute("data-icono")));
+      } catch (e) {}
+    }
     function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
     function sanitizeWhatsAppNumber(raw) { return String(raw || "59898047404").replace(/\D/g, "") || "59898047404"; }
     function formatWhatsAppDisplay(raw) {
@@ -1276,6 +1287,8 @@
         && (String(a.name).toLowerCase().includes(query) || String(a.category).toLowerCase().includes(query)));
 
       const grid = document.getElementById("publicGrid");
+      // En el taller la tienda no se ve: no se dibujan sus tarjetas. Al volver a la tienda, updateModeVisibility las pinta.
+      if (currentUser && isAdminView && document.getElementById("publicStoreView").classList.contains("hidden")) { grid.innerHTML = ""; return; }
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="col-span-full text-center py-12 text-zinc-500 text-sm">No hay artículos publicados en esta sección.</div>`;
         return;
@@ -2068,7 +2081,7 @@
     var sesion = false;
     try { sesion = !!JSON.parse(safeStore.get(SESSION_KEY) || "null").token; } catch (e) {}
     if (sesion || /[?&]entrar=1/.test(location.search) || /^#base=/.test(location.hash)) {
-      document.write('<script src="lookup.js?v=39"><\/script>');
+      document.write('<script src="lookup.js?v=40"><\/script>');
       return;
     }
     var s = document.createElement("script");
