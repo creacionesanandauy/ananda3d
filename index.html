@@ -59,6 +59,11 @@
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #09090b; }
     ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+    /* Fluidez en el celular: lo que está fuera de la pantalla no se dibuja hasta llegar, y sin desenfoques, que cuestan en cada cuadro. */
+    #adminCatalogGrid > *, #ordersListContainer > *, #filamentsGrid > *, #suppliesGrid > *, #balanceMovementsTable > * { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+    #ordersListContainer > * { contain-intrinsic-size: auto 150px; } #suppliesGrid > *, #balanceMovementsTable > * { contain-intrinsic-size: auto 90px; }
+    @media (max-width: 1023px) { header.sticky, .backdrop-blur-sm, #anandaNavAbajo { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+    button, a, summary { touch-action: manipulation; }
   </style>
   <!-- Tailwind armado (antes era cdn.tailwindcss.com). Va al final, como lo ponía el CDN. -->
   <link rel="stylesheet" href="vendor/tailwind.css?v=9" />
@@ -1129,6 +1134,28 @@
       ["headerWhatsappText", "footerWhatsappText", "cartWaNumber"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = formattedWa; });
     }
 
+    // Las pestañas pesadas del taller: se dibuja ya la que se está viendo. Las otras, de a una en los ratos libres o al tocarlas.
+    const PINTAR_PANEL = {
+      catalog: () => renderAdminCatalog(), orders: () => renderOrders(), stock: () => renderStockTab(),
+      balance: () => renderBalance(), workshop: () => renderWorkshopTab()
+    };
+    const panelesPendientes = new Set();
+    let ratoLibre = 0;
+    const enRatoLibre = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 1500 }) : fn => setTimeout(fn, 120);
+    function pintarPanel(id) { panelesPendientes.delete(id); step(id, PINTAR_PANEL[id]); }
+    function pintarOEsperar(id) {
+      if (!document.getElementById("panel-" + id).classList.contains("hidden")) return pintarPanel(id);
+      panelesPendientes.add(id);
+      if (!ratoLibre) ratoLibre = enRatoLibre(pintarPendiente);
+    }
+    function pintarPendiente() {
+      ratoLibre = 0;
+      const [id] = panelesPendientes;
+      if (!id) return;
+      if (currentUser) { pintarPanel(id); safeIcons(); } else panelesPendientes.clear();
+      if (panelesPendientes.size) ratoLibre = enRatoLibre(pintarPendiente);
+    }
+
     function refreshAllUI() {
       step("whatsapp", updateWhatsAppUI);
       step("tienda", renderPublicStore);
@@ -1137,11 +1164,7 @@
         step("dólar", () => { document.getElementById("supplierUsdBadge").textContent = `$${state.settings.usdRate} UYU`; });
         step("calculadora", populateCalcSelects);
         step("cálculo", recalculate);
-        step("catálogo", renderAdminCatalog);
-        step("pedidos", renderOrders);
-        step("stock", renderStockTab);
-        step("balance", renderBalance);
-        step("taller", renderWorkshopTab);
+        Object.keys(PINTAR_PANEL).forEach(pintarOEsperar);
         step("alertas", checkLowStockAlerts);
       }
       safeIcons();
@@ -1230,6 +1253,7 @@
     function setAdminTab(tabId) {
       document.querySelectorAll(".admin-panel").forEach(p => p.classList.add("hidden"));
       document.getElementById(`panel-${tabId}`).classList.remove("hidden");
+      if (panelesPendientes.has(tabId)) pintarPanel(tabId);
       document.querySelectorAll(".admin-tab").forEach(b => { b.className = "admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/60"; });
       document.getElementById(`tab-${tabId}`).className = "admin-tab px-3.5 py-2 rounded-lg flex items-center gap-1.5 bg-purple-600 text-white";
       safeIcons();
@@ -2081,7 +2105,7 @@
     var sesion = false;
     try { sesion = !!JSON.parse(safeStore.get(SESSION_KEY) || "null").token; } catch (e) {}
     if (sesion || /[?&]entrar=1/.test(location.search) || /^#base=/.test(location.hash)) {
-      document.write('<script src="lookup.js?v=41"><\/script>');
+      document.write('<script src="lookup.js?v=42"><\/script>');
       return;
     }
     var s = document.createElement("script");
