@@ -17663,10 +17663,13 @@ Inhalá contando cuatro y sostené cuatro."
     const sentido = cfg => OBJ[cfg.obj].madre && !(cfg.obj === "sistemas" && cfg.modo === "abrir") ? 1 : -1;
     const madrePrimero = cfg => sentido(cfg) > 0;
 
+    /* en Sistemas se puede afinar por órgano: suma a las posturas que lo nombran y a las que trabajan su chakra */
+    const organoDe = cfg => cfg.obj === "sistemas" && cfg.org && ((D.pra && D.pra.organos[cfg.foco]) || []).find(o => o.n === cfg.org) || null;
+    const nombra = (x, o) => new RegExp(o.re, "i").test([x.pa, x.rs, ...x.sis.map(a => a[2]), ...(x.be || []).map(a => a[2])].join(" "));
     /* las madres de las cuatro vinyasas del manual */
     const DEL_MANUAL = { tonificar: "saltamontes", elongar: "pinza", flexion: "ciguena", extension: "camello" };
     function madres(cfg) {
-      const s = sentido(cfg), max = NIVEL[cfg.max] || 3;
+      const s = sentido(cfg), max = NIVEL[cfg.max] || 3, org = organoDe(cfg);
       return DE_CLASE.map(x => {
         let v = sirve(x, cfg, s);
         if (!v || callada(x) || (cfg.sello && x.f !== cfg.sello) || (cfg.apoyo && x.apo !== cfg.apoyo) || x.niv > max) return null;
@@ -17674,7 +17677,9 @@ Inhalá contando cuatro y sostené cuatro."
         const fb = fuera(x), ch = choca(x, cfg.cuidar);
         v += (x.p ? 3 : 0) + (x.niv === 2 ? 1.5 : x.niv === 3 ? .5 : 0) - (fb && cfg.obj !== "equilibrio" ? 4 : 0) - ch.length * 3 + (x.o === "n" ? 1 : 0)
           + (cfg.obj === "sistemas" ? Math.min((s > 0 ? x.T : x.E).length, 4) * .8 : 0) + (DEL_MANUAL[cfg.obj] === x.id ? 3 : 0) - (x.apo === "manos" && cfg.apoyo !== "manos" ? 4 : 0);
-        return { x, v, fb, ch };
+        const nom = org && nombra(x, org);
+        if (org) v += (nom ? 6 : 0) + (x.tc.includes(org.c) ? 2.5 : 0);
+        return { x, v, fb, ch, nom };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
     }
 
@@ -17702,7 +17707,7 @@ Inhalá contando cuatro y sostené cuatro."
         if (propio && j.length) pq.push((s > 0 ? "elonga lo que la madre tonifica: " : "tonifica lo que la madre elonga: ") + j.slice(0, 3).join(", ").toLowerCase());
         if (pideFoco && !hay) pq.unshift("en la base todavía no hay una que haga lo contrario con " + cfg.foco.toLowerCase() + ": lo cubren las kriyas");
         if (propio && opuesta) pq.push("la columna va hacia el otro lado");
-        pq.push(x.apo === m.apo ? "mismo apoyo, " + APOYO[x.apo] : "un solo cambio de apoyo, a " + APOYO[x.apo]);
+        pq.push(x.apo === m.apo ? "mismo apoyo, " + APOYO[x.apo] : "un solo cambio de apoyo: pasa a estar " + APOYO[x.apo]);
         if (m.dobla && !x.dobla) pq.push("ojo: la madre lleva las rodillas flexionadas y esta no");
         return { x, v, pq, ch: choca(x, cfg.cuidar), org: e >= 0 ? m.enl.m : ficha.includes(x.id) ? "f" : "m" };
       }).filter(Boolean).sort((a, b) => b.v - a.v);
@@ -17733,6 +17738,8 @@ Inhalá contando cuatro y sostené cuatro."
 
     function chakra(cfg, m) {
       if (cfg.ch) return [cfg.ch, "e"];
+      const org = organoDe(cfg);
+      if (org) return [org.c, org.m];
       if (cfg.obj === "pranica") return [cfg.foco, "n"];
       const M = D.sin.musculo;
       if (cfg.obj === "tonificar" || cfg.obj === "elongar") return M[cfg.foco] || ["Manipura", "m"];
@@ -17784,7 +17791,7 @@ Inhalá contando cuatro y sostené cuatro."
       const otro = [tm, tc].some(t => [t.prep, t.comp].some(o => o && o.x.f !== t.p.f));
       const reglas = [
         [true, s > 0 ? "Orden: primero la madre y después la contra" : "Orden: primero la contra y al final la madre"],
-        [true, m.apo === c.apo ? "Apoyos: toda la vinyasa " + APOYO[m.apo] : `Apoyos: un solo cambio, de ${APOYO[primera.p.apo]} a ${APOYO[segunda.p.apo]}`],
+        [true, m.apo === c.apo ? "Apoyos: toda la vinyasa " + APOYO[m.apo] : `Apoyos: un solo cambio: primero ${APOYO[primera.p.apo]} y después ${APOYO[segunda.p.apo]}`],
         [!otro, otro ? "Sello: alguna postura de la tanda es de otro sello, porque en la base no hay una del mismo" : "Sello: cada tanda respeta el suyo"],
         [!fuera(m), fuera(m) ? `Madre: es ${fuera(m)}. El manual no la usa de madre en la vinyasa básica` : "Madre: apta para la vinyasa básica"],
         [libre(ti), libre(ti) ? "Intermedia: neutra, no comparte sello" : "Intermedia: comparte figura con una de las tandas"]
@@ -17814,10 +17821,10 @@ Inhalá contando cuatro y sostené cuatro."
       x.cs.slice(0, 3).forEach(f => r.push(["sistemas", f]));
       return r.filter(([o, f]) => tieneContra(x, conFoco(o, f)));
     }
-    return { P, OBJ, APOYO, SELLO, CUIDADOS, CH, madres, contras, complementarias, preparatorias, armar, focos, usos, conFoco, sentido, madrePrimero, fuera, choca, tiempos };
+    return { P, OBJ, APOYO, SELLO, CUIDADOS, CH, madres, contras, complementarias, preparatorias, armar, focos, usos, conFoco, sentido, madrePrimero, organoDe, fuera, choca, tiempos };
   }
 
-  const AC = { M: null, D: null, llave: "", cfg: { obj: "", foco: "", modo: "concentrar", sello: "", apoyo: "", max: "media", estilo: "vinyasa", min: 70, cuidar: [], ch: "" }, fijo: {}, clase: null, buscar: "", todas: false, id: "", nombre: "", frase: 0, lista: null };
+  const AC = { M: null, D: null, llave: "", cfg: { obj: "", foco: "", modo: "concentrar", sello: "", apoyo: "", max: "media", estilo: "vinyasa", min: 70, cuidar: [], ch: "" }, fijo: {}, clase: null, buscar: "", todas: false, id: "", nombre: "", frase: 0, lista: null, paso: "obj", vuelve: false };
   const AC_OBJ = [["tonificar", "Tonificación", "Fuerza de un músculo"], ["elongar", "Elongación", "Estirar un músculo"], ["flexion", "Flexión", "Articulación hacia adelante"], ["extension", "Extensión", "Articulación hacia atrás"],
     ["pranica", "Pránica", "La energía de un chakra"], ["sistemas", "Sistemas", "Digestivo, linfático y más"], ["equilibrio", "Equilibrio", "Propiocepción"]];
   const AC_MARCA = { n: "Natha Yoga", m: "Según el método", b: "Biomecánica", s: "Estudios", o: "Otras escuelas", f: "Ficha de la asana", e: "Elegida por vos" };
@@ -17866,16 +17873,30 @@ Inhalá contando cuatro y sostené cuatro."
     return `«${f.texto}»${f.autor ? " " + f.autor : ""}`;
   }
 
+  /* respiración, mudra y mantra: los del chakra de la clase, salvo que se elija otro */
+  const acUno = (L, id) => (L || []).find(x => x.id === id);
+  function acEnergia(c) {
+    const g = c.cfg, P = AC.D.pra || {}, S = Object.assign({}, c.ch), re = acUno(P.resp, g.resp), mu = acUno(P.mudras, g.mudra), ma = acUno(P.mantras, g.mantra);
+    if (re) { S.re = re.n.toLowerCase(); S.rt = re.t.replace(/^./, x => x.toLowerCase()).replace(/\.$/, ""); S.rr = !!re.r; }
+    else S.rr = /cuadrada|triangular/.test(S.re);
+    if (mu) S.mu = `${mu.n}: ${mu.t.replace(/^./, x => x.toLowerCase()).replace(/\.$/, "")}`;
+    if (ma) { S.bi = ma.bi; S.su = ma.su; S.mt = ma.t; }
+    return S;
+  }
+  const acSinRet = g => ["presion", "embarazo", "ojos"].some(k => g.cuidar.includes(k));
+  /* el texto de un pranayama: sin retenciones si el grupo lo pide */
+  const acPranaTx = (p, g, c) => { const o = AC.M.organoDe(g); return acUne((acSinRet(g) && p.ts || p.t).replace("{bindu}", c.ch.bn).replace("{org}", o ? o.a : "el órgano")); };
   function acPasos(c) {
-    const cfg = c.cfg, M = AC.M, S = c.ch, L = [], cui = cfg.cuidar || [], din = cfg.estilo === "dinamico";
+    const cfg = c.cfg, M = AC.M, S = acEnergia(c), L = [], cui = cfg.cuidar || [], din = cfg.estilo === "dinamico";
     const sinRet = ["presion", "embarazo", "ojos"].some(k => cui.includes(k)), sinBandha = ["presion", "embarazo", "panza"].some(k => cui.includes(k));
     const muscular = cfg.obj === "tonificar" || cfg.obj === "elongar", pran = cfg.obj === "pranica", nota = cfg.min ? cfg.min / 70 : 1;
     const paso = o => L.push(Object.assign({ fase: "", rol: "", figs: [], n: "", s: "", tx: "", sin: [], ch: [] }, o));
-    const ritmo = sinRet && /cuadrada|triangular/.test(S.re) ? "circular: inhalo y exhalo sin pausas, sin retener" : `${S.re}: ${S.rt}`;
+    const ritmo = sinRet && S.rr ? "circular: inhalo y exhalo sin pausas, sin retener" : `${S.re}: ${S.rt}`;
+    const PR = AC.D.pra || {}, organo = M.organoDe(cfg), pOrg = id => acUno(PR.organico, id), prana = acUno(PR.pranayamas, cfg.pra), enMov = acUno(PR.pranakriyasanas, cfg.prk) || acUno(PR.pranakriyasanas, "arma");
     const intencion = S.int[(AC.frase >= 0 ? AC.frase : 0) % S.int.length];
 
     paso({ fase: "Samayama", min: c.t.samayama, rol: "Intención", figs: ["int_sentado"], n: acMay(intencion), s: "Samayama", tx: "Sentado y quieto. Nombro qué vamos a trabajar y dejo clara la intención. Observo qué narina está más libre.",
-      sin: [["Mudra", S.mu], S.di.length ? ["Jyotish", `ideal un ${S.di.join(" o un ")}, día de ${S.as}`] : null, ["Frase", acFrase()]].filter(Boolean) });
+      sin: [["Mudra", S.mu], ["Respiración", ritmo], organo ? ["Pranayama orgánico", `${acPranaTx(pOrg("conc"), cfg, c)} ${pOrg("conc").c}`] : null, S.di.length ? ["Jyotish", acUne(`ideal un ${S.di.join(" o un ")}, día de ${S.as}`)] : null, ["Frase", acFrase()]].filter(Boolean) });
 
     if (din) paso({ fase: "Enlace", min: c.t.art, rol: "Enlace base", tira: ["int_pie", "retro", "cig_flex", "plano", "plano_bajo", "cobra", "perro_flex", "cig_flex", "int_pie"].filter(i => AC.D.v[i]), n: "Namaskar propio", s: "3 vueltas",
       tx: "De pie, me extiendo atrás, bajo con las rodillas flexionadas, plano, bajo el pecho, cobra, perro con las rodillas flexionadas, vuelvo adelante y subo. Una respiración por postura.", sin: [["Svara", "el movimiento va al ritmo del aire"]],
@@ -17897,11 +17918,11 @@ Inhalá contando cuatro y sostené cuatro."
     const sinergia = lado => {
       const r = [], voz = pran ? "en voz alta y después mental" : "mental";
       if (lado > 0) {
-        r.push(["Mantra", `${S.bi}, ${voz}: concentra`]);
+        r.push(["Mantra", `${S.bi}, ${voz}${S.mt ? "" : ": concentra"}`]);
         r.push(["Visualización", S.vm + (S.ya ? `. Yantra: ${S.ya}` : "")]);
         if (!sinBandha && (pran || muscular)) r.push(["Bandha", S.ba]);
       } else {
-        r.push(["Mantra", `${S.su}, ${voz}: expande`]);
+        r.push(["Mantra", `${S.su}, ${voz}${S.mt ? "" : ": expande"}`]);
         r.push(["Visualización", `${S.vc}. Color ${S.co}, de ${S.va.toLowerCase()} vayu`]);
       }
       r.push(["Svara", pran ? (sinRet ? "inhalo y exhalo largo, sin retener" : "triangular: inhalo, retengo con aire y exhalo, 5 tiempos cada parte, 3 ciclos") : muscular ? (lado > 0 ? "torácica, la del esfuerzo; exhalo en la parte más dura" : "completa, con la exhalación larga") : "exhalo para entrar en el rango"]);
@@ -17914,20 +17935,69 @@ Inhalá contando cuatro y sostené cuatro."
       if (din) paso({ fase, min: primera ? c.t.vinyasa : 0, rol: "Enlace", n: primera ? "Una vuelta y entro" : "Otra vuelta y cambio", tx: `${DESDE[p.apo]}. Hago toda esta parte ${M.APOYO[p.apo]}.` });
       if (t.prep) uno(t.prep, "Preparatoria" + de, { slot: madre ? "pm" : "pc", t: "20 segundos" + (t.prep.x.asim ? " de cada lado" : ""), min: primera && !din ? c.t.vinyasa : 0 });
       else paso({ fase, rol: "Preparatoria" + de, slot: madre ? "pm" : "pc", figs: [p.id], n: p.n + ", con menos recorrido", tx: "La misma postura, más suave y sin llegar al final.", t: "20 segundos" });
-      if (t.comp) uno(t.comp, "Complementaria" + de + ", un lado y el otro", { slot: madre ? "cm" : "cc", figs: [t.comp.x.id, "=" + t.comp.x.id], t: "20 segundos de cada lado" });
+      if (t.comp) {
+        uno(t.comp, "Complementaria" + de + ", un lado", { slot: madre ? "cm" : "cc", t: "20 segundos" });
+        paso({ fase, rol: "Complementaria" + de + ", el otro lado", figs: ["=" + t.comp.x.id], n: t.comp.x.n, s: t.comp.x.s, tx: "Lo mismo hacia el otro lado, con el mismo tiempo y las mismas respiraciones.", t: "20 segundos" });
+      }
       else paso({ fase, rol: "Complementaria" + de, slot: madre ? "cm" : "cc", n: "Sin figura en la base todavía", tx: "Repetí la preparatoria con el peso hacia un costado y después hacia el otro, sin cambiar de apoyo.", t: "20 segundos de cada lado" });
-      if (pran) paso({ fase, rol: "Pranakriyasana", figs: [p.id], n: p.n + " en movimiento", tx: "Armo y desarmo la postura con la respiración, sin quedarme.", t: "7 repeticiones", sin: [["Numerología", "7, impar: mantiene el prana en movimiento"]] });
+      if (pran) {
+        const par = enMov && enMov.id === "alterna" && t.prep && t.prep.x.id !== p.id ? t.prep.x : null, lado = enMov && enMov.id === "lados" && t.comp ? t.comp.x : null;
+        paso({ fase, rol: "Pranakriyasana" + de, figs: par ? [par.id, p.id] : lado ? [lado.id, "=" + lado.id] : [p.id], n: par ? `${par.n} y ${p.n.toLowerCase()}, en movimiento` : lado ? `${lado.n}, de un lado al otro` : p.n + " en movimiento", tx: (par ? enMov : lado ? enMov : acUno(PR.pranakriyasanas, "arma") || { t: "Armo y desarmo la postura con la respiración, sin quedarme." }).t, t: "7 repeticiones", x: par || lado || p, sin: [["Mantra", S.mt ? S.mt : madre ? "HAMSA, mental" : "SOHAM, mental"], ["Numerología", "7, impar: mantiene el prana en movimiento"]] });
+      }
       const fuera = madre && M.fuera(p);
       paso({ fase, clave: true, rol: madre ? "Postura madre" : "Contrapostura", id: p.id, slot: madre ? "madre" : "contra", figs: t.doble ? [p.id, "=" + p.id] : [p.id], n: p.n, s: p.s, tx: p.h, at: p.at, x: p, pq: madre ? null : c.infoContra.pq, org: madre ? p.o : c.infoContra.org, ch: madre ? c.chMadre : c.infoContra.ch,
-        t: (t.lado > 0 && muscular ? "30 a 45 segundos, 2 o 3 series" : "45 segundos") + (t.doble ? ", de cada lado" : ""), sin: sinergia(t.lado), ad: p.ad, fuera });
+        t: (t.lado > 0 && muscular ? "30 a 45 segundos, 2 o 3 series" : "45 segundos") + (t.doble ? ", de cada lado" : ""), sin: sinergia(t.lado), ad: p.ad, fuera, fin: acSalir(p) });
+      const ult = L[L.length - 1];
+      if (prana && madre) ult.sin.push([prana.n, `${acPranaTx(prana, cfg, c)} ${prana.c}${p.i === "intensa" ? ". Va al soltar la postura, porque es intensa" : ""}`]);
+      if (organo && madre) { const q = acUno(PR.organico, cfg.pra) || pOrg("reco"); ult.sin.push(["Pranayama orgánico", `${acPranaTx(q, cfg, c)} ${q.c}${p.i === "intensa" ? ". Va al soltar la postura, porque es intensa" : ""}`]); }
     };
     tanda(c.primera, true);
     paso({ fase: "Vinyasa", rol: "Intermedia", figs: [c.inter[0]], n: c.inter[1], s: c.inter[2], tx: c.inter[3] + " Dejo que el cuerpo asimile.", t: pran ? "3 minutos" : "1 minuto", sin: [["Mudra", S.mu], ["Svara", ritmo]] });
     tanda(c.segunda, false);
+    const costado = cui.includes("embarazo") && M.P.paz_lado, rod = costado || M.P.paz_rod;
+    if (rod) paso({ fase: "Vinyasa", rol: "Compensatoria", figs: [rod.id], n: rod.n, s: rod.s, tx: rod.h, x: rod, t: "1 minuto", sin: [["Svara", "diafragmática, tranquila"]] });
+    let nro = 0;
+    L.forEach(q => { if (q.fase === "Vinyasa" && q.figs.length) q.nro = ++nro; });
     paso({ fase: "Sama", min: c.t.sama, rol: "Relajación", figs: ["sama"], n: "Shantiasana", s: "Sama", tx: "Boca arriba, brazos y piernas sueltos. No hago nada con la energía: siento los beneficios. Es quietud alerta.", sin: [["Svara", "diafragmática, natural"], ["Atención", `en ${S.z}`]] });
     paso({ fase: "Dhyana", min: c.t.dhyana, rol: "Meditación", figs: ["int_sentado"], n: "Dhyana en " + S.n, s: "Dhyana", tx: acUne(`Sentado, llevo la atención a ${S.bn}. Al inhalar, ${S.vm}. Al exhalar, ${S.vc}. Al final suelto la imagen y me quedo en silencio.`),
-      sin: [["Mudra", S.mu], ["Mantra", `${S.bi} al inhalar y ${S.su} al exhalar, mental`], AC.D.sin.satelite[S.n] ? ["Dharma", AC.D.sin.satelite[S.n]] : null].filter(Boolean) });
+      sin: [["Mudra", S.mu], ["Mantra", S.mt || `${S.bi} al inhalar y ${S.su} al exhalar, mental`], AC.D.sin.satelite[S.n] ? ["Dharma", AC.D.sin.satelite[S.n]] : null].filter(Boolean) });
     return L;
+  }
+
+  /* cada asana tiene cuatro tiempos: armado, mantención, desarmado y relajación */
+  const acSalir = p => [["Desarmado", "Exhalo y salgo por el mismo camino, sin apuro y sin soltar de golpe."], ["Relajación", p.asim ? "Aflojo unas respiraciones y lo hago del otro lado." : "Aflojo unas respiraciones y siento lo que quedó antes de seguir."]];
+
+  /* lo que rodea a la secuencia, como en las clases de los ciclos: objetivo, preguntas, tiempos, adaptadas, sinergia, beneficios y cuidados */
+  const AC_ANTES = { lumbar: "¿Dolor lumbar, ciática o hernia de disco?", cuello: "¿Dolor o lesión en el cuello?", rodilla: "¿Lesión de rodilla o de menisco?", hombro: "¿Lesión de hombro?", muneca: "¿Dolor de muñecas o túnel carpiano?", presion: "¿Presión alta o problemas del corazón?", embarazo: "¿Embarazo?", ojos: "¿Glaucoma o algo en la retina?", hueso: "¿Osteoporosis?", panza: "¿Hernia abdominal, úlcera o reflujo?" };
+  const AC_META = {
+    tonificar: f => `Zona de trabajo: ${f}. Ganar fuerza y sostén: primero se concentra la energía con el esfuerzo y después se la deja circular con la contrapostura.`,
+    elongar: f => `Zona de trabajo: ${f}. Alargar y soltar la tensión: primero va el grupo contrario, para llegar con calor, y al final la postura madre, con la exhalación larga.`,
+    flexion: f => `Zona de trabajo: ${f}. Ganar flexión, de a poco y sin forzar. Primero se prepara con la extensión y se llega a la madre al final.`,
+    extension: f => `Zona de trabajo: ${f}. Ganar extensión, de a poco y sin forzar. Primero se prepara con la flexión y se llega a la madre al final.`,
+    pranica: f => `Mover y equilibrar el prana en ${f}: despertarlo con la respiración, llevarlo con las pranakriyasanas y sostenerlo con la atención.`,
+    sistemas: f => `Acompañar el sistema ${f} con el movimiento, la respiración y la atención.`,
+    equilibrio: f => `Equilibrio ${f}: la mirada quieta, la base firme y la mente en un solo punto.`
+  };
+  const acLi = L => `<ul class="ac-lis">${L.map(t => `<li>${t}</li>`).join("")}</ul>`;
+  const acTabla = L => `<table class="ac-tabla">${L.filter(f => f[1]).map(f => `<tr><th scope="row">${esc(f[0])}</th><td>${esc(f[1])}</td></tr>`).join("")}</table>`;
+  const acPartes = L => L.reduce((a, p, i) => { if (!a.length || a[a.length - 1].f !== p.fase) a.push({ f: p.fase, min: 0, L: [] }); const v = a[a.length - 1]; v.min += p.min || 0; v.L.push([p, i]); return a; }, []);
+  function acDesarrollo(c) {
+    const M = AC.M, S = acEnergia(c), g = c.cfg, o = M.organoDe(g), usadas = [c.m, c.c], todas = AC.pasos.map(p => p.x).filter(Boolean), sinBandha = ["presion", "embarazo", "panza"].some(k => g.cuidar.includes(k));
+    const cn = [...new Set(todas)].flatMap(x => x.cn.map(q => q[1])), quien = Object.keys(AC_ANTES).filter(k => cn.some(t => M.CUIDADOS[k][1].test(t)));
+    const intencion = S.int[(AC.frase >= 0 ? AC.frase : 0) % S.int.length], sat = AC.D.sin.satelite[S.n], f = (o ? o.a : g.foco).replace(/^./, x => x.toLowerCase());
+    const que = v => { const L = [...new Set(v.L.map(([p]) => p.n))]; return v.f === "Vinyasa" ? `${c.primera === c.tm ? "Primero la madre" : "Primero la contra"} (${c.primera.p.n}), intermedia, y después ${c.segunda.p.n}` : v.f === "Samayama" ? "Sentado, la intención" : L.join(", "); };
+    const bien = x => `<div class="ac-paso"><div class="ac-fig">${acImg(x.ad.c, x.ad.n)}</div><div><p class="ac-rol">${x === c.m ? "En lugar de la madre" : "En lugar de la contra"}</p><p class="ac-n">${esc(x.ad.n)}</p><p class="ac-tx">${x.ad.t}</p></div></div>`;
+    const m = c.m, be = (m.be || []).map(b => `<b>${esc(b[0])}:</b> ${b[2]}`);
+    return [
+      ["objetivo", "Objetivo y actitud", "", `<p>${o ? esc(`Acompañar a ${o.a}: ${g.modo === "abrir" ? "abrir y drenar la zona" : "concentrar la energía en la zona"} con el movimiento, la respiración y la atención en ${S.n}.`.replace(/ a el /, " al ")) : esc(AC_META[g.obj](g.obj === "pranica" ? g.foco : f))}</p><p><b>Actitud de la clase:</b> ${esc(intencion)}.</p>${sat ? `<p><b>Dharma:</b> ${esc(sat)}.</p>` : ""}<p><b>Para acompañar:</b> ${esc(acFrase())}</p>`, 1],
+      ["antes", "Antes de la clase: preguntar siempre", quien.length + " preguntas", `${acLi(quien.map(k => esc(AC_ANTES[k])))}<p class="ac-alerta"><b>Se para la práctica si aparece:</b> dolor agudo, mareo, hormigueo, falta de aire que no se va, palpitaciones o dolor en el pecho. Un dolor en el pecho siempre se consulta.</p>`, 1],
+      ["fases", "La clase fase por fase", g.min + " min", acTabla(acPartes(AC.pasos).map(v => [`${v.f}${v.min ? ` · ${v.min} min` : ""}`, que(v)])), 1],
+      ["adaptada", "Opción adaptada", "en silla", usadas.map(bien).join("") + `<div class="ac-paso ac-sola"><div><p class="ac-rol">Toda la clase en una silla</p><p class="ac-tx">${esc(acSilla(c))}</p><div class="ac-acc"><button type="button" class="ac-b" onclick="acKriya('kb21')">▶ Kriya en silla</button></div></div></div>`],
+      ["cuadro", "Sinergia tántrica de la clase", S.n, acTabla([["Chakra", `${S.n}, ${S.el}. Rige ${S.z}`], ["Mantra", S.mt ? acLimpio(S.mt) : `${S.bi} concentra, ${S.su} expande`], ["Mudra", S.mu], ["Bandha", sinBandha ? "" : S.ba], ["Respiración", `${S.re}: ${S.rt}`], ["Yantra", S.ya], ["Vayu y color", `${S.va}, ${S.co}`], ["Bindu", S.bn], ["Visualización", `${S.vm}. Después, ${S.vc}`], ["Astro y día", S.di.length ? `${S.as}, ${S.di.join(" o ")}` : ""], ["Satélite", sat], ["Numerología", "7 o 9 repeticiones en las kriyas (impar moviliza); 4 ciclos en la intermedia (par aquieta)"]].map(q => [q[0], acMay(q[1] || "")]))],
+      ["beneficios", "Beneficios, de lo sutil a lo denso", "", acLi([`<b>Espiritual:</b> ${esc(sat || intencion)}.`, `<b>Energético, en el lenguaje del yoga:</b> ${esc(m.en ? m.en[1] : `la atención y el trabajo se juntan en ${S.n}, que rige ${S.z}.`)}`].concat(m.sis.map(q => `<b>${esc(q[0])}:</b> ${q[2]}`), be, m.tr.length ? [`<b>Trabajan:</b> ${esc(m.tr.map(q => q[0]).join(", "))}.`] : [], m.es.length ? [`<b>Se estiran:</b> ${esc(m.es.join(", "))}.`] : []))],
+      ["cuidados", "Contraindicaciones y alternativas", "", usadas.map(x => `<p class="ac-et">${esc(x.n)}</p>${acLi(x.cn.map(q => esc(q[1])))}${acGuia(x) ? `<p class="ac-alerta"><b>Advertencia:</b> ${acGuia(x)}</p>` : ""}<p class="ac-dato"><b>En su lugar:</b> ${esc(x.ad.n)}.</p>`).join("")],
+      ["metodo", "Cómo respeta el método", c.reglas.some(q => !q[0]) ? "con avisos" : "todo en regla", c.reglas.map(q => `<p class="ac-regla"><span aria-hidden="true">${q[0] ? "✓" : "⚠️"} </span><span>${esc(q[1])}</span></p>`).join("")]
+    ].map(q => ({ id: q[0], t: q[1], sub: q[2], h: q[3], antes: !!q[4] }));
   }
 
   /* toda la clase en una silla: la regla es que la madre y la contra vayan las dos sentadas */
@@ -17940,6 +18010,7 @@ Inhalá contando cuatro y sostené cuatro."
   const acTitulo = c => {
     const o = AC.M.OBJ[c.cfg.obj].n, f = c.cfg.foco;
     if (c.cfg.obj === "pranica") return "Pránica de " + f;
+    if (c.cfg.obj === "sistemas" && c.cfg.org) return `${c.cfg.org}: ${c.cfg.modo === "abrir" ? "abrir y drenar" : "concentrar"}`;
     if (c.cfg.obj === "sistemas") return `Sistema ${f.toLowerCase()}: ${c.cfg.modo === "abrir" ? "abrir y drenar" : "concentrar"}`.replace("Sistema piso", "Piso").replace("Sistema vista", "Vista");
     if (c.cfg.obj === "equilibrio") return "Equilibrio " + f.toLowerCase();
     return `${o} de ${f.toLowerCase()}`;
@@ -17980,6 +18051,8 @@ Inhalá contando cuatro y sostené cuatro."
       .ac .ac-ojo { color:#fcd34d; }
       .ac .ac-cab { border-radius:1rem; background:#2e1065; border:1px solid #7e22ce; padding:.9rem 1rem; margin-top:1.4rem; }
       .ac .ac-cab b { font-size:1.25rem; line-height:1.25; display:block; }
+      .ac .ac-cara { display:flex; flex-direction:column; justify-content:flex-start; } .ac .ac-cara .ac-fig { width:100%; flex:none; } .ac .ac-cara .ac-rueda { flex:none; } .ac details.ac-mas { margin-bottom:.8rem; }
+      header.ac-suelto { position:static !important; }
       .ac .ac-regla { display:flex; gap:.5rem; font-size:.88rem; margin-top:.35rem; }
       .ac .ac-fase { display:flex; align-items:baseline; justify-content:space-between; gap:.6rem; margin:1.4rem 0 .5rem; border-bottom:1px solid #581c87; padding-bottom:.3rem; }
       .ac .ac-fase h3 { margin:0; }
@@ -18029,6 +18102,27 @@ Inhalá contando cuatro y sostené cuatro."
       #acGrande .g-tx { font-size:1.2rem; line-height:1.45; margin-top:.5rem; }
       #acGrande .g-sin { font-size:1.05rem; margin-top:.6rem; display:grid; gap:.35rem; } #acGrande .g-sin b { color:#d8b4fe; }
       #acGrande .g-pie { display:grid; grid-template-columns:1fr auto 1fr; gap:.6rem; align-items:center; padding:.6rem .8rem calc(.6rem + env(safe-area-inset-bottom,0px)); text-align:center; font-weight:700; }
+      .ac .ac-h { font-size:1.55rem; font-weight:900; line-height:1.15; margin:.1rem 0 .35rem; } .ac .ac-cual { font-size:.8rem; font-weight:800; color:#fde047; margin-top:1rem; } .ac .ac-baja { color:#e4e4e7; margin-bottom:.8rem; }
+      .ac .ac-avance { height:6px; border-radius:6px; background:#27272a; overflow:hidden; margin-bottom:.8rem; } .ac .ac-avance i { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#a855f7,#ec4899,#f59e0b); }
+      .ac .ac-caras { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.7rem; }
+      .ac .ac-cara { text-align:left; border-radius:1.2rem; border:1px solid #6b21a8; background:linear-gradient(160deg,#3b0764,#18181b 75%); padding:.5rem .5rem .75rem; color:#fafafa; }
+      .ac .ac-cara .ac-fig { height:118px; padding:.4rem; background:linear-gradient(180deg,#fdf2f8,#ead5f5); } .ac .ac-cara b { display:block; font-size:.95rem; letter-spacing:-.02em; margin:.5rem 0 0 .1rem; line-height:1.2; } .ac .ac-cara small { display:block; margin:.1rem 0 0 .1rem; font-size:.8rem; color:#e9d5ff; }
+      .ac .ac-cara:active, .ac .ac-op .ac-m:active, .ac .ac-heroe:active { transform:scale(.97); }
+      .ac .ac-hecho { display:flex; align-items:center; gap:.7rem; width:100%; text-align:left; border:0; border-bottom:1px solid #27272a; padding:.35rem 0; color:#fafafa; } .ac .ac-hecho > span:nth-child(2) { flex:1; min-width:0; } .ac .ac-hecho small { display:block; font-size:.76rem; color:#d8b4fe; } .ac .ac-hecho b { display:block; line-height:1.2; } .ac .ac-hecho em { font-style:normal; font-size:.82rem; color:#d8b4fe; text-decoration:underline; }
+      .ac .ac-mini { flex:none; width:46px; height:46px; padding:.2rem; border-radius:.7rem; } .ac .ac-mini:empty { display:none; }
+      .ac .ac-op { display:flex; flex-direction:column; } .ac .ac-tira .ac-op { flex:0 0 158px; scroll-snap-align:start; } .ac .ac-op .ac-m { flex:1 1 auto; width:100%; border-radius:1rem 1rem 0 0; border-bottom:0; } .ac .ac-op .ac-m .ac-fig { height:132px; background:linear-gradient(180deg,#fdf2f8,#ead5f5); }
+      .ac .ac-op .ac-ver { min-height:44px; border:2px solid #3f3f46; border-top:1px solid #3f3f46; border-radius:0 0 1rem 1rem; background:#111113; color:#d8b4fe; font-size:.85rem; font-weight:700; } .ac .ac-op[data-on] .ac-ver { border-color:#c084fc; }
+      .ac .ac-m small.ac-sug { align-self:flex-start; margin-top:.3rem; background:#facc15; color:#1c1917; font-weight:800; border-radius:.5rem; padding:.05rem .45rem; } .ac .ac-m small.ac-porque { color:#a7f3d0; margin-top:.25rem; }
+      .ac .ac-heroe { display:grid; grid-template-columns:44% 1fr; align-items:center; gap:.9rem; width:100%; text-align:left; border-radius:1.2rem; border:1px solid #7e22ce; background:linear-gradient(135deg,#4c1d95,#18181b 80%); padding:.6rem; color:#fafafa; margin:.9rem 0; } .ac .ac-heroe .ac-fig { height:140px; padding:.4rem; background:linear-gradient(180deg,#fdf2f8,#ead5f5); } .ac .ac-heroe small { display:block; color:#fde047; font-weight:800; font-size:.8rem; } .ac .ac-heroe b { display:block; font-size:1.25rem; line-height:1.15; } .ac .ac-heroe i { display:block; color:#e9d5ff; } .ac .ac-heroe u { display:block; font-size:.85rem; margin-top:.4rem; color:#d8b4fe; }
+      .ac-rueda { display:flex; align-items:center; justify-content:center; width:92px; height:92px; margin:.5rem auto .2rem; border-radius:50%; font-weight:900; font-size:1.25rem; color:#fff; text-shadow:0 1px 4px #000; background:radial-gradient(circle,#fff6 0 14%,var(--luz) 40%,#0000 72%); box-shadow:0 0 22px -6px var(--luz); } .ac .ac-cara[aria-pressed="true"] { border:2px solid #facc15; } .ac .ac-ruedas { padding-bottom:.8rem; }
+      .ac .ac-lista { display:grid; gap:.5rem; padding-bottom:.8rem; } .ac .ac-lista button { text-align:left; border-radius:.9rem; border:1px solid #3f3f46; background:#18181b; color:#fafafa; padding:.65rem .8rem; } .ac .ac-lista button[aria-pressed="true"] { border:2px solid #facc15; background:#3b0764; } .ac .ac-lista b { display:block; font-size:1.02rem; } .ac .ac-lista span { display:block; font-size:.92rem; margin-top:.15rem; } .ac .ac-lista small { display:block; font-size:.82rem; color:#d8b4fe; margin-top:.25rem; } .ac .ac-lista small.ac-ojo { color:#fcd34d; }
+      .ac-vive { display:flex; align-items:center; justify-content:center; width:100%; height:100%; } .ac-vive img { max-width:100%; max-height:100%; object-fit:contain; }
+      .ac .ac-mitad { margin-bottom:1.2rem; } .ac .ac-seguir { display:grid; gap:.5rem; margin-top:1.2rem; } .ac .ac-seguir .ac-fuerte { min-height:54px; font-size:1.05rem; }
+      .ac .ac-kria { display:grid; grid-template-columns:44% 1fr; gap:.8rem; align-items:center; border-radius:1.1rem; border:1px solid #3f3f46; background:#18181b; padding:.6rem; margin-bottom:.6rem; } .ac .ac-kria .ac-figkr { aspect-ratio:920/605; padding:0; }
+      .ac .ac-dones { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.6rem; margin-top:.9rem; } .ac .ac-don { border-radius:1rem; background:linear-gradient(160deg,#3b0764,#18181b 80%); border:1px solid #581c87; padding:.7rem .9rem; } .ac .ac-don small { color:#fde047; font-weight:800; font-size:.8rem; }
+      .ac .ac-parte { border-radius:1.1rem; border:1px solid #581c87; background:#111113; padding:0 .7rem; margin-top:.7rem; } .ac .ac-parte > summary { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:66px; font-size:1.15rem; font-weight:800; cursor:pointer; list-style:none; } .ac .ac-parte > summary::-webkit-details-marker { display:none; } .ac .ac-parte > summary small { display:block; font-size:.82rem; font-weight:400; color:#d4d4d8; } .ac .ac-parte > summary::after { content:"+"; font-size:1.5rem; color:#d8b4fe; } .ac .ac-parte[open] > summary::after { content:"−"; } .ac .ac-minis { display:flex; gap:.25rem; margin-left:auto; } .ac .ac-parte[open] .ac-minis { display:none; } .ac .ac-minis .ac-mini { width:38px; height:38px; }
+      @media (prefers-reduced-motion:no-preference) { .ac-entra { animation:acEntra .28s ease-out; } .ac-vive { animation:acRespira 5s ease-in-out infinite; } .ac .ac-cara, .ac .ac-m, .ac .ac-heroe { transition:transform .12s; } }
+      @keyframes acEntra { from { opacity:0; transform:translateY(14px); } } @keyframes acRespira { 50% { transform:scale(1.045); } }
       .ac .ac-dos { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:1rem; }
       .ac .ac-sk { font-style:italic; color:#e9d5ff !important; }
       .ac .ac-rejilla .ac-m { content-visibility:auto; contain-intrinsic-size:auto 230px; } .ac .ac-paso { content-visibility:auto; contain-intrinsic-size:auto 420px; }
@@ -18040,6 +18134,9 @@ Inhalá contando cuatro y sostené cuatro."
       .ac-plena .ac-grande { height:min(38vh,320px); padding:.8rem; }
       .ac-plena h2 { font-size:1.7rem; font-weight:900; line-height:1.15; margin-top:.8rem; }
       .ac-plena .ac-sans { font-size:1.2rem; font-style:italic; color:#d8b4fe; font-weight:600; }
+      .ac .ac-lema { font-size:1.12rem; font-weight:700; color:#fde047; margin-top:.35rem; } .ac .ac-chips { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.7rem; } .ac .ac-chips span { border-radius:999px; background:#3b0764; border:1px solid #7e22ce; padding:.2rem .7rem; font-size:.86rem; font-weight:700; }
+      .ac .ac-tiempos { list-style:none; margin:0; padding:0; counter-reset:t; } .ac .ac-tiempos li { counter-increment:t; position:relative; padding:0 0 1rem 2.6rem; } .ac .ac-tiempos li::before { content:counter(t); position:absolute; left:0; top:0; width:1.8rem; height:1.8rem; border-radius:50%; background:#7e22ce; font-weight:800; display:flex; align-items:center; justify-content:center; } .ac .ac-tiempos li:not(:last-child)::after { content:""; position:absolute; left:.87rem; top:2rem; bottom:.2rem; width:2px; background:#581c87; } .ac .ac-tiempos li > b { display:block; color:#d8b4fe; }
+      .ac .ac-par { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; margin:.8rem 0; } .ac .ac-par .ac-heroe { display:block; margin:0; } .ac .ac-par .ac-heroe > span:last-child { display:block; padding:.5rem .2rem 0; } .ac .ac-cab .ac-par b { font-size:.95rem; } .ac .ac-par i { font-size:.82rem; } .ac .ac-nro { display:inline-flex; align-items:center; justify-content:center; min-width:1.6rem; height:1.6rem; border-radius:50%; background:#7e22ce; color:#fff; margin-right:.45rem; } .ac .ac-des { padding:.1rem .2rem .9rem; } .ac .ac-des > p + p { margin-top:.5rem; } .ac .ac-tabla { width:100%; border-collapse:collapse; } .ac .ac-tabla th, .ac .ac-tabla td { text-align:left; vertical-align:top; padding:.5rem .4rem; border-bottom:1px solid #3f3f46; } .ac .ac-tabla th { width:38%; color:#d8b4fe; font-weight:700; }
       .ac .ac-punto { border:1px solid #3f3f46; border-radius:.9rem; background:#18181b; margin-bottom:.5rem; }
       .ac .ac-punto > summary { display:flex; align-items:center; gap:.6rem; min-height:52px; padding:.4rem 1rem; font-weight:800; cursor:pointer; list-style:none; }
       .ac .ac-punto > summary::-webkit-details-marker { display:none; }
@@ -18057,6 +18154,7 @@ Inhalá contando cuatro y sostené cuatro."
         #acHoja .h-p { display:grid; grid-template-columns:38mm 1fr; gap:4mm; break-inside:avoid; margin-bottom:3mm; }
         #acHoja .h-p .ac-fig { height:28mm; background:#fff; border:1px solid #ddd; } #acHoja .ac-fig img { max-height:26mm; }
         #acHoja .h-p .ac-fig.ac-figkr { height:auto; } #acHoja .ac-kr { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+        #acHoja .h-des .ac-paso { display:grid; grid-template-columns:38mm 1fr; gap:4mm; break-inside:avoid; margin:2mm 0; } #acHoja .h-des .ac-paso.ac-sola { display:block; } #acHoja .h-des .ac-fig { height:28mm; background:#fff; border:1px solid #ddd; } #acHoja .ac-n, #acHoja .ac-et, #acHoja .ac-rol { font-weight:700; } #acHoja .h-des li { margin-left:5mm; list-style:disc; } #acHoja .ac-tabla { width:100%; border-collapse:collapse; } #acHoja .ac-tabla th, #acHoja .ac-tabla td { border:1px solid #ccc; padding:1.5mm 2mm; text-align:left; vertical-align:top; } #acHoja .ac-tabla th { width:42mm; }
         #acHoja .h-r { font-size:9pt; font-weight:700; color:#6a1fa8; } #acHoja .h-n { font-weight:800; } #acHoja .h-s { font-size:9.5pt; }
         @page { size:A4; margin:12mm; }
       }`;
@@ -18076,6 +18174,11 @@ Inhalá contando cuatro y sostené cuatro."
     if (!PESTANAS.some(p => p.id === "clases")) PESTANAS.push({ id: "clases", icono: "flower-2", corto: "Armar clases de yoga" });
     try { safeIcons(); } catch (e) {}
   }
+
+  /* en el celular la cabecera fija se come media pantalla: en esta pestaña acompaña al dedo */
+  const acCabecera = suelta => { const h = document.querySelector("header.sticky"); if (h) h.classList.toggle("ac-suelto", suelta); };
+  PESTANA.despues(id => acCabecera(id === "clases"));
+  alPintarTienda("cabecera de clases", () => { if (!isAdminView) acCabecera(false); });
 
   async function pintarClases() {
     const caja = el("panel-clases");
@@ -18104,27 +18207,160 @@ Inhalá contando cuatro y sostené cuatro."
     if (!M) return pintarClases();
     const cab = `<div class="ac"><div class="ac-dos"><button type="button" class="ac-b" aria-pressed="${!AC.vista}" onclick="acVista('')">Armar una clase</button><button type="button" class="ac-b" aria-pressed="${AC.vista === "asanas"}" onclick="acVista('asanas')">Ver las asanas</button></div>`;
     if (AC.vista === "asanas") { caja.innerHTML = cab + acAsanasHTML() + "</div>"; acCargarFigs(caja); return; }
-    let h = `${cab}<h3>¿Qué querés trabajar?</h3><div class="ac-obj">${AC_OBJ.map(o => `<button type="button" class="ac-b" aria-pressed="${g.obj === o[0]}" onclick="acPoner('obj','${o[0]}')">${o[1]}<small>${o[2]}</small></button>`).join("")}</div>`;
-    if (!g.obj) h += `<button type="button" class="ac-b" style="width:100%; margin-top:.8rem" onclick="acVista('asanas')">O empezá por una asana</button>${acGuardadasHTML()}`;
-    else {
-      const F = M.focos(g.obj);
-      if (g.obj !== "equilibrio" || F.length > 1) h += `<h3>${g.obj === "tonificar" || g.obj === "elongar" ? "¿Qué músculo?" : g.obj === "pranica" ? "¿Qué chakra?" : g.obj === "sistemas" ? "¿Qué sistema?" : g.obj === "equilibrio" ? "¿Con qué apoyo?" : "¿Qué articulación?"}</h3><div class="ac-fichas">${F.map(f => acFicha("foco", f, f, g.foco === f)).join("")}</div>`;
-      if (g.obj === "sistemas") h += `<div class="ac-fichas" style="margin-top:.6rem">${acFicha("modo", "concentrar", "Concentrar (tonificar)", g.modo !== "abrir")}${acFicha("modo", "abrir", "Abrir y drenar (elongar)", g.modo === "abrir")}</div>`;
-      const n = [g.sello, g.obj !== "equilibrio" && g.apoyo, g.max !== "media", g.estilo !== "vinyasa", g.min !== 70, g.cuidar.length].filter(Boolean).length;
-      h += `<details class="ac-mas" ${AC.abierto ? "open" : ""} ontoggle="acAbierto(this.open)"><summary>Ajustes: sello, apoyo, intensidad y cuidados${n ? ` (${n})` : ""}</summary>
+    caja.innerHTML = cab + acGuiaHTML() + "</div>";
+    acCargarFigs(caja);
+    caja.querySelectorAll('.ac-tira .ac-m[aria-pressed="true"]').forEach(m => { m.parentElement.scrollLeft = m.offsetLeft - m.parentElement.offsetLeft - 8; });
+  }
+
+  /* ---------- el recorrido: un paso a la vez. Solo se dibuja el paso abierto; los ya hechos quedan en un renglón y se tocan para volver ---------- */
+
+  /* en Sistemas, después del sistema va el órgano */
+  const acPasosDe = g => ["obj", "foco"].concat(g.obj === "sistemas" ? "organo" : [], ["madre", "contra", "tandas", "kriyas", "sinergia", "clase"]);
+  const AC_CARA = { tonificar: "saltamontes", elongar: "pinza", flexion: "ciguena", extension: "camello", pranica: "diamante", sistemas: "torsion", equilibrio: "arbol" };
+  const acMinia = id => `<span class="ac-fig ac-mini">${id ? acImg(id, "") : ""}</span>`;
+  const acAjustados = g => [g.sello, g.obj !== "equilibrio" && g.apoyo, g.max !== "media", g.cuidar.length].filter(Boolean).length;
+  const AC_PREGUNTA = { tonificar: "¿Qué músculo?", elongar: "¿Qué músculo?", pranica: "¿Qué chakra?", sistemas: "¿Qué sistema?", equilibrio: "¿Con qué apoyo?", flexion: "¿Qué articulación?", extension: "¿Qué articulación?" };
+
+  function acGuiaHTML() {
+    const M = AC.M, g = AC.cfg;
+    const AC_PASOS = acPasosDe(g);
+    if (!AC_PASOS.includes(AC.paso)) AC.paso = "madre";
+    if (!g.obj) AC.paso = "obj"; else if (!g.foco && AC.paso !== "obj") AC.paso = "foco";
+    const desde = AC_PASOS.indexOf(AC.paso);
+    if (desde >= AC_PASOS.indexOf("contra")) {
+      AC.clase = M.armar(g, AC.fijo);
+      if (!AC.clase || AC.clase.sinContra || !AC.fijo.madre) { AC.clase = null; AC.paso = "madre"; }
+    }
+    const k = AC_PASOS.indexOf(AC.paso), c = AC.clase, una = (paso, et, t, id) => `<button type="button" class="ac-hecho" onclick="acIr('${paso}')">${acMinia(id)}<span><small>${et}</small><b>${esc(t)}</b></span><em>Cambiar</em></button>`;
+    const hechos = {
+      obj: () => una("obj", "Quiero trabajar", M.OBJ[g.obj].n, AC_CARA[g.obj]),
+      foco: () => una("foco", g.obj === "sistemas" ? (g.modo === "abrir" ? "Abrir y drenar" : "Concentrar") : "En", g.foco, ""),
+      organo: () => una("organo", "Órgano", g.org || "Todo el sistema", ""),
+      madre: () => una("madre", "Postura madre", c.m.n, c.m.id),
+      contra: () => una("contra", "Contrapostura", c.c.n, c.c.id),
+      tandas: () => una("tandas", g.obj === "pranica" ? "Acompañan y pranakriyasanas" : "Preparatorias y complementarias", [c.tm, c.tc].flatMap(t => [t.prep, t.comp]).filter(Boolean).length + " elegidas", c.tm.prep && c.tm.prep.x.id),
+      kriyas: () => una("kriyas", "Kriyas", c.kr.length + " elegidas", ""),
+      sinergia: () => una("sinergia", "Sinergia", c.ch.n, "")
+    };
+    const abierto = { obj: acPasoObj, foco: acPasoFoco, organo: acPasoOrgano, madre: acPasoMadre, contra: acPasoContra, tandas: acPasoTandas, kriyas: acPasoKriyas, sinergia: acPasoSinergia, clase: acClaseHTML }[AC.paso]();
+    const barra = `<div class="ac-avance" role="progressbar" aria-valuemin="1" aria-valuemax="${AC_PASOS.length}" aria-valuenow="${k + 1}" aria-label="Paso ${k + 1} de ${AC_PASOS.length}"><i style="width:${(k + 1) / AC_PASOS.length * 100}%"></i></div>`;
+    if (AC.paso === "clase") return `<button type="button" class="ac-b" style="width:100%" onclick="acIr('madre')">‹ Volver a los pasos</button><div class="ac-entra">${abierto}</div>`;
+    return `${barra}${AC_PASOS.slice(0, k).map(p => hechos[p]()).join("")}<div class="ac-entra" id="acPasoAbierto"><p class="ac-cual">Paso ${k + 1} de ${AC_PASOS.length}</p>${abierto}</div>${AC.paso === "obj" ? acGuardadasHTML() : ""}`;
+  }
+
+  const acSeguir = (paso, t) => `<div class="ac-seguir"><button type="button" class="ac-b ac-fuerte" onclick="acIr('${AC.vuelve ? "clase" : paso}')">${AC.vuelve ? "Listo, volver a la clase" : t} ›</button>${AC.vuelve || paso === "clase" ? "" : `<button type="button" class="ac-b" onclick="acIr('clase')">Usar lo sugerido y ver la clase</button>`}</div>`;
+  /* una opción: la figura grande se toca para elegirla; la ficha va aparte */
+  const acOpcion = (x, toque, on, extra) => `<div class="ac-op" ${on ? 'data-on="1"' : ""}><button type="button" class="ac-m" aria-pressed="${!!on}" onclick="${toque}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small class="ac-sk">${esc(acTieneSan(x))}</small><small>${esc(acPosicion(x))} · ${esc(x.i)}</small>${extra || ""}</button><button type="button" class="ac-ver" onclick="acFichaAsana('${x.id}')" aria-label="Ver la ficha de ${esc(x.n)}">Ver ficha</button></div>`;
+
+  function acPasoObj() {
+    return `<h2 class="ac-h">¿Qué querés trabajar?</h2><div class="ac-caras">${AC_OBJ.map(o => `<button type="button" class="ac-cara" onclick="acPoner('obj','${o[0]}')"><span class="ac-fig">${acImg(AC_CARA[o[0]], "")}</span><b>${o[1]}</b><small>${o[2]}</small></button>`).join("")}</div>`;
+  }
+
+  function acPasoFoco() {
+    const M = AC.M, g = AC.cfg;
+    if (g.obj === "pranica") return `<h2 class="ac-h">¿Qué chakra?</h2><div class="ac-caras">${AC.D.sin.chakras.filter(k => M.focos("pranica").includes(k.n)).map(k => `<button type="button" class="ac-cara" onclick="acPoner('foco','${esc(k.n)}')">${acRueda(k.n)}<b>${esc(k.n)}</b><small>${esc(acMay(k.z))} · ${esc(k.el)}</small></button>`).join("")}</div>`;
+    const cara = f => { const L = M.madres(Object.assign({}, g, { sello: "", apoyo: "", max: "intensa", cuidar: [] }, M.conFoco(g.obj, f))); return `<button type="button" class="ac-cara" onclick="acPoner('foco','${esc(f)}')"><span class="ac-fig">${acImg(L[0].x.id, "")}</span><b>${esc(f)}</b><small>${L.length === 1 ? "1 postura" : L.length + " posturas"}</small></button>`; };
+    return `<h2 class="ac-h">${AC_PREGUNTA[g.obj]}</h2>${g.obj === "sistemas" ? `<div class="ac-fichas" style="margin-bottom:.8rem">${acFicha("modo", "concentrar", "Concentrar (tonificar)", g.modo !== "abrir")}${acFicha("modo", "abrir", "Abrir y drenar (elongar)", g.modo === "abrir")}</div>` : ""}<div class="ac-caras">${M.focos(g.obj).map(cara).join("")}</div>`;
+  }
+
+  /* el chakra como una rueda de luz con su bija; el color ordena la vista, no es dato del manual */
+  const AC_LUZ = { Muladhara: "#ef4444", Swadhisthana: "#f97316", Manipura: "#22c55e", Anahata: "#facc15", Vishuda: "#6366f1", "Ajña": "#ec4899", Sahasrara: "#e9d5ff" };
+  const acRueda = n => `<span class="ac-rueda" style="--luz:${AC_LUZ[n] || "#a855f7"}"><span class="ac-vive">${esc(((AC.D.sin.chakras.find(k => k.n === n) || {}).bi || "").split(",")[0])}</span></span>`;
+
+  function acPasoOrgano() {
+    const g = AC.cfg, L = ((AC.D.pra || {}).organos || {})[g.foco] || [];
+    return `<h2 class="ac-h">¿Querés ir a un órgano?</h2><p class="ac-baja">Cada uno trae su chakra y su pranayama orgánico. También podés trabajar todo el sistema.</p><button type="button" class="ac-b ac-fuerte" style="width:100%; margin-bottom:.8rem" onclick="acPoner('org','')">Todo el sistema ${esc(g.foco.toLowerCase())}</button>
+      <div class="ac-caras">${L.map(o => `<button type="button" class="ac-cara" aria-pressed="${g.org === o.n}" onclick="acPoner('org','${esc(o.n)}')">${acRueda(o.c)}<b>${esc(o.n)}</b><small>${esc(o.c)} · ${esc(o.z)}</small></button>`).join("")}</div>`;
+  }
+
+  /* «tonifican el pectoral», «flexionan las caderas»: qué hacen las madres que se muestran */
+  function acQueHacen(g) {
+    const f = g.foco.toLowerCase(), o = AC.M.organoDe(g);
+    if (o) return `Primero las que nombran ${o.a} o trabajan su chakra, ${o.c}`;
+    return { tonificar: `Estas asanas tonifican ${f}`, elongar: `Estas asanas elongan ${f}`, flexion: `Estas asanas llevan a flexión ${f}`, extension: `Estas asanas llevan a extensión ${f}`, pranica: `Estas asanas trabajan ${g.foco}`,
+      sistemas: `Estas asanas trabajan el sistema ${f}`.replace("el sistema piso", "el piso").replace("el sistema vista", "la vista"), equilibrio: `Estas asanas trabajan el equilibrio ${f}` }[g.obj];
+  }
+
+  function acAjustesHTML() {
+    const M = AC.M, g = AC.cfg, n = acAjustados(g);
+    return `<details class="ac-mas" ${AC.abierto ? "open" : ""} ontoggle="acAbierto(this.open)"><summary>Filtrar por sello, apoyo, intensidad o cuidados${n ? ` (${n})` : ""}</summary>
         <p class="ac-et">Sello de la madre</p><div class="ac-fichas">${acFicha("sello", "", "Cualquiera", !g.sello)}${Object.keys(M.SELLO).map(k => acFicha("sello", k, acMay(M.SELLO[k].replace(/^(el|la) /, "")), g.sello === k)).join("")}</div>
         ${g.obj === "equilibrio" ? "" : `<p class="ac-et">Apoyo de la madre</p><div class="ac-fichas">${acFicha("apoyo", "", "Cualquiera", !g.apoyo)}${Object.keys(M.APOYO).map(k => acFicha("apoyo", k, acMay(M.APOYO[k]), g.apoyo === k)).join("")}</div>`}
         <p class="ac-et">Intensidad, hasta</p><div class="ac-fichas">${["suave", "media", "intensa"].map(k => acFicha("max", k, acMay(k), g.max === k)).join("")}</div>
-        <p class="ac-et">Estilo</p><div class="ac-fichas">${acFicha("estilo", "vinyasa", "Natha Yoga Vinyasa", g.estilo === "vinyasa")}${acFicha("estilo", "dinamico", "Natha Yoga Dinámico", g.estilo === "dinamico")}</div>
-        <p class="ac-et">Duración</p><div class="ac-fichas">${[45, 60, 70, 90].map(k => acFicha("min", k, k + " min", g.min === k)).join("")}</div>
         <p class="ac-et">En el grupo hay alguien con</p><div class="ac-fichas">${Object.keys(M.CUIDADOS).map(k => acFicha("cuidar", k, M.CUIDADOS[k][0], g.cuidar.includes(k))).join("")}</div></details>`;
-      h += g.foco ? acClaseHTML() : "";
-    }
-    caja.innerHTML = h + "</div>";
-    acCargarFigs(caja);
-    const sel = caja.querySelector('.ac-m[aria-pressed="true"]');
-    if (sel) sel.parentElement.scrollLeft = sel.offsetLeft - sel.parentElement.offsetLeft - 8;
   }
+
+  function acPasoMadre() {
+    const M = AC.M, g = AC.cfg, L = M.madres(g), ya = AC.fijo.madre;
+    if (ya && !L.some(o => o.x.id === ya) && M.P[ya]) L.unshift({ x: M.P[ya], fb: M.fuera(M.P[ya]), ch: M.choca(M.P[ya], g.cuidar) });
+    const ver = AC.todas ? L : L.slice(0, 8);
+    return `<h2 class="ac-h">Elegí la postura madre</h2><p class="ac-baja">${esc(acQueHacen(g))}. La primera es la más indicada.</p>${acAjustesHTML()}
+      ${L.length ? `<div class="ac-rejilla">${ver.map((o, i) => acOpcion(o.x, `acElegir('madre','${o.x.id}')`, o.x.id === ya, (!i ? `<small class="ac-sug">Sugerida</small>` : "") + (o.nom ? `<small class="ac-porque">Nombra ${esc(M.organoDe(g).a)}</small>` : "") + (o.fb ? `<small class="ac-ojo">${acMay(o.fb)}</small>` : "") + acAvisos(o.ch))).join("")}</div>${ver.length < L.length ? `<button type="button" class="ac-b" style="width:100%; margin-top:.7rem" onclick="acVerTodas()">Ver las ${L.length}</button>` : ""}`
+        : `<p style="margin-top:1rem">No hay en la base una postura para eso con estos filtros. Probá con otro sello, otro apoyo o más intensidad.</p>`}`;
+  }
+
+  function acPasoContra() {
+    const M = AC.M, g = AC.cfg, c = AC.clase, L = M.contras(c.m, g), ver = L.slice(0, AC.todas ? 30 : 6);
+    if (!ver.some(o => o.x.id === c.c.id)) ver.unshift({ x: c.c, pq: c.infoContra.pq, ch: c.infoContra.ch });
+    return `${acHeroe(c.m, "Tu postura madre")}<h2 class="ac-h">Elegí la contrapostura</h2><p class="ac-baja">Compensa a la madre. ${c.madrePrimero ? "Va después de ella." : "En este trabajo va antes, y la madre queda para el final."}</p>
+      <div class="ac-rejilla">${ver.map((o, i) => acOpcion(o.x, `acElegir('contra','${o.x.id}')`, AC.fijo.contra === o.x.id, (!i ? `<small class="ac-sug">Sugerida</small>` : "") + (o.pq && o.pq[0] ? `<small class="ac-porque">${esc(acMay(o.pq[0]))}</small>` : "") + acAvisos(o.ch))).join("")}</div>${ver.length < Math.min(L.length, 30) ? `<button type="button" class="ac-b" style="width:100%; margin-top:.7rem" onclick="acVerTodas()">Ver más</button>` : ""}${acSeguir("tandas", "Seguir con la sugerida")}`;
+  }
+
+  function acPasoTandas() {
+    const M = AC.M, g = AC.cfg, c = AC.clase, s = M.sentido(g);
+    const tira = (slot, t, p, L, o) => {
+      const ver = L.slice(0, 8);
+      if (o && !ver.some(z => z.x.id === o.x.id)) ver.unshift(o);
+      return `<p class="ac-et">${t}</p>${ver.length ? `<div class="ac-tira">${ver.map(z => acOpcion(z.x, `acFijar('${slot}','${z.x.id}')`, o && z.x.id === o.x.id, acAvisos(z.ch))).join("")}</div>` : `<p class="ac-nota">No hay una figura en la base. Va ${esc(p.n.toLowerCase())}, más suave.</p>`}`;
+    };
+    const mitad = (t, a, b, lado, nombre) => `<section class="ac-mitad">${acHeroe(t.p, nombre)}${tira(a, "Preparatoria: abre el camino", t.p, M.preparatorias(t.p, g, lado, t.comp && t.comp.x.id), t.prep)}${tira(b, "Complementaria: un lado y el otro", t.p, M.complementarias(t.p, g, lado), t.comp)}</section>`;
+    const A = () => mitad(c.tm, "pm", "cm", s, "Para la madre"), B = () => mitad(c.tc, "pc", "cc", -s, "Para la contrapostura");
+    return `<h2 class="ac-h">Las que acompañan</h2><p class="ac-baja">Ya están marcadas las sugeridas. Tocá otra para cambiarla.</p>${c.madrePrimero ? A() + B() : B() + A()}${g.obj === "pranica" ? `<h2 class="ac-h">Pranakriyasanas</h2><p class="ac-baja">La postura en movimiento, al ritmo del aire, antes de sostenerla.</p>${acLista("prk", (AC.D.pra || {}).pranakriyasanas, g.prk || "arma")}` : ""}${acSeguir("kriyas", "Seguir con las kriyas")}`;
+  }
+
+  function acPasoKriyas() {
+    const c = AC.clase, T = k => (KRIYAS_SERIE.find(x => x.id === k.id) || {}).titulo || "Kriya";
+    return `<h2 class="ac-h">Kriyas para preparar el cuerpo</h2><p class="ac-baja">Van antes de las asanas. Están elegidas por lo que vas a trabajar.</p>${c.kr.map(k => `<div class="ac-kria"><div class="ac-fig ac-figkr"><div class="ac-kr" role="img" aria-label="${esc(T(k))}" style="background-image:url('kriyas/carrusel/${esc((SERIE_CARRUSEL[k.id] || [""])[0])}/01.jpg')"></div></div><div><p class="ac-n">${esc(T(k))}</p><p class="ac-nota">${esc([...k.a, ...k.m, ...k.s].join(", "))}</p><div class="ac-acc"><button type="button" class="ac-b" onclick="acKriya('${k.id}')">▶ Ver</button><button type="button" class="ac-b" onclick="acCambiarKriya('${k.id}')">Cambiar</button></div></div></div>`).join("")}${acSeguir("sinergia", "Seguir con la sinergia")}`;
+  }
+
+  /* opciones en renglones, para respiraciones, mudras, mantras y pranayamas */
+  const acLista = (campo, L, on) => `<div class="ac-lista">${(L || []).map(x => `<button type="button" aria-pressed="${on === x.id}" onclick="acPoner('${campo}','${x.id}')"><b>${esc(x.n)}</b><span>${esc(x.t)}</span>${x.u ? `<small>${esc(x.u)}</small>` : ""}${x.ojo ? `<small class="ac-ojo">${esc(x.ojo)}</small>` : ""}</button>`).join("")}</div>`;
+
+  function acPasoSinergia() {
+    const c = AC.clase, K = c.ch, S = acEnergia(c), g = AC.cfg, P = AC.D.pra || {}, org = AC.M.organoDe(g), sinRet = acSinRet(g), pran = g.obj === "pranica";
+    const d = (t, v) => v ? `<div class="ac-don"><small>${t}</small><p>${esc(v)}</p></div>` : "";
+    const abre = (id, t, v, h) => `<details class="ac-parte" ${(AC.dones || []).includes(id) ? "open" : ""} ontoggle="acDon('${id}',this.open)"><summary><span>${t}<small>${esc(v)}</small></span></summary>${h}</details>`;
+    const lim = x => Object.assign({}, x, { t: acPranaTx(x, g, c) });
+    const resp = (P.resp || []).map(x => Object.assign({}, x, { ojo: x.r && sinRet ? "Tiene retención: en este grupo se hace sin retener." : x.f && sinRet ? "No va con lo que marcaste en cuidados." : "" })).filter(x => !(x.f && sinRet));
+    const propio = (n, t, u) => ({ id: "", n, t, u });
+    return `<h2 class="ac-h">La sinergia de la clase</h2><p class="ac-baja">Ya está armada con ${esc(K.n)}. Tocá cada parte para verla o elegir otra.</p>
+      ${abre("chakra", "Chakra", `${K.n}, ${K.z}`, `<div class="ac-caras ac-ruedas">${AC.D.sin.chakras.map(k => `<button type="button" class="ac-cara" aria-pressed="${k.n === K.n}" onclick="acPoner('ch','${esc(k.n)}')">${acRueda(k.n)}<b>${esc(k.n)}</b><small>${esc(acMay(k.z))}</small></button>`).join("")}</div><p class="ac-nota" style="padding-bottom:.7rem">${c.chOrg === "e" ? "Elegido por vos." : c.chOrg === "n" ? "Natha Yoga." : "Relacionado según el método."}</p>`)}
+      ${pran ? abre("pra", "Pranayama", (acUno(P.pranayamas, g.pra) || { n: "El de " + K.n }).n, acLista("pra", [propio("El de " + K.n, K.kp[1], K.kp[0].replace("Kriya pránica: ", "Kriya pránica, ") + ". Va siempre, antes de la vinyasa.")].concat((P.pranayamas || []).map(lim)), g.pra || "")) : ""}
+      ${org ? abre("pra", "Pranayama orgánico", (acUno(P.organico, g.pra) || acUno(P.organico, "reco")).n, acLista("pra", P.organico.map(lim), g.pra || "reco")) : ""}
+      ${abre("resp", "Respiración", acMay(S.re), acLista("resp", [propio("La de " + K.n, acMay(K.re) + ": " + K.rt + ".", "Sugerida")].concat(resp), g.resp || ""))}
+      ${abre("mudra", "Mudra", S.mu.split(":")[0].replace(/^./, x => x.toUpperCase()), acLista("mudra", [propio("El de " + K.n, acMay(K.mu) + ".", "Sugerido")].concat(P.mudras || []), g.mudra || ""))}
+      ${abre("mantra", "Mantra", S.mt ? `${S.bi}${S.su !== S.bi ? " y " + S.su : ""}` : `${S.bi} y ${S.su}`, acLista("mantra", [propio(`${K.bi} y ${K.su}`, `${K.bi} concentra: va con lo que se tonifica. ${K.su} expande: va con lo que se elonga.`, "Los de " + K.n + ". Sugeridos")].concat(P.mantras || []), g.mantra || ""))}
+      ${abre("resto", "Intención, visualización y bandha", acMay(S.int[(AC.frase >= 0 ? AC.frase : 0) % S.int.length]), `<div class="ac-dones">${d("Intención", acMay(S.int[(AC.frase >= 0 ? AC.frase : 0) % S.int.length]))}${d("Visualización al concentrar", acMay(S.vm))}${d("Visualización al expandir", acMay(S.vc))}${["presion", "embarazo", "panza"].some(k => g.cuidar.includes(k)) ? "" : d("Bandha", S.ba)}${d("Yantra", acMay(S.ya || ""))}${d("Color y vayu", `${acMay(S.co)}, ${S.va}`)}${d("Astro y día", S.di.length ? `${S.as}, ${S.di.join(" o ")}` : "")}${d("Frase", acFrase())}</div><button type="button" class="ac-b" style="margin:.7rem 0" onclick="acOtraFrase()">Otra intención y frase</button>`)}
+      <p class="ac-et">Estilo</p><div class="ac-fichas">${acFicha("estilo", "vinyasa", "Natha Yoga Vinyasa", g.estilo === "vinyasa")}${acFicha("estilo", "dinamico", "Natha Yoga Dinámico", g.estilo === "dinamico")}</div>
+      <p class="ac-et">Duración</p><div class="ac-fichas">${[45, 60, 70, 90].map(k => acFicha("min", k, k + " min", g.min === k)).join("")}</div>${acSeguir("clase", "Ver la clase entera")}`;
+  }
+  window.acDon = (id, abierto) => { AC.dones = (AC.dones || []).filter(x => x !== id).concat(abierto ? id : []); };
+
+  const acHeroe = (x, et) => `<button type="button" class="ac-heroe" onclick="acFichaAsana('${x.id}')"><span class="ac-fig"><span class="ac-vive">${acImg(x.id, x.n)}</span></span><span><small>${et}</small><b>${esc(x.n)}</b><i>${esc(acTieneSan(x))}</i><u>Ver ficha</u></span></button>`;
+
+  /* ir a un paso. Desde la clase terminada, al cambiar algo se vuelve a ella */
+  window.acIr = function (paso) {
+    AC.vuelve = AC.paso === "clase" && paso !== "clase" && ["tandas", "kriyas", "sinergia"].includes(paso);
+    AC.paso = paso; AC.todas = false;
+    acPintar();
+    const p = el("acPasoAbierto"), cab = document.querySelector("header.sticky:not(.ac-suelto)");
+    if (p) window.scrollTo(0, Math.max(0, p.getBoundingClientRect().top + window.scrollY - (cab ? cab.offsetHeight + 70 : 12))); else window.scrollTo(0, 0);
+  };
+  window.acElegir = function (slot, id) {
+    if (slot === "madre") AC.fijo = { madre: id };
+    else { delete AC.fijo.pc; delete AC.fijo.cc; AC.fijo = Object.assign({ madre: AC.clase.m.id }, AC.fijo, { contra: id }); }
+    acIr(slot === "madre" ? "contra" : "tandas");
+  };
   window.acPintar = () => pintarClases();
   window.acAbierto = v => { AC.abierto = v; };
 
@@ -18132,12 +18368,13 @@ Inhalá contando cuatro y sostené cuatro."
     const g = AC.cfg;
     if (campo === "cuidar") g.cuidar = g.cuidar.includes(v) ? g.cuidar.filter(x => x !== v) : g.cuidar.concat(v);
     else if (campo === "min") g.min = Number(v);
-    else if (campo === "obj") { if (g.obj === v) { g.obj = ""; g.foco = ""; } else { g.obj = v; g.foco = ""; } g.ch = ""; g.apoyo = ""; g.sello = ""; }
-    else if (campo === "foco") { Object.assign(g, AC.M.conFoco(g.obj, v)); g.ch = "";
+    else if (campo === "obj") { g.obj = v; g.foco = ""; g.org = ""; g.resp = ""; g.mudra = ""; g.mantra = ""; g.pra = ""; g.prk = ""; g.ch = ""; g.apoyo = ""; g.sello = ""; }
+    else if (campo === "foco") { Object.assign(g, AC.M.conFoco(g.obj, v)); g.ch = ""; g.org = "";
       if (g.max !== "intensa" && !AC.M.madres(g).length && AC.M.madres(Object.assign({}, g, { max: "intensa" })).length) { g.max = "intensa"; aviso("Para esto solo hay posturas intensas. Subí la intensidad.", "🪷"); } }
     else g[campo] = v;
-    if (!["estilo", "min", "ch"].includes(campo)) AC.fijo = {};
-    if (["obj", "foco"].includes(campo)) { AC.id = ""; AC.nombre = ""; AC.todas = false; }
+    if (!["estilo", "min", "ch", "resp", "mudra", "mantra", "pra", "prk"].includes(campo)) AC.fijo = {};
+    if (["obj", "foco"].includes(campo)) { AC.id = ""; AC.nombre = ""; AC.todas = false; AC.vuelve = false; return acIr(!g.obj ? "obj" : campo === "obj" ? "foco" : g.obj === "sistemas" ? "organo" : "madre"); }
+    if (campo === "org") { AC.vuelve = false; return acIr("madre"); }
     const y = window.scrollY;
     acPintar();
     window.scrollTo(0, y);
@@ -18145,37 +18382,29 @@ Inhalá contando cuatro y sostené cuatro."
 
   window.acUsar = function (i) {
     const [obj, foco, id] = AC.usos[i], x = AC.M.P[id];
-    Object.assign(AC.cfg, { obj, sello: "", ch: "", apoyo: "" }, AC.M.conFoco(obj, foco), { modo: "concentrar", max: x.i === "intensa" ? "intensa" : AC.cfg.max === "suave" && x.i !== "suave" ? "media" : AC.cfg.max });
+    Object.assign(AC.cfg, { obj, sello: "", ch: "", apoyo: "", org: "", resp: "", mudra: "", mantra: "", pra: "", prk: "" }, AC.M.conFoco(obj, foco), { modo: "concentrar", max: x.i === "intensa" ? "intensa" : AC.cfg.max === "suave" && x.i !== "suave" ? "media" : AC.cfg.max });
     AC.fijo = { madre: id }; AC.id = ""; AC.nombre = ""; AC.vista = "";
     acCerrarAsana();
-    acPintar(); window.scrollTo(0, 0);
+    acIr("contra");
   };
 
   /* ---------- la clase armada ---------- */
 
-  const acTarjeta = (x, onclick, on, extra) => `<button type="button" class="ac-m" aria-pressed="${on}" onclick="${onclick}"><div class="ac-fig">${acImg(x.id, x.n)}</div><b>${esc(x.n)}</b><small class="ac-sk">${esc(acTieneSan(x))}</small><small>${esc(acPosicion(x))} · ${esc(x.i)}</small><small>Sello: ${esc(AC.M.SELLO[x.f] || "")}</small>${extra || ""}</button>`;
   const acAvisos = ch => ch && ch.length ? `<small class="ac-ojo">Cuidado: ${esc(ch.map(c => c[0].toLowerCase()).join(", "))}</small>` : "";
 
   function acClaseHTML() {
-    const M = AC.M, g = AC.cfg, LM = M.madres(g), c = AC.clase = M.armar(g, AC.fijo);
-    if (!c || c.sinContra) { AC.clase = null; return `<p style="margin-top:1rem">No hay en la base una postura para eso con estos ajustes. Probá con otro sello, otro apoyo o más intensidad.</p>`; }
-    if (!LM.some(o => o.x.id === c.m.id)) LM.unshift({ x: c.m, fb: M.fuera(c.m), ch: c.chMadre });
-    const ver = AC.todas ? LM : LM.slice(0, 10), sel = LM.find(o => o.x.id === c.m.id);
-    if (!ver.includes(sel)) ver.unshift(sel);
-    let h = `<h3>Elegí la postura madre (${LM.length})</h3><div class="ac-tira">${ver.map(o => acTarjeta(o.x, `acFijar('madre','${o.x.id}')`, o.x.id === c.m.id, (o.fb ? `<small class="ac-ojo">${acMay(o.fb)}</small>` : "") + acAvisos(o.ch))).join("")}
-      ${!AC.todas && LM.length > ver.length ? `<button type="button" class="ac-m" onclick="acVerTodas()"><b>Ver las ${LM.length}</b></button>` : ""}</div>`;
-    const S = c.ch;
-    h += `<div class="ac-cab"><b>${esc(AC.nombre || acTitulo(c))}</b><p>${esc(AC.M.OBJ[g.obj].tipo)} · ${g.min} min · ${g.estilo === "dinamico" ? "Natha Yoga Dinámico" : "Natha Yoga Vinyasa"}</p>
-      ${c.reglas.map(r => `<div class="ac-regla"><span aria-hidden="true">${r[0] ? "✓" : "⚠️"}</span><span>${esc(r[1])}</span></div>`).join("")}
-      <p class="ac-et">Chakra de la clase</p><div class="ac-fichas">${AC.D.sin.chakras.map(k => acFicha("ch", k.n, k.n, k.n === S.n)).join("")}</div>
-      <small class="ac-nota" style="margin-top:.5rem">${esc(`${S.n}: ${S.el}. ${S.bi} concentra y ${S.su} expande. ${c.chOrg === "e" ? "Elegido por vos." : c.chOrg === "n" ? "Natha Yoga." : "Relacionado según el método."}`)}</small></div>`;
+    const g = AC.cfg, c = AC.clase;
     AC.pasos = acPasos(c);
-    let fase = "";
-    AC.pasos.forEach((p, i) => {
-      if (p.fase !== fase) { h += `<div class="ac-fase"><h3>${esc(p.fase)}</h3><span>${p.min ? p.min + " min" : ""}</span></div>`; fase = p.fase; }
-      h += acPasoHTML(p, i);
-    });
-    h += `<div class="ac-paso ac-sola"><div><p class="ac-rol">Opción adaptada</p><p class="ac-n">Toda la clase en una silla</p><p class="ac-tx">${esc(acSilla(c))}</p><div class="ac-acc"><button type="button" class="ac-b" onclick="acKriya('kb21')">▶ Kriya en silla</button></div></div></div>
+    let h = `<div class="ac-cab"><b>${esc(AC.nombre || acTitulo(c))}</b><p>${esc(AC.M.OBJ[g.obj].tipo)} · ${g.min} min · ${g.estilo === "dinamico" ? "Natha Yoga Dinámico" : "Natha Yoga Vinyasa"}</p>
+      <div class="ac-par">${acHeroe(c.m, "Postura madre")}${acHeroe(c.c, "Contrapostura")}</div>
+    </div>`;
+    /* cada parte de la clase se despliega al tocarla; se recuerda cuáles quedaron abiertas */
+    const partes = acPartes(AC.pasos), des = acDesarrollo(c);
+    AC.partes = AC.partes || ["objetivo", "Vinyasa"];
+    const caja = d => `<details class="ac-parte" ${AC.partes.includes(d.id) ? "open" : ""} ontoggle="acParte('${d.id}',this.open)"><summary><span>${esc(d.t)}${d.sub ? `<small>${esc(d.sub)}</small>` : ""}</span></summary><div class="ac-des">${d.h}</div></details>`;
+    h += des.filter(d => d.antes).map(caja).join("") + `<p class="ac-et" style="margin-top:1.2rem">La secuencia</p>`;
+    h += partes.map(v => `<details class="ac-parte" ${AC.partes.includes(v.f) ? "open" : ""} ontoggle="acParte('${esc(v.f)}',this.open)"><summary><span>${esc(v.f)}<small>${v.L.length === 1 ? "1 paso" : v.L.length + " pasos"}${v.min ? ` · ${v.min} min` : ""}</small></span><span class="ac-minis">${v.L.filter(([p]) => p.figs && p.figs.length && !p.kr).slice(0, 4).map(([p]) => acMinia(p.figs[0].replace("=", ""))).join("")}</span></summary>${v.L.map(([p, i]) => acPasoHTML(p, i)).join("")}</details>`).join("");
+    h += `<p class="ac-et" style="margin-top:1.2rem">Para dar la clase completa</p>` + des.filter(d => !d.antes).map(caja).join("") + `
       <p class="ac-nota">Marcas: «Natha Yoga» sale de tus manuales. «Según el método» se dedujo con sus reglas. Lo de energía y glándulas va en el lenguaje del yoga. No reemplaza una consulta médica.</p>
       <div class="ac-barra"><button type="button" class="ac-b ac-fuerte" onclick="acPresentar()">▶ Dar la clase</button><button type="button" class="ac-b" onclick="acGuardar()">Guardar</button><button type="button" class="ac-b" onclick="acOtras()">Más</button></div>${acGuardadasHTML()}`;
     return h;
@@ -18188,8 +18417,8 @@ Inhalá contando cuatro y sostené cuatro."
   function acPasoHTML(p, i) {
     const fig = acFigsHTML(p), cambia = p.slot && p.slot !== "madre";
     return `<div class="ac-paso ${p.clave ? "ac-clave" : ""} ${!fig || p.tira ? "ac-sola" : p.figs.length > 1 ? "ac-doble" : ""}">${fig}<div>
-      <p class="ac-rol">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="ac-n">${esc(p.n)}</p>${p.s ? `<p class="ac-s">${esc(p.s)}</p>` : ""}
-      <p class="ac-tx">${p.x ? p.tx : esc(p.tx)}</p>${p.at ? `<p class="ac-tx"><b>Atención:</b> ${p.at}</p>` : ""}
+      <p class="ac-rol">${p.nro ? `<span class="ac-nro">${p.nro}</span>` : ""}${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="ac-n">${esc(p.n)}</p>${p.s ? `<p class="ac-s">${esc(p.s)}</p>` : ""}
+      ${p.fin ? `<p class="ac-tx"><b>Armado:</b> ${p.tx}</p><p class="ac-tx"><b>Mantención:</b> ${esc(p.t)}. La atención en ${p.at}</p>${p.fin.map(q => `<p class="ac-tx"><b>${q[0]}:</b> ${esc(q[1])}</p>`).join("")}` : `<p class="ac-tx">${p.x ? p.tx : esc(p.tx)}</p>${p.at ? `<p class="ac-tx"><b>Atención:</b> ${p.at}</p>` : ""}`}
       ${p.sin.length ? `<div class="ac-sin">${p.sin.map(s => `<span><b>${esc(s[0])}:</b> ${esc(s[1])}</span>`).join("")}</div>` : ""}
       ${p.pq && p.pq.length ? `<p class="ac-pq">Por qué: ${esc(p.pq.join("; "))}.</p>` : ""}
       ${p.org ? `<span class="ac-marca">${esc(AC_MARCA[p.org] || "")}</span>` : ""}
@@ -18198,6 +18427,7 @@ Inhalá contando cuatro y sostené cuatro."
       <div class="ac-acc">${cambia ? `<button type="button" class="ac-b" onclick="acCambiar('${p.slot}')">Cambiar</button>` : ""}${p.x ? `<button type="button" class="ac-b" onclick="acFichaAsana('${p.x.id}')">Ver ficha</button>` : ""}${p.kr ? `<button type="button" class="ac-b" onclick="acKriya('${p.kr}')">▶ Ver</button><button type="button" class="ac-b" onclick="acCambiarKriya('${p.kr}')">Cambiar</button>` : ""}${p.rol === "Intención" ? `<button type="button" class="ac-b" onclick="acOtraFrase()">Otra intención y frase</button>` : ""}</div></div></div>`;
   }
 
+  window.acParte = (f, abierta) => { AC.partes = AC.partes.filter(x => x !== f).concat(abierta ? f : []); };
   const acRepintar = () => { const y = window.scrollY; acPintar(); window.scrollTo(0, y); };
   window.acVerTodas = () => { AC.todas = true; acRepintar(); };
   window.acOtraFrase = () => { AC.frase = Math.floor(Math.random() * 1e6); acRepintar(); };
@@ -18258,9 +18488,11 @@ Inhalá contando cuatro y sostené cuatro."
     const M = AC.M, D = AC.D.sin, E = acEnlaces(x), fam = Object.values(M.P).filter(y => y.k === x.k && y.id !== x.id), par = acParecidas(x), S = D.chakras.find(c => c.n === x.tc[0]);
     const f = (t, v) => v ? `<p class="ac-dato"><b>${t}:</b> ${v}</p>` : "", li = L => `<ul class="ac-lis">${L.join("")}</ul>`, usos = AC.usos = M.usos(x).map(u => u.concat(x.id));
     const N = { tonificar: "Tonificar", elongar: "Elongar", flexion: "Flexión de", extension: "Extensión de", sistemas: "Sistema", equilibrio: "Equilibrio" };
+    const pri = fam.find(y => y.p), ben = b => `<li><b>${esc(b[0])}:</b> ${b[2]} ${acSello(b[1])}</li>`, masBe = pri ? (pri.be || []).filter(b => !(x.be || []).some(q => q[2] === b[2])) : [];
+    const antes = x.pp || (pri && pri.pp) || "", re = (x.re || (pri && pri.re) || "").replace(/^./, q => q.toLowerCase()), tiempo = (t, v) => v ? `<li><b>${t}</b><span>${v}</span></li>` : "";
     return [
-      ["como", "Cómo se hace", `<p>${x.h}</p>${f("Atención", x.at)}${f("Antes", x.pp)}${f("Respiración", esc(x.re || ""))}`],
-      ["sirve", "Para qué sirve", `<p>${x.pa}</p>${li((x.be || []).map(b => `<li><b>${esc(b[0])}:</b> ${b[2]} ${acSello(b[1])}</li>`))}`],
+      ["como", "Paso a paso", `<ol class="ac-tiempos">${tiempo("Preparación", antes)}${tiempo("Armado", x.h)}${tiempo("Mantención", `Me quedo ${x.k === "paz" ? "varios minutos" : "20 segundos o más"}${x.asim ? " de cada lado" : ""}, mientras el aire siga tranquilo. La atención va en ${x.at}${re ? ` La respiración, ${esc(re)}` : ""}`)}${acSalir(x).map(q => tiempo(q[0], esc(q[1]))).join("")}</ol>${x.cu ? `<p class="ac-dato"><b>Lo que más cuido:</b> ${x.cu}</p>` : ""}`],
+      ["sirve", "Lo que te da", `<p>${x.pa}</p>${li((x.be || []).map(ben))}${masBe.length ? `<p class="ac-et">Y lo que da ${esc(pri.m.replace(/^./, q => q.toLowerCase()))}, su postura principal</p>${li(masBe.map(ben))}` : ""}`],
       ["similares", "Similares", (fam.length ? `<p class="ac-et">Variantes ${esc(acUne("de " + x.m.replace(/^(El|La) /, (t, a) => a.toLowerCase() + " ")))}</p>${acTiraDe(fam.map(y => ({ x: y, pq: [y.i] })))}` : "") + (par.length ? `<p class="ac-et">Otras asanas que trabajan parecido</p>${acTiraDe(par)}${acSello("m")}` : ""), fam.length + par.length],
       ["antagonicas", "Antagónicas (contraposturas)", E.contra.length ? `<p>Hacen lo contrario y compensan. La primera es la sugerida.</p>${acTiraDe(E.contra)}${acSello(E.contra[0].org)}` : `<p>${x.k === "paz" ? "Es una postura de descanso: no lleva contrapostura." : x.lat || x.rot || x.asim ? "Se compensa haciéndola hacia el otro lado." : "Es una figura neutra: no necesita contrapostura."}</p>${acSello("m")}`, E.contra.length],
       ["complementarias", "Complementarias", E.comp.length ? `<p>Van con ella en la misma tanda, un lado y el otro.</p>${acTiraDe(E.comp)}${acSello(E.comp[0].org)}` : "", E.comp.length],
@@ -18282,16 +18514,24 @@ Inhalá contando cuatro y sostené cuatro."
     if (!x) return;
     if (!el("acAsana")) { AC.camino = []; document.body.insertAdjacentHTML("beforeend", `<div id="acAsana" class="ac-plena" role="dialog" aria-modal="true" aria-label="Ficha de la asana"></div>`); document.body.style.overflow = "hidden"; }
     if (!volviendo && AC.camino[AC.camino.length - 1] !== id) AC.camino.push(id);
-    const abiertos = AC.abiertos = AC.abiertos || ["como"], P = acPuntos(x), v = el("acAsana"), todo = P.every(p => abiertos.includes(p[0]));
+    const abiertos = AC.abiertos = AC.abiertos || ["como", "sirve", "cuerpo", "sistemas", "energia", "cuidados"], P = acPuntos(x), v = el("acAsana"), todo = P.every(p => abiertos.includes(p[0]));
     v.innerHTML = `<div class="g-cab">${AC.camino.length > 1 ? `<button type="button" onclick="acFichaAtras()">‹ Volver</button>` : ""}<p></p><button type="button" onclick="acCerrarAsana()">Cerrar</button></div>
-      <div class="g-cuerpo"><div class="ac"><div class="ac-fig ac-grande">${acImg(id, x.n)}</div>
+      <div class="g-cuerpo"><div class="ac"><div class="ac-fig ac-grande"><span class="ac-vive">${acImg(id, x.n)}</span></div>
         <h2>${esc(x.n)}</h2>${acTieneSan(x) ? `<p class="ac-sans">${esc(x.s)}</p>${x.so ? `<p class="ac-nota">Tu manual no trae el nombre en sánscrito. Este lo usan otras escuelas.</p>` : ""}` : ""}
-        <p style="margin-top:.4rem">${x.q}</p><p class="ac-nota">${esc([acPosicion(x), "intensidad " + x.i, "sello de " + (AC.M.SELLO[x.f] || "")].join(" · ").replace(/de el /, "del "))}</p>
+        ${x.rs ? `<p class="ac-lema">${esc(x.rs)}</p>` : ""}<p style="margin-top:.5rem">${x.q}</p>
+        <div class="ac-chips">${[acPosicion(x), "Intensidad " + x.i, acUne("Sello de " + (AC.M.SELLO[x.f] || ""))].concat(x.tc.slice(0, 2)).map(t => `<span>${esc(t)}</span>`).join("")}</div>
+        <div id="acLaminas"></div>
         ${acGuia(x) ? `<p class="ac-alerta"><b>Advertencia:</b> ${acGuia(x)}</p>` : ""}
         <button type="button" class="ac-b" id="acTodo" style="margin:.8rem 0 .5rem" onclick="acAbrirTodo()">${todo ? "Cerrar todo" : "Abrir todo"}</button>
         ${P.map(p => `<details class="ac-punto" data-p="${p[0]}" ${abiertos.includes(p[0]) ? "open" : ""} ontoggle="acPunto('${p[0]}',this.open)"><summary><span>${p[1]}</span>${p[3] ? `<em>${p[3]}</em>` : ""}</summary><div>${p[2]}</div></details>`).join("")}
       </div></div>`;
     acCargarFigs(v);
+    /* sus láminas y su video de Asana Vidya: están en la lista de esa sección, que se baja una vez */
+    const sec = secDe("asana");
+    if (sec) secCargar(sec).then(() => {
+      const l = secUna("asana", x.k) || secUna("asana", "familia-" + x.k), d = el("acLaminas");
+      if (l && d && AC.camino[AC.camino.length - 1] === id) d.innerHTML = `<div class="ac-fichas" style="margin-top:.8rem">${secTieneVideo(l.s, l.x) ? `<button type="button" class="ac-b ac-fuerte" onclick="anandaSeccionVideo('asana','${esc(l.x.id)}')">▶ Ver en movimiento</button>` : ""}<button type="button" class="ac-b" onclick="anandaSeccionVer('asana','${esc(l.x.id)}')">Ver sus láminas</button></div>`;
+    });
     v.querySelector(".g-cab button:last-child").focus({ preventScroll: true });
   };
   window.acPunto = function (p, abierto) {
@@ -18349,14 +18589,14 @@ Inhalá contando cuatro y sostené cuatro."
   window.acPresentar = function () {
     if (!AC.clase) return;
     acCerrarGrande();
-    const L = AC.pasos;
+    const L = AC.pasos, total = L.length + 3;
     document.body.insertAdjacentHTML("beforeend", `<div id="acGrande" role="dialog" aria-modal="true" aria-label="Dar la clase"><div class="g-cab"><p>${esc(AC.nombre || acTitulo(AC.clase))}</p><button type="button" onclick="acCerrarGrande()">Cerrar</button></div>
-      <div class="g-pista" tabindex="0">${L.map(p => `<div class="g-hoja"><div class="g-caja">${acFigsHTML(p).replace("ac-tira9", "ac-tira9 g-tira")}<p class="g-rol">${esc(p.fase === p.rol ? p.rol : p.fase + " · " + p.rol)}</p><p class="g-n">${esc(p.n)}</p>${p.t ? `<p style="font-weight:700; margin-top:.2rem">${esc(p.t)}</p>` : p.min ? `<p style="font-weight:700; margin-top:.2rem">${p.min} minutos</p>` : ""}<p class="g-tx">${p.x ? p.tx : esc(p.tx)}</p>${p.at ? `<p class="g-tx"><b>Atención:</b> ${p.at}</p>` : ""}
+      <div class="g-pista" tabindex="0">${acDesarrollo(AC.clase).filter(d => d.antes).map(d => `<div class="g-hoja"><div class="g-caja ac"><p class="g-rol">Antes de empezar</p><p class="g-n">${esc(d.t)}</p><div class="g-tx">${d.h}</div></div></div>`).join("")}${L.map(p => `<div class="g-hoja"><div class="g-caja">${acFigsHTML(p).replace("ac-tira9", "ac-tira9 g-tira")}<p class="g-rol">${esc(p.fase === p.rol ? p.rol : p.fase + " · " + p.rol)}</p><p class="g-n">${esc(p.n)}</p>${p.t ? `<p style="font-weight:700; margin-top:.2rem">${esc(p.t)}</p>` : p.min ? `<p style="font-weight:700; margin-top:.2rem">${p.min} minutos</p>` : ""}<p class="g-tx">${p.x ? p.tx : esc(p.tx)}</p>${p.at ? `<p class="g-tx"><b>Atención:</b> ${p.at}</p>` : ""}
         <div class="g-sin">${p.sin.map(s => `<span><b>${esc(s[0])}:</b> ${esc(s[1])}</span>`).join("")}</div>${acGuia(p.x) ? `<p class="g-sin"><span><b>Advertencia:</b> ${acGuia(p.x)}</span></p>` : ""}${p.ch && p.ch.length && p.x && p.x.ad ? `<p class="g-sin"><span><b>Adaptada:</b> ${esc(p.x.ad.n)}. ${esc(acLimpio(p.x.ad.t))}</span></p>` : ""}${p.kr ? `<button type="button" style="margin-top:.8rem" onclick="acKriya('${p.kr}')">▶ Ver en movimiento</button>` : ""}</div></div>`).join("")}</div>
       <div class="g-pie"><button type="button" id="gAtras" aria-label="Paso anterior">‹</button><span id="gCuenta" aria-live="polite"></span><button type="button" id="gSigue" aria-label="Paso siguiente">›</button></div></div>`);
     document.body.style.overflow = "hidden";
-    const v = el("acGrande"), pista = v.querySelector(".g-pista"), cual = () => Math.min(L.length - 1, Math.max(0, Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth))));
-    const ver = () => { const k = cual(); el("gCuenta").textContent = `${k + 1} de ${L.length}`; el("gAtras").disabled = !k; el("gSigue").disabled = k === L.length - 1; };
+    const v = el("acGrande"), pista = v.querySelector(".g-pista"), cual = () => Math.min(total - 1, Math.max(0, Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth))));
+    const ver = () => { const k = cual(); el("gCuenta").textContent = `${k + 1} de ${total}`; el("gAtras").disabled = !k; el("gSigue").disabled = k === total - 1; };
     const mover = d => pista.scrollTo({ left: (cual() + d) * pista.clientWidth, behavior: "smooth" });
     pista.addEventListener("scroll", ver, { passive: true });
     pista.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); mover(e.key === "ArrowRight" ? 1 : -1); } });
@@ -18372,11 +18612,13 @@ Inhalá contando cuatro y sostené cuatro."
 
   function acTexto() {
     let fase = "";
-    return `*${AC.nombre || acTitulo(AC.clase)}* (${AC.cfg.min} min)\n` + AC.pasos.map(p => {
+    const des = acDesarrollo(AC.clase), plano = h => acLimpio(h.replace(/<button.*?<\/button>/g, "").replace(/<li>/g, "\n• ").replace(/<\/th>/g, ": ").replace(/<\/(p|tr|ul)>/g, "\n")).replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\n\s*\n/g, "\n").trim();
+    const parte = d => `\n*${d.t}*\n${plano(d.h)}\n`;
+    return `*${AC.nombre || acTitulo(AC.clase)}* (${AC.cfg.min} min)\n` + des.filter(d => d.antes).map(parte).join("") + AC.pasos.map(p => {
       const t = p.fase !== fase ? `\n*${p.fase}*${p.min ? ` (${p.min} min)` : ""}\n` : "";
       fase = p.fase;
       return `${t}• ${p.rol}: ${p.n}${p.t ? ` (${p.t})` : ""}. ${acLimpio(p.tx)}${acGuia(p.x) ? "\n  Advertencia: " + acGuia(p.x) : ""}${p.sin.length ? "\n  " + p.sin.map(s => `${s[0]}: ${s[1]}`).join("\n  ") : ""}`;
-    }).join("\n") + `\n\n*Opción adaptada en silla*\n${acSilla(AC.clase)}`;
+    }).join("\n") + "\n" + des.filter(d => !d.antes).map(parte).join("");
   }
   window.acOtras = function () {
     abrirModal("Esta clase", `<div class="ac" style="display:grid; gap:.5rem"><button type="button" class="ac-b" onclick="acCopiar()">Copiar como texto</button><button type="button" class="ac-b" onclick="acImprimir()">Imprimir o guardar en PDF</button><button type="button" class="ac-b" onclick="acNueva()">Empezar una clase nueva</button></div>`,
@@ -18386,16 +18628,17 @@ Inhalá contando cuatro y sostené cuatro."
     try { await navigator.clipboard.writeText(acTexto()); cerrarModalT(); aviso("Clase copiada.", "📋"); }
     catch (e) { aviso("No se pudo copiar en este aparato.", "⚠️"); }
   };
-  window.acNueva = function () { cerrarModalT(); Object.assign(AC.cfg, { obj: "", foco: "", sello: "", apoyo: "", ch: "" }); AC.fijo = {}; AC.id = ""; AC.nombre = ""; AC.clase = null; acPintar(); window.scrollTo(0, 0); };
+  window.acNueva = function () { cerrarModalT(); Object.assign(AC.cfg, { obj: "", foco: "", sello: "", apoyo: "", ch: "", org: "", resp: "", mudra: "", mantra: "", pra: "", prk: "" }); AC.fijo = {}; AC.id = ""; AC.nombre = ""; AC.clase = null; acIr("obj"); window.scrollTo(0, 0); };
   window.acImprimir = async function () {
     cerrarModalT();
     if (el("acHoja")) el("acHoja").remove();
     let fase = "";
-    document.body.insertAdjacentHTML("beforeend", `<div id="acHoja"><h1>${esc(AC.nombre || acTitulo(AC.clase))}</h1><p>${AC.cfg.min} minutos · ${esc(AC.clase.ch.n)}</p>${AC.pasos.map(p => {
+    const des = acDesarrollo(AC.clase), parte = d => `<h2>${esc(d.t)}</h2><div class="h-des">${d.h.replace(/<button.*?<\/button>/g, "")}</div>`;
+    document.body.insertAdjacentHTML("beforeend", `<div id="acHoja"><h1>${esc(AC.nombre || acTitulo(AC.clase))}</h1><p>${AC.cfg.min} minutos · ${esc(AC.clase.ch.n)}</p>${des.filter(d => d.antes).map(parte).join("")}${AC.pasos.map(p => {
       const t = p.fase !== fase ? `<h2>${esc(p.fase)}${p.min ? ` · ${p.min} min` : ""}</h2>` : "";
       fase = p.fase;
       return `${t}<div class="h-p">${p.tira ? `<div class="ac-fig">${acImg(p.tira[4], "")}</div>` : acFigsHTML(p) || "<div></div>"}<div><p class="h-r">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="h-n">${esc(p.n)}</p><p>${esc(acLimpio(p.tx))}</p>${acGuia(p.x) ? `<p class="h-s"><b>Advertencia:</b> ${acGuia(p.x)}</p>` : ""}<p class="h-s">${p.sin.map(s => `<b>${esc(s[0])}:</b> ${esc(s[1])}`).join(" · ")}</p></div></div>`;
-    }).join("")}<h2>Opción adaptada en silla</h2><p>${esc(acSilla(AC.clase))}</p></div>`);
+    }).join("")}${des.filter(d => !d.antes).map(parte).join("")}</div>`);
     const hoja = el("acHoja");
     await Promise.all([...hoja.querySelectorAll("img[data-ac]")].map(i => acFigura(i.dataset.ac).then(u => { i.src = u; return i.decode(); }).catch(() => {})));
     document.body.classList.add("ac-imprime");
@@ -18452,8 +18695,8 @@ Inhalá contando cuatro y sostené cuatro."
   window.acAbrir = function (id) {
     const x = (AC.lista || []).find(y => y.id === id);
     if (!x) return;
-    Object.assign(AC.cfg, JSON.parse(JSON.stringify(x.cfg))); AC.fijo = JSON.parse(JSON.stringify(x.fijo)); AC.id = id; AC.nombre = x.n; AC.frase = x.fr || 0; AC.todas = false;
-    acPintar(); window.scrollTo(0, 0);
+    Object.assign(AC.cfg, { org: "", resp: "", mudra: "", mantra: "", pra: "", prk: "" }, JSON.parse(JSON.stringify(x.cfg))); AC.fijo = JSON.parse(JSON.stringify(x.fijo)); AC.id = id; AC.nombre = x.n; AC.frase = x.fr || 0;
+    acIr("clase"); window.scrollTo(0, 0);
   };
   window.acBorrar = function (id) {
     const x = (AC.lista || []).find(y => y.id === id);
