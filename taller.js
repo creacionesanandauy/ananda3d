@@ -17934,9 +17934,9 @@ Inhalá contando cuatro y sostené cuatro."
   /* ---------- pantalla ---------- */
 
   function acEstilo() {
-    if (el("anandaEstiloClases")) return;
+    if (el("anandaEstiloArmador")) return;
     const s = document.createElement("style");
-    s.id = "anandaEstiloClases";
+    s.id = "anandaEstiloArmador";
     s.textContent = `
       .ac { color:#fafafa; font-size:1rem; line-height:1.45; max-width:760px; margin:0 auto; }
       .ac h3 { font-weight:800; font-size:1.05rem; color:#d8b4fe; margin:1.3rem 0 .5rem; }
@@ -18178,6 +18178,7 @@ Inhalá contando cuatro y sostené cuatro."
       ${p.sin.length ? `<div class="ac-sin">${p.sin.map(s => `<span><b>${esc(s[0])}:</b> ${esc(s[1])}</span>`).join("")}</div>` : ""}
       ${p.pq && p.pq.length ? `<p class="ac-pq">Por qué: ${esc(p.pq.join("; "))}.</p>` : ""}
       ${p.org ? `<span class="ac-marca">${esc(AC_MARCA[p.org] || "")}</span>` : ""}
+      ${acGuia(p.x) ? `<div class="ac-alerta"><b>Advertencia:</b> ${acGuia(p.x)}</div>` : ""}
       ${p.ch && p.ch.length ? `<div class="ac-alerta">${p.ch.map(c => esc(c[1])).join("<br>")}${p.x && p.x.ad ? `<br><b>Opción adaptada: ${esc(p.x.ad.n)}.</b> ${esc(acLimpio(p.x.ad.t))}` : ""}</div>` : ""}
       <div class="ac-acc">${cambia ? `<button type="button" class="ac-b" onclick="acCambiar('${p.slot}')">Cambiar</button>` : ""}${p.x ? `<button type="button" class="ac-b" onclick="acFichaAsana('${p.x.id}')">Ver ficha</button>` : ""}${p.kr ? `<button type="button" class="ac-b" onclick="acKriya('${p.kr}')">▶ Ver</button><button type="button" class="ac-b" onclick="acCambiarKriya('${p.kr}')">Cambiar</button>` : ""}${p.rol === "Intención" ? `<button type="button" class="ac-b" onclick="acOtraFrase()">Otra intención y frase</button>` : ""}</div></div></div>`;
   }
@@ -18206,6 +18207,9 @@ Inhalá contando cuatro y sostené cuatro."
   /* ---------- la ficha de cada asana: nombre en español y en sánscrito, y la información por puntos ---------- */
 
   const acPuente = (a, b) => a.filter(x => b.includes(x));
+  /* pedido del profesor: las invertidas y las de riesgo llevan siempre esta advertencia, además de sus contraindicaciones. Misma lista que GUIA en las láminas */
+  const AC_GUIA = "vela arado perro delfin paro_cabeza paro_manos escorpion cuervo pavo rueda col luc ocho tij plu men rol cab".split(" ");
+  const acGuia = x => x && (AC_GUIA.includes(x.k) || x.k === "han" && x.i === "intensa") ? "Hacer siempre con la guía de un maestro o profesor." : "";
   const acPosicion = x => x.b === "De costado" ? x.b : acMay(AC.M.APOYO[x.apo]);
   const acTieneSan = x => x.s && x.s !== x.n ? x.s : "";
   /* parecidas de OTRAS asanas (una por asana): trabajan lo mismo, hacia el mismo lado */
@@ -18251,7 +18255,7 @@ Inhalá contando cuatro y sostené cuatro."
       ["sello", "Sello y apoyo", `${f("Sello", esc(M.SELLO[x.f] ? acMay(M.SELLO[x.f]) : ""))}${f("Apoya", esc(x.ap))}${f("Posición", esc(acPosicion(x)))}${f("Intensidad", esc(acMay(x.i)))}${M.fuera(x) ? f("En la vinyasa básica", `no va de madre, porque es ${esc(M.fuera(x))}`) : f("En la vinyasa básica", "puede ser la madre")}`],
       ["sistemas", "Sistemas del cuerpo", x.sis.length ? li(x.sis.map(s => `<li><b>${esc(s[0])}:</b> ${s[2]} ${acSello(s[1])}</li>`)) : ""],
       ["energia", "Energía: chakras, mantra y mudra", `${x.en ? `<p>${esc(x.en[1])} ${acSello(x.en[0])}</p>` : ""}${f("Chakras", esc(x.tc.join(", ")))}${x.co.length ? f("Concentra", esc(x.co.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${x.ex.length ? f("Expande", esc(x.ex.map(a => `${a[0]} (${a[1]})`).join(", "))) : ""}${f("Nadis", esc(x.na.map(a => a[0]).join(", ")))}${f("Prana", esc(x.pr.join(", ")))}${S ? `<p class="ac-et">Sinergia de ${esc(S.n)}</p>${f("Mantra", esc(`${S.bi} concentra, ${S.su} expande`))}${f("Mudra", esc(S.mu))}${f("Yantra y color", esc([S.ya, S.co].filter(Boolean).join(", ")))}` : ""}${acSello("m")}`],
-      ["cuidados", "Contraindicaciones y cuidados", `${x.cn.length ? li(x.cn.map(c => `<li>${esc(c[1])} ${acSello(c[0])}</li>`)) : ""}${f("Qué cuidar", x.cu)}`],
+      ["cuidados", "Contraindicaciones y cuidados", `${acGuia(x) ? `<p><b>Advertencia:</b> ${acGuia(x)}</p>` : ""}${x.cn.length ? li(x.cn.map(c => `<li>${esc(c[1])} ${acSello(c[0])}</li>`)) : ""}${f("Qué cuidar", x.cu)}`],
       ["adaptada", "Opción adaptada", `<div class="ac-fig" style="height:170px; padding:.5rem">${acImg(x.ad.c, x.ad.n)}</div><p class="ac-dato"><b>${esc(x.ad.n)}</b></p><p>${x.ad.t}</p>`],
       ["clase", "Armar una clase con esta asana", usos.length ? `<div class="ac-fichas">${usos.map((u, i) => `<button type="button" class="ac-b" onclick="acUsar(${i})">${N[u[0]]} ${esc(u[1].toLowerCase())}</button>`).join("")}</div>` : ""]
     ].filter(p => p[2]);
@@ -18268,6 +18272,7 @@ Inhalá contando cuatro y sostené cuatro."
       <div class="g-cuerpo"><div class="ac"><div class="ac-fig ac-grande">${acImg(id, x.n)}</div>
         <h2>${esc(x.n)}</h2>${acTieneSan(x) ? `<p class="ac-sans">${esc(x.s)}</p>${x.so ? `<p class="ac-nota">Tu manual no trae el nombre en sánscrito. Este lo usan otras escuelas.</p>` : ""}` : ""}
         <p style="margin-top:.4rem">${x.q}</p><p class="ac-nota">${esc([acPosicion(x), "intensidad " + x.i, "sello de " + (AC.M.SELLO[x.f] || "")].join(" · ").replace(/de el /, "del "))}</p>
+        ${acGuia(x) ? `<p class="ac-alerta"><b>Advertencia:</b> ${acGuia(x)}</p>` : ""}
         <button type="button" class="ac-b" id="acTodo" style="margin:.8rem 0 .5rem" onclick="acAbrirTodo()">${todo ? "Cerrar todo" : "Abrir todo"}</button>
         ${P.map(p => `<details class="ac-punto" data-p="${p[0]}" ${abiertos.includes(p[0]) ? "open" : ""} ontoggle="acPunto('${p[0]}',this.open)"><summary><span>${p[1]}</span>${p[3] ? `<em>${p[3]}</em>` : ""}</summary><div>${p[2]}</div></details>`).join("")}
       </div></div>`;
@@ -18332,7 +18337,7 @@ Inhalá contando cuatro y sostené cuatro."
     const L = AC.pasos;
     document.body.insertAdjacentHTML("beforeend", `<div id="acGrande" role="dialog" aria-modal="true" aria-label="Dar la clase"><div class="g-cab"><p>${esc(AC.nombre || acTitulo(AC.clase))}</p><button type="button" onclick="acCerrarGrande()">Cerrar</button></div>
       <div class="g-pista" tabindex="0">${L.map(p => `<div class="g-hoja"><div class="g-caja">${acFigsHTML(p).replace("ac-tira9", "ac-tira9 g-tira")}<p class="g-rol">${esc(p.fase === p.rol ? p.rol : p.fase + " · " + p.rol)}</p><p class="g-n">${esc(p.n)}</p>${p.t ? `<p style="font-weight:700; margin-top:.2rem">${esc(p.t)}</p>` : p.min ? `<p style="font-weight:700; margin-top:.2rem">${p.min} minutos</p>` : ""}<p class="g-tx">${p.x ? p.tx : esc(p.tx)}</p>${p.at ? `<p class="g-tx"><b>Atención:</b> ${p.at}</p>` : ""}
-        <div class="g-sin">${p.sin.map(s => `<span><b>${esc(s[0])}:</b> ${esc(s[1])}</span>`).join("")}</div>${p.ch && p.ch.length && p.x && p.x.ad ? `<p class="g-sin"><span><b>Adaptada:</b> ${esc(p.x.ad.n)}. ${esc(acLimpio(p.x.ad.t))}</span></p>` : ""}${p.kr ? `<button type="button" style="margin-top:.8rem" onclick="acKriya('${p.kr}')">▶ Ver en movimiento</button>` : ""}</div></div>`).join("")}</div>
+        <div class="g-sin">${p.sin.map(s => `<span><b>${esc(s[0])}:</b> ${esc(s[1])}</span>`).join("")}</div>${acGuia(p.x) ? `<p class="g-sin"><span><b>Advertencia:</b> ${acGuia(p.x)}</span></p>` : ""}${p.ch && p.ch.length && p.x && p.x.ad ? `<p class="g-sin"><span><b>Adaptada:</b> ${esc(p.x.ad.n)}. ${esc(acLimpio(p.x.ad.t))}</span></p>` : ""}${p.kr ? `<button type="button" style="margin-top:.8rem" onclick="acKriya('${p.kr}')">▶ Ver en movimiento</button>` : ""}</div></div>`).join("")}</div>
       <div class="g-pie"><button type="button" id="gAtras" aria-label="Paso anterior">‹</button><span id="gCuenta" aria-live="polite"></span><button type="button" id="gSigue" aria-label="Paso siguiente">›</button></div></div>`);
     document.body.style.overflow = "hidden";
     const v = el("acGrande"), pista = v.querySelector(".g-pista"), cual = () => Math.min(L.length - 1, Math.max(0, Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth))));
@@ -18355,7 +18360,7 @@ Inhalá contando cuatro y sostené cuatro."
     return `*${AC.nombre || acTitulo(AC.clase)}* (${AC.cfg.min} min)\n` + AC.pasos.map(p => {
       const t = p.fase !== fase ? `\n*${p.fase}*${p.min ? ` (${p.min} min)` : ""}\n` : "";
       fase = p.fase;
-      return `${t}• ${p.rol}: ${p.n}${p.t ? ` (${p.t})` : ""}. ${acLimpio(p.tx)}${p.sin.length ? "\n  " + p.sin.map(s => `${s[0]}: ${s[1]}`).join("\n  ") : ""}`;
+      return `${t}• ${p.rol}: ${p.n}${p.t ? ` (${p.t})` : ""}. ${acLimpio(p.tx)}${acGuia(p.x) ? "\n  Advertencia: " + acGuia(p.x) : ""}${p.sin.length ? "\n  " + p.sin.map(s => `${s[0]}: ${s[1]}`).join("\n  ") : ""}`;
     }).join("\n") + `\n\n*Opción adaptada en silla*\n${acSilla(AC.clase)}`;
   }
   window.acOtras = function () {
@@ -18374,7 +18379,7 @@ Inhalá contando cuatro y sostené cuatro."
     document.body.insertAdjacentHTML("beforeend", `<div id="acHoja"><h1>${esc(AC.nombre || acTitulo(AC.clase))}</h1><p>${AC.cfg.min} minutos · ${esc(AC.clase.ch.n)}</p>${AC.pasos.map(p => {
       const t = p.fase !== fase ? `<h2>${esc(p.fase)}${p.min ? ` · ${p.min} min` : ""}</h2>` : "";
       fase = p.fase;
-      return `${t}<div class="h-p">${p.tira ? `<div class="ac-fig">${acImg(p.tira[4], "")}</div>` : acFigsHTML(p) || "<div></div>"}<div><p class="h-r">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="h-n">${esc(p.n)}</p><p>${esc(acLimpio(p.tx))}</p><p class="h-s">${p.sin.map(s => `<b>${esc(s[0])}:</b> ${esc(s[1])}`).join(" · ")}</p></div></div>`;
+      return `${t}<div class="h-p">${p.tira ? `<div class="ac-fig">${acImg(p.tira[4], "")}</div>` : acFigsHTML(p) || "<div></div>"}<div><p class="h-r">${esc(p.rol)}${p.t ? " · " + esc(p.t) : ""}</p><p class="h-n">${esc(p.n)}</p><p>${esc(acLimpio(p.tx))}</p>${acGuia(p.x) ? `<p class="h-s"><b>Advertencia:</b> ${acGuia(p.x)}</p>` : ""}<p class="h-s">${p.sin.map(s => `<b>${esc(s[0])}:</b> ${esc(s[1])}`).join(" · ")}</p></div></div>`;
     }).join("")}<h2>Opción adaptada en silla</h2><p>${esc(acSilla(AC.clase))}</p></div>`);
     const hoja = el("acHoja");
     await Promise.all([...hoja.querySelectorAll("img[data-ac]")].map(i => acFigura(i.dataset.ac).then(u => { i.src = u; return i.decode(); }).catch(() => {})));
