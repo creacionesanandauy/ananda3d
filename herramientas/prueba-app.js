@@ -225,7 +225,8 @@ const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
       if (new Set(v.map(x => x.id)).size !== L.length) mal.push(s.clave + ': repite antes de dar la vuelta');
       if (v.some((x, i) => i && x.tema === v[i - 1].tema)) mal.push(s.clave + ': dos días seguidos del mismo tema');
       const rutas = L.flatMap(x => (s.sinVideo || x.video === false ? [] : [s.carpeta + '/video/' + x.id + '.mp4']).concat(Array.from({ length: x.n }, (_, i) => s.carpeta + '/' + x.id + '/' + String(i + 1).padStart(2, '0') + '.webp')));
-      mal.push(...(await Promise.all(rutas.map(async r => (await fetch(r, { method: 'HEAD' })).ok ? '' : 'falta ' + r))).filter(Boolean));
+      for (let i = 0; i < rutas.length; i += 100)   /* de a 100: con cientos a la vez el navegador corta pedidos */
+        mal.push(...(await Promise.all(rutas.slice(i, i + 100).map(async r => (await fetch(r, { method: 'HEAD' })).ok ? '' : 'falta ' + r))).filter(Boolean));
       const caja = document.getElementById(s.caja);
       if (!caja || caja.dataset.i !== anandaTaller.secDelDia(s).id || caja.querySelectorAll('.anandaHoja img').length < 2) mal.push(s.clave + ': no se ve la de hoy');
     }
