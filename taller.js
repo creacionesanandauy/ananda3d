@@ -17325,12 +17325,14 @@ Inhalá contando cuatro y sostené cuatro."
   const bcLlave = () => (bcAdentro() && safeStore.get(BC_GUARDADA)) || "";
 
   /* baja un archivo de base/ y lo abre con la llave */
+  /* la llave ya preparada para abrir: se guarda en memoria, porque hay cientos de figuras */
+  const bcClaves = {};
+  const bcClave = llave => bcClaves[llave] = bcClaves[llave] || crypto.subtle.importKey("raw", Uint8Array.from(atob(llave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
   async function bcAbrir(archivo, version, llave, comprimido) {
     const r = await fetch("base/" + archivo + "?v=" + version);
     if (!r.ok) throw new Error("no se pudo bajar (" + r.status + ")");
     const b = new Uint8Array(await r.arrayBuffer());
-    const cruda = Uint8Array.from(atob(llave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-    const k = await crypto.subtle.importKey("raw", cruda, "AES-GCM", false, ["decrypt"]);
+    const k = await bcClave(llave);
     const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.subarray(0, 12) }, k, b.subarray(12));
     if (!comprimido) return claro;
     return JSON.parse(await new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -17826,11 +17828,10 @@ Inhalá contando cuatro y sostené cuatro."
   async function acDatos() {
     const llave = bcLlave();
     if (!llave) throw new Error("llave");
-    if (!AC.M || AC.llave !== llave) {
-      AC.D = await bcAbrir("a/datos.bin", Date.now(), llave, true);
-      AC.M = acMotor(AC.D);
-      AC.llave = llave;
-    }
+    if (AC.M && AC.llave === llave) return AC.M;
+    /* una sola bajada aunque la pidan dos veces (en el rato libre y al tocar la pestaña) */
+    AC.abriendo = AC.abriendo || bcAbrir("a/datos.bin", Date.now(), llave, true).then(D => { AC.D = D; AC.M = acMotor(D); AC.llave = llave; }).finally(() => { AC.abriendo = null; });
+    await AC.abriendo;
     return AC.M;
   }
 
@@ -17840,8 +17841,17 @@ Inhalá contando cuatro y sostené cuatro."
   let acOjo = null;
   function acCargarFigs(caja) {
     if (acOjo && caja === el("panel-clases")) acOjo.disconnect();
-    const poner = i => acFigura(i.dataset.ac).then(u => { i.src = u; }).catch(() => {});
-    const ojo = new IntersectionObserver(L => L.forEach(e => { if (e.isIntersecting) { ojo.unobserve(e.target); poner(e.target); } }), { rootMargin: "400px" });
+    /* de a pocas, y si al pasar rápido la figura ya quedó lejos no se baja: así el dedo no se traba */
+    const cola = new Set();
+    let van = 0;
+    const seguir = () => {
+      while (van < 4 && cola.size) {
+        const i = cola.values().next().value;
+        cola.delete(i); ojo.unobserve(i); van++;
+        acFigura(i.dataset.ac).then(u => { i.decoding = "async"; i.src = u; }).catch(() => {}).finally(() => { van--; seguir(); });
+      }
+    };
+    const ojo = new IntersectionObserver(L => { L.forEach(e => { if (e.isIntersecting) cola.add(e.target); else cola.delete(e.target); }); seguir(); }, { rootMargin: "400px" });
     if (caja === el("panel-clases")) acOjo = ojo;
     caja.querySelectorAll("img[data-ac]:not([src])").forEach(i => ojo.observe(i));
   }
@@ -18021,6 +18031,7 @@ Inhalá contando cuatro y sostené cuatro."
       #acGrande .g-pie { display:grid; grid-template-columns:1fr auto 1fr; gap:.6rem; align-items:center; padding:.6rem .8rem calc(.6rem + env(safe-area-inset-bottom,0px)); text-align:center; font-weight:700; }
       .ac .ac-dos { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:1rem; }
       .ac .ac-sk { font-style:italic; color:#e9d5ff !important; }
+      .ac .ac-rejilla .ac-m { content-visibility:auto; contain-intrinsic-size:auto 230px; } .ac .ac-paso { content-visibility:auto; contain-intrinsic-size:auto 420px; }
       .ac .ac-rejilla { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.6rem; }
       .ac-plena { position:fixed; inset:0; z-index:46; background:#09090b; color:#fafafa; display:flex; flex-direction:column; }
       .ac-plena .g-cab { display:flex; align-items:center; gap:.6rem; padding:.6rem .8rem; } .ac-plena .g-cab p { flex:1; }
@@ -18458,6 +18469,13 @@ Inhalá contando cuatro y sostené cuatro."
   };
 
   PESTANA.antes(() => crearPestanaClases());
+  /* la base de asanas se baja en un rato libre, así «Clases» abre enseguida */
+  let acAdelantada = false;
+  PESTANA.despues(() => {
+    if (acAdelantada || !bcAdentro() || !bcLlave()) return;
+    acAdelantada = true;
+    setTimeout(() => (window.requestIdleCallback || (f => f()))(() => acDatos().catch(() => { acAdelantada = false; })), 1500);
+  });
   PESTANA.despues(id => { if (id === "clases") { AC.lista = null; pintarClases(); } });
 
   /* ======================= arranque ======================= */
