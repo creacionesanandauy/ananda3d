@@ -2105,11 +2105,11 @@
     var sesion = false;
     try { sesion = !!JSON.parse(safeStore.get(SESSION_KEY) || "null").token; } catch (e) {}
     if (sesion || /[?&]entrar=1/.test(location.search) || /^#base=/.test(location.hash)) {
-      document.write('<script src="lookup.js?v=48"><\/script>');
+      document.write('<script src="lookup.js?v=49"><\/script>');
       return;
     }
     var s = document.createElement("script");
-    s.src = "tienda.js?v=92ced13b";
+    s.src = "tienda.js?v=94c31afb";
     s.onerror = function () { console.warn("No se pudo cargar tienda.js"); };
     document.head.appendChild(s);
   })();
