@@ -17673,11 +17673,18 @@ Inhalá contando cuatro y sostené cuatro."
     }
 
     /* la contra: lo contrario en los mismos músculos o en la misma articulación, sin saltar de apoyo si se puede */
+    const otraQue = (m, max) => x => x.id !== m.id && !callada(x) && !(x.k === m.k && x.col === m.col) && x.niv <= max;
+    /* si existe alguna contra, sin puntuarlas todas: es lo único que piden focos() y usos() */
+    function tieneContra(m, cfg) {
+      const s = sentido(cfg), va = otraQue(m, NIVEL[cfg.max] || 3), musc = s > 0 ? m.T : m.E;
+      if (!["sistemas", "equilibrio"].includes(cfg.obj) && DE_CLASE.some(x => va(x) && sirve(x, cfg, -s))) return true;
+      return DE_CLASE.some(x => va(x) && !(cfg.obj === "equilibrio" && x.eq) && (m.col && x.col === -m.col || comun(musc, s > 0 ? x.E : x.T).length));
+    }
     function contras(m, cfg) {
-      const s = sentido(cfg), max = NIVEL[cfg.max] || 3, musc = s > 0 ? m.T : m.E, enl = (m.enl && m.enl.contra) || [], ficha = m.fc || [];
-      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && DE_CLASE.some(x => x.id !== m.id && !callada(x) && x.niv <= max && !(x.k === m.k && x.col === m.col) && sirve(x, cfg, -s));
+      const s = sentido(cfg), max = NIVEL[cfg.max] || 3, musc = s > 0 ? m.T : m.E, enl = (m.enl && m.enl.contra) || [], ficha = m.fc || [], va = otraQue(m, max);
+      const pideFoco = !["sistemas", "equilibrio"].includes(cfg.obj), hay = pideFoco && DE_CLASE.some(x => va(x) && sirve(x, cfg, -s));
       return DE_CLASE.map(x => {
-        if (x.id === m.id || callada(x) || x.k === m.k && x.col === m.col || x.niv > max) return null;
+        if (!va(x)) return null;
         const j = comun(musc, s > 0 ? x.E : x.T), g = sirve(x, cfg, -s), opuesta = m.col && x.col === -m.col, e = enl.indexOf(x.id);
         if (cfg.obj === "equilibrio" && x.eq) return null;
         if (hay ? !g : !j.length && !opuesta) return null;
@@ -17782,10 +17789,12 @@ Inhalá contando cuatro y sostené cuatro."
     }
 
     /* qué se puede elegir en cada objetivo: solo lo que tiene al menos una madre con su contra */
-    function focos(obj) {
+    const FOCOS = {};
+    const focos = obj => FOCOS[obj] = FOCOS[obj] || calcularFocos(obj);   // los datos no cambian: se calcula una sola vez
+    function calcularFocos(obj) {
       const L = obj === "tonificar" || obj === "elongar" ? Object.keys(D.sin.musculo) : obj === "flexion" || obj === "extension" ? Object.keys(D.sin.articulacion)
         : obj === "pranica" ? D.sin.chakras.map(c => c.n) : obj === "sistemas" ? Object.keys(D.sin.sistema) : ["De pie", "Sobre las manos"];
-      return L.filter(f => { const cfg = conFoco(obj, f); return madres(cfg).slice(0, 4).some(o => contras(o.x, cfg).length); });
+      return L.filter(f => { const cfg = conFoco(obj, f); return madres(cfg).slice(0, 4).some(o => tieneContra(o.x, cfg)); });
     }
     const conFoco = (obj, foco) => obj === "equilibrio" ? { obj, foco, apoyo: foco === "De pie" ? "pie" : "manos" } : { obj, foco };
 
@@ -17797,7 +17806,7 @@ Inhalá contando cuatro y sostené cuatro."
       ["Columna", "Caderas", "Hombros"].forEach(a => { const [f, e] = mueve(x, a); if (f && !e) r.push(["flexion", a]); if (e && !f) r.push(["extension", a]); });
       if (x.eq) r.push(["equilibrio", x.apo === "pie" ? "De pie" : "Sobre las manos"]);
       x.cs.slice(0, 3).forEach(f => r.push(["sistemas", f]));
-      return r.filter(([o, f]) => contras(x, conFoco(o, f)).length);
+      return r.filter(([o, f]) => tieneContra(x, conFoco(o, f)));
     }
     return { P, OBJ, APOYO, SELLO, CUIDADOS, CH, madres, contras, complementarias, preparatorias, armar, focos, usos, conFoco, sentido, madrePrimero, fuera, choca, tiempos };
   }
